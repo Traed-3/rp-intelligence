@@ -131,7 +131,8 @@ export default async function ServiceDispatchPage({
     } else {
       query = query.in('status', OPEN_STATUSES)
     }
-    query = query.order(oldOnly ? 'dispatched_at' : 'last_update_at', { ascending: true })
+    // Newest activity on top (Trae, 11/28/26). The Old view still lists the oldest first, since it is for clearing clutter.
+    query = oldOnly ? query.order('dispatched_at', { ascending: true }) : query.order('last_update_at', { ascending: false, nullsFirst: false })
     // Quick filters — combine on top of whatever status view is active.
     if (priorityRank) query = query.eq('priority_rank', priorityRank)
     if (rtnOnly) query = query.eq('return_trip_needed', true).not('status', 'in', '(completed,invoiced,paid)')

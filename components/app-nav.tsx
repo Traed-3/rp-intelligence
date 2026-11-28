@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
-import { buildNav, type NavItem } from '@/lib/nav-items'
+import { buildNav, byNavGroup, navGroup, type NavItem } from '@/lib/nav-items'
 import { visible, MAX_TABS, type UiPrefs } from '@/lib/ui-prefs'
 import { openMailWindow } from '@/lib/rpmail/window'
 
@@ -19,7 +19,8 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
   const { sidebar, defaultTabs, tabChoices, surveyOnly } = buildNav({ role, userId, blockedModules, complianceGranted, hasRpmail })
 
   // The person's own order and hidden entries (Settings → Personalize). Settings itself can never be hidden.
-  const visibleNavItems = surveyOnly ? sidebar : visible(sidebar, prefs?.nav, ['/settings'])
+  // Then kept in its three groups (Dashboard / RPMail / My Plate, then Maintenance / Service Dispatch / Construction, then the rest).
+  const visibleNavItems = surveyOnly ? sidebar : byNavGroup(visible(sidebar, prefs?.nav, ['/settings']))
 
   // Phone bottom bar: the tabs they picked, or the standard set.
   const picked = (prefs?.tabs ?? []).map(href => tabChoices.find(t => t.href === href)).filter((t): t is NavItem => !!t).slice(0, MAX_TABS)
@@ -69,11 +70,14 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
 
         {/* Nav links */}
         <nav aria-label="Main" className="flex-1 space-y-px overflow-y-auto px-3 py-2">
-          {visibleNavItems.map((item) => {
+          {visibleNavItems.map((item, idx) => {
             const isActive = on(item) && !visibleNavItems.some(o => o !== item && o.href.startsWith(item.href + '/') && on(o))
+            // A short amber line where one group ends and the next begins (Trae, 11/28/26).
+            const newGroup = !surveyOnly && idx > 0 && navGroup(item) !== navGroup(visibleNavItems[idx - 1])
             return (
+              <div key={item.href}>
+              {newGroup && <div aria-hidden className="mx-2.5 my-2 h-px bg-amber-brand/70" />}
               <Link
-                key={item.href}
                 href={item.href}
                 // RPMail opens in a window of its own (Trae, 11/25/26), so it stays loaded while the rest of the app is used.
                 // A second press brings that window back without reloading it. Ctrl / Cmd / middle click still opens a tab.
@@ -93,6 +97,7 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
                 <item.icon className={cn('size-[18px] shrink-0 transition-colors', isActive ? (item.gold ? 'text-gold' : 'text-brand') : 'text-gray-400 group-hover:text-gold group-focus-visible:text-gold')} strokeWidth={isActive ? 2.2 : 1.9} />
                 <span className="truncate">{item.label}</span>
               </Link>
+              </div>
             )
           })}
         </nav>
