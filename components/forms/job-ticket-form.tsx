@@ -54,8 +54,8 @@ export function JobTicketForm({ row, options, locked, action, techSigned }: {
         <div className="space-y-2">
           {crew.map((c, i) => (
             <div key={c.k} className="flex gap-2">
-              <input name={`crew_name_${i}`} value={c.name} onChange={e => setCrew(cs => cs.map(x => x.k === c.k ? { ...x, name: e.target.value } : x))} disabled={locked} placeholder="Name" aria-label="Crew member name" className={inp} />
-              <input name={`crew_hours_${i}`} value={c.hours} onChange={e => setCrew(cs => cs.map(x => x.k === c.k ? { ...x, hours: e.target.value } : x))} disabled={locked} inputMode="decimal" placeholder="Hrs" aria-label="Hours" className={`${inp} w-20 shrink-0`} />
+              <input name={`crew_name_${i}`} value={c.name} onChange={e => setCrew(cs => cs.map(x => x.k === c.k ? { ...x, name: e.target.value } : x))} disabled={locked} placeholder="Name" aria-label="Crew member name" className={`${inp} min-w-0 flex-1`} />
+              <input name={`crew_hours_${i}`} value={c.hours} onChange={e => setCrew(cs => cs.map(x => x.k === c.k ? { ...x, hours: e.target.value } : x))} disabled={locked} inputMode="decimal" placeholder="Hrs" aria-label="Hours" className={`${inp.replace("w-full", "w-20")} shrink-0`} />
               {!locked && crew.length > 1 && <button type="button" onClick={() => setCrew(cs => cs.filter(x => x.k !== c.k))} aria-label="Remove crew member" className="shrink-0 px-2 text-gray-400 hover:text-red-600"><X className="w-4 h-4" /></button>}
             </div>
           ))}

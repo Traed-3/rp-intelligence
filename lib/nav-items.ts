@@ -21,13 +21,16 @@ const formsLink = item({ href: '/forms', label: 'Forms', icon: ClipboardCheck, g
 /**
  * The sidebar comes in three groups with an amber line between them (Trae, 11/28/26):
  * 1) Dashboard, RPMail, My Plate  2) Maintenance, Service Dispatch, Construction  3) everything else.
- * A person's own order (Settings → Personalize) still applies inside each group.
+ * The first two groups keep this order; a person's own order (Settings → Personalize) applies to the rest.
  */
 const NAV_GROUPS: Record<string, number> = { '/dashboard': 1, '/rpmail': 1, '/my': 1, '/maintenance': 2, '/service': 2, '/construction': 2 }
 export const navGroup = (i: { href: string }) => NAV_GROUPS[i.href] ?? 3
 /** Puts items in group order without disturbing the order inside a group. */
+// The first two groups always keep this exact order (Trae, 11/28/26); a person's own order applies only to the rest.
+const PINNED = ['/dashboard', '/rpmail', '/my', '/maintenance', '/service', '/construction']
 export const byNavGroup = <T extends { href: string }>(items: T[]): T[] =>
-  items.map((it, at) => ({ it, at })).sort((a, b) => navGroup(a.it) - navGroup(b.it) || a.at - b.at).map(x => x.it)
+  items.map((it, at) => ({ it, at: PINNED.includes(it.href) ? PINNED.indexOf(it.href) : 100 + at }))
+    .sort((a, b) => navGroup(a.it) - navGroup(b.it) || a.at - b.at).map(x => x.it)
 
 const navItems: NavItem[] = [
   item({ href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard }),
