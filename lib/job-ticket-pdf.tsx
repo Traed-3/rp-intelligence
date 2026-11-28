@@ -45,7 +45,7 @@ export function JobTicketPdfDoc({ r }: { r: JobTicketRow }) {
           <Field label="Job / site" value={r.job_label} />
           <Field label="Customer" value={r.customer} />
         </View>
-        <View style={s.grid}><Field label="Location" value={r.location} /></View>
+        <View style={s.grid}><Field label="Work order #" value={r.work_order_number} /><View style={{ flex: 2 }}><Field label="Location" value={r.location} /></View></View>
 
         <Text style={s.label}>Work performed</Text>
         <View style={[s.box, { minHeight: 90 }]}><Text style={s.pen}>{r.work_performed || ' '}</Text></View>

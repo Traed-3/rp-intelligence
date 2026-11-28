@@ -7,6 +7,7 @@ export type CrewLine = { name: string; hours: number | null }
 export type JobTicketStatus = 'draft' | 'submitted' | 'signed'
 export type JobTicketRow = {
   id: string; company_id: string; ticket_date: string; job_id: string | null; job_label: string | null
+  work_order_id: string | null; work_order_number: string | null
   customer: string | null; location: string | null; work_performed: string | null; crew: CrewLine[] | null
   materials: string | null; notes: string | null
   tech_name: string | null; tech_signature: string | null; tech_signed_at: string | null
@@ -16,6 +17,12 @@ export type JobTicketRow = {
 }
 
 export const MAX_CREW = 10
+
+/** ISO time `days` ago: how far back finished projects / work orders still show in the picker. */
+export const daysAgoIso = (days: number) => new Date(Date.now() - days * 86400000).toISOString()
+
+/** One thing the tech can pull the ticket from: a construction project or a service work order. */
+export type PickOption = { kind: 'job' | 'wo'; id: string; title: string; sub: string; jobLabel: string | null; customer: string | null; location: string | null; wo: string | null }
 
 /** Managers can sign any ticket from their own phone and see everyone's tickets. */
 export const canSignAsManager = (p: { role?: string | null }) => (PLATE_ASSIGN_ROLES as readonly string[]).includes(p.role ?? '')

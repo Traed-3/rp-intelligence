@@ -1,25 +1,30 @@
 'use client'
 
 import { useActionState, useState } from 'react'
-import { Plus, X } from 'lucide-react'
+import { Plus, Search, X } from 'lucide-react'
 import { SignaturePad } from '@/components/svc/signature-pad'
-import { type JobTicketRow, MAX_CREW } from '@/lib/job-tickets'
+import { type JobTicketRow, type PickOption, MAX_CREW } from '@/lib/job-tickets'
 import type { SaveResult, EmailResult } from '@/app/(app)/forms/job-ticket/actions'
 
 const inp = 'w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 bg-card disabled:bg-gray-50 disabled:text-gray-600'
 const lbl = 'block text-xs font-medium text-gray-600 mb-1'
 
-export type JobOption = { id: string; label: string }
 
 /** The whole ticket in one form. "Save" keeps it as a draft; "Send for manager signature" saves and locks it. */
-export function JobTicketForm({ row, jobs, locked, action, techSigned }: {
-  row: JobTicketRow; jobs: JobOption[]; locked: boolean; techSigned: boolean
+export function JobTicketForm({ row, options, locked, action, techSigned }: {
+  row: JobTicketRow; options: PickOption[]; locked: boolean; techSigned: boolean
   action: (prev: SaveResult | null, fd: FormData) => Promise<SaveResult>
 }) {
   const [state, formAction, pending] = useActionState(action, null)
   const start = (row.crew ?? []).length ? row.crew! : [{ name: '', hours: null }]
   const [crew, setCrew] = useState(start.map((c, i) => ({ k: i, name: c.name, hours: c.hours == null ? '' : String(c.hours) })))
   const [nextKey, setNextKey] = useState(start.length)
+  const [f, setF] = useState({ job_label: row.job_label ?? '', customer: row.customer ?? '', location: row.location ?? '', wo: row.work_order_number ?? '' })
+  const [pick, setPick] = useState<{ kind: 'job' | 'wo'; id: string } | null>(row.job_id ? { kind: 'job', id: row.job_id } : row.work_order_id ? { kind: 'wo', id: row.work_order_id } : null)
+  const choose = (o: PickOption | null) => {
+    setPick(o ? { kind: o.kind, id: o.id } : null)
+    if (o) setF({ job_label: o.jobLabel ?? '', customer: o.customer ?? '', location: o.location ?? '', wo: o.wo ?? '' })
+  }
   const total = crew.reduce((t, c) => t + (Number(c.hours) || 0), 0)
 
   return (
@@ -29,19 +34,14 @@ export function JobTicketForm({ row, jobs, locked, action, techSigned }: {
         <div><label className={lbl} htmlFor="jt-tech">Tech</label><input id="jt-tech" name="tech_name" defaultValue={row.tech_name ?? ''} disabled={locked} className={inp} /></div>
       </div>
 
-      {jobs.length > 0 && (
-        <div>
-          <label className={lbl} htmlFor="jt-job">Pick a job (fills in the rest)</label>
-          <select id="jt-job" name="job_id" defaultValue={row.job_id ?? ''} disabled={locked} className={inp}>
-            <option value="">Not on the list</option>
-            {jobs.map(j => <option key={j.id} value={j.id}>{j.label}</option>)}
-          </select>
-        </div>
-      )}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div><label className={lbl} htmlFor="jt-label">Job / site #</label><input id="jt-label" name="job_label" defaultValue={row.job_label ?? ''} disabled={locked} placeholder="SU-7415, 38446…" className={inp} /></div>
-        <div><label className={lbl} htmlFor="jt-cust">Customer</label><input id="jt-cust" name="customer" defaultValue={row.customer ?? ''} disabled={locked} placeholder="7-Eleven, Sunoco…" className={inp} /></div>
-        <div><label className={lbl} htmlFor="jt-loc">Location</label><input id="jt-loc" name="location" defaultValue={row.location ?? ''} disabled={locked} placeholder="Street, city" className={inp} /></div>
+      {!locked && options.length > 0 && <JobPicker options={options} picked={pick} onPick={choose} />}
+      <input type="hidden" name="pick_kind" value={pick?.kind ?? ''} />
+      <input type="hidden" name="pick_id" value={pick?.id ?? ''} />
+      <div className="grid grid-cols-2 gap-3">
+        <div><label className={lbl} htmlFor="jt-label">Job / site #</label><input id="jt-label" name="job_label" value={f.job_label} onChange={e => setF({ ...f, job_label: e.target.value })} disabled={locked} placeholder="SU-7415, 38446…" className={inp} /></div>
+        <div><label className={lbl} htmlFor="jt-wo">Work order #</label><input id="jt-wo" name="work_order_number" value={f.wo} onChange={e => setF({ ...f, wo: e.target.value })} disabled={locked} placeholder="WOT…" className={inp} /></div>
+        <div><label className={lbl} htmlFor="jt-cust">Customer</label><input id="jt-cust" name="customer" value={f.customer} onChange={e => setF({ ...f, customer: e.target.value })} disabled={locked} placeholder="7-Eleven, Sunoco…" className={inp} /></div>
+        <div><label className={lbl} htmlFor="jt-loc">Location</label><input id="jt-loc" name="location" value={f.location} onChange={e => setF({ ...f, location: e.target.value })} disabled={locked} placeholder="Street, city" className={inp} /></div>
       </div>
 
       <div><label className={lbl} htmlFor="jt-work">Work performed</label><textarea id="jt-work" name="work_performed" rows={5} defaultValue={row.work_performed ?? ''} disabled={locked} className={inp} /></div>
@@ -81,6 +81,51 @@ export function JobTicketForm({ row, jobs, locked, action, techSigned }: {
       {state?.missing?.length ? <p className="text-sm text-amber-700">Saved. Still needed before it can go to the manager: {state.missing.join(', ')}.</p> : null}
       {state?.error && <p className="text-sm text-red-600">{state.error}</p>}
     </form>
+  )
+}
+
+/**
+ * Type a site, job or work order number (or a street / customer) and pick from the projects and work orders in
+ * the system. Picking fills in Job / site, Work order #, Customer and Location; any of them can still be typed over.
+ */
+function JobPicker({ options, picked, onPick }: { options: PickOption[]; picked: { kind: string; id: string } | null; onPick: (o: PickOption | null) => void }) {
+  const [q, setQ] = useState('')
+  const [open, setOpen] = useState(false)
+  const current = picked ? options.find(o => o.kind === picked.kind && o.id === picked.id) : null
+  const words = q.toLowerCase().split(/\s+/).map(w => w.replace(/[^a-z0-9]/g, '')).filter(Boolean)
+  const hay = (o: PickOption) => `${o.title} ${o.sub} ${o.wo ?? ''}`.toLowerCase().replace(/[^a-z0-9 ]/g, '')
+  const hits = words.length ? options.filter(o => words.every(w => hay(o).replace(/ /g, '').includes(w) || hay(o).includes(w))).slice(0, 30) : []
+  return (
+    <div className="relative">
+      <label className={lbl} htmlFor="jt-pick">Pull from a project or work order</label>
+      {current ? (
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm">
+          <span className="min-w-0"><span className="mr-1.5 text-[10px] font-semibold uppercase text-blue-700">{current.kind === 'job' ? 'Project' : 'Work order'}</span><span className="font-medium text-gray-900">{current.title}</span><span className="block truncate text-xs text-gray-500">{current.sub}</span></span>
+          <button type="button" onClick={() => onPick(null)} className="shrink-0 text-xs text-blue-700 underline">Change</button>
+        </div>
+      ) : (
+        <>
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+            <input id="jt-pick" value={q} onChange={e => { setQ(e.target.value); setOpen(true) }} onFocus={() => setOpen(true)} autoComplete="off"
+              placeholder="Site #, job #, WOT #, street or customer" className={`${inp} pl-9`} />
+          </div>
+          {open && words.length > 0 && (
+            <ul className="absolute z-20 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border border-gray-200 bg-card shadow-lg">
+              {hits.length === 0 ? <li className="px-3 py-2 text-sm text-gray-500">Nothing matches. Type the job details below instead.</li> : hits.map(o => (
+                <li key={`${o.kind}-${o.id}`}>
+                  <button type="button" onClick={() => { onPick(o); setQ(''); setOpen(false) }} className="block w-full px-3 py-2 text-left hover:bg-gray-50">
+                    <span className="mr-1.5 text-[10px] font-semibold uppercase text-blue-700">{o.kind === 'job' ? 'Project' : 'WO'}</span>
+                    <span className="text-sm font-medium text-gray-900">{o.title}</span>
+                    <span className="block truncate text-xs text-gray-500">{o.sub}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </div>
   )
 }
 

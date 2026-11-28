@@ -36,3 +36,9 @@ create index if not exists job_tickets_job_idx on public.job_tickets (job_id);
 -- Service role only: every read and write goes through the server, which applies the Forms rules (techs see their
 -- own tickets, managers and the construction office roles see all). No policies, so the browser cannot read it.
 alter table public.job_tickets enable row level security;
+
+-- A ticket can point at a service work order instead of (or as well as) a construction project.
+alter table public.job_tickets
+  add column if not exists work_order_id uuid references public.svc_work_orders(id) on delete set null,
+  add column if not exists work_order_number text;
+create index if not exists job_tickets_work_order_idx on public.job_tickets (work_order_id);

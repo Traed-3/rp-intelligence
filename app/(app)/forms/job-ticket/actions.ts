@@ -57,23 +57,37 @@ export async function saveJobTicket(id: string, _prev: SaveResult | null, formDa
       const h = Number(str(formData.get(`crew_hours_${i}`)))
       if (name) crew.push({ name: name.slice(0, 80), hours: Number.isFinite(h) && h > 0 && h <= 24 ? Math.round(h * 4) / 4 : null })
     }
-    const jobId = str(formData.get('job_id'))
+    const pickKind = str(formData.get('pick_kind'))
+    const pickId = str(formData.get('pick_id'))
     let jobLabel = str(formData.get('job_label'))
     let customer = str(formData.get('customer'))
     let location = str(formData.get('location'))
+    let woNumber = str(formData.get('work_order_number'))
     let validJob: string | null = null
-    if (jobId) {
-      const { data: j } = await admin.from('con_jobs').select('id, job_number, site_number, gas_brand, facility_address').eq('id', jobId).eq('company_id', p.company_id).maybeSingle()
+    let validWo: string | null = null
+    // Only ids that really belong to this company are kept; the typed fields win over what the record says.
+    if (pickId && pickKind === 'job') {
+      const { data: j } = await admin.from('con_jobs').select('id, job_number, site_number, gas_brand, facility_address, work_order_number').eq('id', pickId).eq('company_id', p.company_id).maybeSingle()
       if (j) {
         validJob = j.id
         jobLabel = jobLabel ?? (j.job_number || j.site_number || null)
         customer = customer ?? (j.gas_brand ?? null)
         location = location ?? (j.facility_address ?? null)
+        woNumber = woNumber ?? (j.work_order_number ?? null)
+      }
+    } else if (pickId && pickKind === 'wo') {
+      const { data: w } = await admin.from('svc_work_orders').select('id, portal_wo_number, site_number, client_name, site_address, site_city').eq('id', pickId).eq('company_id', p.company_id).maybeSingle()
+      if (w) {
+        validWo = w.id
+        jobLabel = jobLabel ?? (w.site_number ?? null)
+        customer = customer ?? (w.client_name ?? null)
+        location = location ?? ([w.site_address, w.site_city].filter(Boolean).join(', ') || null)
+        woNumber = woNumber ?? (w.portal_wo_number ?? null)
       }
     }
     const patch = {
       ticket_date: str(formData.get('ticket_date')) ?? row!.ticket_date,
-      job_id: validJob, job_label: jobLabel, customer, location,
+      job_id: validJob, work_order_id: validWo, work_order_number: woNumber, job_label: jobLabel, customer, location,
       work_performed: str(formData.get('work_performed')), crew,
       materials: str(formData.get('materials')), notes: str(formData.get('notes')),
       tech_name: str(formData.get('tech_name')), updated_at: now(),
@@ -149,7 +163,7 @@ export async function emailJobTicket(id: string, _prev: EmailResult | null, form
     if (!to.length) return { ok: false, error: 'Type at least one email address' }
     const pdf = await renderJobTicketPdf(r)
     const hours = crewHours(r)
-    const subject = `Job Ticket - ${r.job_label ?? 'Job'} - ${fmtDate(r.ticket_date)}${r.status === 'signed' ? '' : ' - NOT SIGNED BY MANAGER'}`
+    const subject = `Job Ticket - ${r.job_label ?? 'Job'}${r.work_order_number ? ` - ${r.work_order_number}` : ''} - ${fmtDate(r.ticket_date)}${r.status === 'signed' ? '' : ' - NOT SIGNED BY MANAGER'}`
     const body = [
       `Attached is the job ticket for ${r.job_label ?? 'the job'}${r.customer ? ` (${r.customer})` : ''}, ${fmtDate(r.ticket_date)}.`,
       `Tech: ${r.tech_name ?? '-'}${hours ? ` · ${hours} man-hours` : ''}.`,
