@@ -14,6 +14,21 @@ export type NavItem = { key: string; href: string; label: string; short?: string
 
 const item = (i: Omit<NavItem, 'key'>): NavItem => ({ key: i.href, ...i })
 
+const surveysLink = item({ href: '/construction/surveys', label: 'Field Surveys', short: 'Surveys', icon: ClipboardCheck })
+/** Forms: site surveys, ICON boot surveys, hydrostatic and spill bucket test reports (and later pre-trip, accident report). */
+const formsLink = item({ href: '/forms', label: 'Forms', icon: ClipboardCheck, gold: true, match: ['/forms', '/construction/surveys'] })
+
+/**
+ * The sidebar comes in three groups with an amber line between them (Trae, 11/28/26):
+ * 1) Dashboard, RPMail, My Plate  2) Maintenance, Service Dispatch, Construction  3) everything else.
+ * A person's own order (Settings → Personalize) still applies inside each group.
+ */
+const NAV_GROUPS: Record<string, number> = { '/dashboard': 1, '/rpmail': 1, '/my': 1, '/maintenance': 2, '/service': 2, '/construction': 2 }
+export const navGroup = (i: { href: string }) => NAV_GROUPS[i.href] ?? 3
+/** Puts items in group order without disturbing the order inside a group. */
+export const byNavGroup = <T extends { href: string }>(items: T[]): T[] =>
+  items.map((it, at) => ({ it, at })).sort((a, b) => navGroup(a.it) - navGroup(b.it) || a.at - b.at).map(x => x.it)
+
 const navItems: NavItem[] = [
   item({ href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard }),
   // Everyone has a My Plate (construction roles get the full one, everyone else the simple one).
@@ -23,12 +38,14 @@ const navItems: NavItem[] = [
   // Shop/Tickets can be blocked separately from Maintenance itself (see lib/modules.ts),
   // so this hub link only disappears if the Maintenance & Assets module specifically is blocked.
   item({ href: '/maintenance', label: 'Maintenance', short: 'Maint.', icon: Wrench, match: ['/maintenance', '/assets', '/tickets', '/shop'], module: 'maintenance' }),
+  // 7-Eleven / Wawa / Sunoco service calls, synced from rpdispatcher + rpinvoicing.
+  item({ href: '/service', label: 'Service Dispatch', short: 'Service', icon: Fuel, module: 'service_dispatch' }),
   // `construction: true` marks a link as gated to the Construction roles.
   item({ href: '/construction', label: 'Construction', short: 'Build', icon: HardHat, construction: true, module: 'construction' }),
   // Find any site by number, street, city or brand (Trae, 11/18/26: straight from the main menu, not only the Construction hub).
   item({ href: '/construction/sites', label: 'Site Lookup', short: 'Sites', icon: Search, construction: true, module: 'construction' }),
-  // 7-Eleven / Wawa / Sunoco service calls, synced from rpdispatcher + rpinvoicing.
-  item({ href: '/service', label: 'Service Dispatch', short: 'Service', icon: Fuel, module: 'service_dispatch' }),
+  // Forms only shows for people who fill out field forms (see buildNav).
+  formsLink,
   // Every ticket the techs emailed in, typed out and searchable (Trae, 11/25/26: one click from the main menu).
   item({ href: '/service/tickets/log', label: 'All Tickets', short: 'Tickets', icon: ScrollText, module: 'service_dispatch' }),
   item({ href: '/billing', label: 'Quotes & Invoices', short: 'Quotes', icon: FileText, billing: true, module: 'billing' }),
@@ -48,9 +65,6 @@ const navItems: NavItem[] = [
 /** Techs and mechanics cannot open Expenses; they get a straight link to the receipt form instead. */
 const receiptLink = item({ href: '/expenses/new', label: 'Submit Receipt', short: 'Receipt', icon: Receipt })
 
-const surveysLink = item({ href: '/construction/surveys', label: 'Field Surveys', short: 'Surveys', icon: ClipboardCheck })
-/** Forms: site surveys, ICON boot surveys, hydrostatic and spill bucket test reports (and later pre-trip, accident report). */
-const formsLink = item({ href: '/forms', label: 'Forms', icon: ClipboardCheck, gold: true, match: ['/forms', '/construction/surveys'] })
 
 /** RPMail: a person's own mail. Shown only to a person who turned it on (rpmail_users) or has their own linked one (rpmail_links). Per user, never per role. */
 const rpmailLink = item({ href: '/rpmail', label: 'RPMail', short: 'Mail', icon: Mail })
@@ -67,7 +81,7 @@ export function buildNav({ role, userId, blockedModules, complianceGranted, hasR
   const canSeeBilling = canSeeConstruction || (BILLING_READ_ROLES as readonly string[]).includes(role ?? '')
 
   /** Sidebar entries this person may see, in the default order. */
-  const sidebar: NavItem[] = surveyOnly ? [surveysLink] : navItems.flatMap(i => (i.href === '/service' && canForms ? [i, formsLink] : [i])).filter(i =>
+  const sidebar: NavItem[] = surveyOnly ? [surveysLink] : navItems.filter(i => i !== formsLink || canForms).filter(i =>
     (canSeeConstruction || !i.construction) &&
     (canSeeBilling || !i.billing) &&
     (canReadCompliance({ id: userId, role }, !!complianceGranted) || !i.compliance) &&
