@@ -88,9 +88,11 @@ export default async function JobTicketPage({ params }: { params: Promise<{ id: 
         signedLabel={row.manager_signed_at ? `${[row.manager_name, row.manager_title].filter(Boolean).join(', ')} · ${fmtStamp(row.manager_signed_at)}` : null}
         save={saveManagerSignature.bind(null, id)} />
 
-      <div className="flex justify-between text-xs">
-        {locked ? <form action={reopenJobTicket.bind(null, id)}><button className="text-gray-500 underline">Reopen to change{row.status === 'signed' ? ' (clears the manager signature)' : ''}</button></form> : <span />}
-        {!locked && <form action={deleteJobTicket.bind(null, id)}><button className="text-gray-400 hover:text-red-600 underline">Delete this draft</button></form>}
+      {/* Kept on the left, clear of the Ask RPS button in the bottom-right corner. */}
+      <div className="pb-16 text-xs">
+        {locked
+          ? <form action={reopenJobTicket.bind(null, id)}><button className="text-gray-500 underline">Reopen to change{row.status === 'signed' ? ' (clears the manager signature)' : ''}</button></form>
+          : <form action={deleteJobTicket.bind(null, id)}><button className="text-gray-400 hover:text-red-600 underline">Delete this draft</button></form>}
       </div>
     </div>
   )
