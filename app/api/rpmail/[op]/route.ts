@@ -116,6 +116,12 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ op: string 
   const { op } = await ctx.params
   const h = GETS[op]
   if (!h) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  // A search asks Gmail and brings what it finds into RPMail's list, so it is only taken from this site's own pages
+  // (another site cannot set a person's browser searching their mail).
+  const fetchSite = req.headers.get('sec-fetch-site')
+  if ((op === 'search_all' || (op === 'messages' && req.nextUrl.searchParams.get('q')?.trim())) && fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'none') {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  }
   try {
     const who = await person(h.any)
     const out = await h.run(who, Object.fromEntries(req.nextUrl.searchParams), req)

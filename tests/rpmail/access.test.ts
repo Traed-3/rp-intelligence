@@ -142,6 +142,22 @@ describe('control: the same actions work for the person the mailbox belongs to',
   })
 })
 
+describe('a search only runs from this site\'s own pages', () => {
+  it('refuses a search another website tries to start in a person\'s browser', async () => {
+    signInAs(ann)
+    const from = async (op: string, q: Record<string, string>, site: string) => {
+      const url = new URL('https://rpintelligence.app/api/rpmail/' + op)
+      for (const [k, v] of Object.entries(q)) url.searchParams.set(k, v)
+      return (await GET(new NextRequest(url, { headers: { 'sec-fetch-site': site } }), { params: Promise.resolve({ op }) })).status
+    }
+    expect(await from('search_all', { q: 'private' }, 'cross-site')).toBe(403)
+    expect(await from('messages', { mailbox: annBox, view: 'all', q: 'private' }, 'cross-site')).toBe(403)
+    expect(world.gmail.calls.filter(c => c.path === 'messages')).toEqual([])
+    expect(await from('search_all', { q: 'private' }, 'same-origin')).toBe(200)
+    expect(await from('messages', { mailbox: annBox, view: 'inbox' }, 'cross-site')).toBe(200)     // the plain list asks nothing of Gmail
+  })
+})
+
 describe('one company cannot reach another company\'s mail', () => {
   it('refuses every action across companies, even if an access row somehow exists', async () => {
     world.db.t('rpmail_access').push({ mailbox_id: annBox, profile_id: zed.id }, { mailbox_id: pricing, profile_id: zed.id })
