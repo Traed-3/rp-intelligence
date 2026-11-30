@@ -9,6 +9,7 @@ import type { BoxInfo } from '@/lib/rpmail/overview'
 import { api } from './rpmail-app'
 import { RichEditor, type RichHandle } from './rich-editor'
 import { useAsk } from './ask'
+import { CardFrame, CardSettings, useCard } from './signature-card'
 import { cleanRich, sameWords, textToHtml, withoutEnding } from '@/lib/rpmail/rich'
 
 // New message, reply, reply all, forward, and the signature editor.
@@ -30,15 +31,18 @@ export type Outgoing = { payload: Record<string, unknown>; to: string; from: str
 type Prep = { from: string; to: string; cc: string; subject: string; quoted: string; forward: boolean; attachments: string[]; signature: string; signature_html?: string | null }
 type Att = { path: string; name: string; size: number }
 type Tpl = { id: string; name: string; body: string; html?: string | null }
-type Saved = { to: string; cc: string; subject: string; body: string; html?: string; from: string; files: Att[]; pics?: Att[]; keep?: number[]; at: number }
+type Saved = { to: string; cc: string; subject: string; body: string; html?: string; from: string; files: Att[]; pics?: Att[]; keep?: number[]; card?: boolean; at: number }
 type DraftFile = { i: number; name: string; size: number }
-type Opened = { draft: string; to: string; cc: string; subject: string; html: string; reply: boolean; attachments: DraftFile[]; scheduled_at?: number | null }
+type Opened = { draft: string; to: string; cc: string; subject: string; html: string; reply: boolean; attachments: DraftFile[]; scheduled_at?: number | null; card?: boolean }
 const lab = 'rp-label block mb-1'
 const OUTBOX = 'rpmail-outbox'
 const MAX = 20_000_000
 const UNDO_CHOICES = [0, 5, 10, 20, 30]
-/** A signature as it goes into the message box: with its formatting when it has any, under two empty lines to type on. */
-const sigHtml = (b?: { signature: string; signature_html?: string | null } | null) => b ? (b.signature_html || textToHtml(b.signature)) : ''
+/**
+ * A signature as it goes into the message box: with its formatting when it has any, under two empty lines to type on.
+ * A mailbox with a designed signature (card) puts nothing in the box: the card is added under the message when it goes out.
+ */
+const sigHtml = (b?: { signature: string; signature_html?: string | null; card?: boolean } | null) => b && !b.card ? (b.signature_html || textToHtml(b.signature)) : ''
 const underGap = (sig: string) => sig ? '<div><br></div><div><br></div>' + sig : ''
 
 const PICTURE_EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' }
@@ -100,7 +104,7 @@ export function Compose({ start, boxes, groups, undoSecs, setUndoSecs, onClose, 
   const connected = boxes.filter(b => b.connected && (start.mode === 'signature' || b.can_send !== false) && (start.mode !== 'draft' || b.id === start.mailbox))
   const [kept] = useState(() => start.mode === 'signature' ? null : readDraft(start))
   const startBox = boxes.find(b => b.id === start.mailbox)
-  const startSig = startBox?.signature ?? ''
+  const startSig = startBox?.card ? '' : startBox?.signature ?? ''
   const [from, setFrom] = useState(kept?.from && connected.some(b => b.id === kept.from) ? kept.from : connected.some(b => b.id === start.mailbox) ? start.mailbox : connected[0]?.id ?? start.mailbox)
   const [to, setTo] = useState(kept?.to ?? ''), [cc, setCc] = useState(kept?.cc ?? ''), [subject, setSubject] = useState(kept?.subject ?? '')
   const [body, setBody] = useState(kept?.body ?? (start.mode === 'signature' ? startSig : start.mode === 'new' && startSig ? '\n\n' + startSig : ''))
@@ -131,6 +135,11 @@ export function Compose({ start, boxes, groups, undoSecs, setUndoSecs, onClose, 
   const [pick, setPick] = useState('')
   const [scheduledAt, setScheduledAt] = useState<number | null>(null)
   const box = boxes.find(b => b.id === from)
+  // The designed signature of the From mailbox, added under the message unless the tick is taken off.
+  const [cardOn, setCardOn] = useState(kept?.card ?? true)
+  const cardPreview = useCard(start.mode === 'signature' ? undefined : from, box?.card)
+  const [sigCard, setSigCard] = useState(!!startBox?.card)   // signature editor: is a card kept for this mailbox
+  const [note, setNote] = useState('')
   const isMail = start.mode !== 'signature'
   const [ask, asking] = useAsk()
 
@@ -143,7 +152,7 @@ export function Compose({ start, boxes, groups, undoSecs, setUndoSecs, onClose, 
           if (!live) return
           setDraftFiles(d.attachments); setIsReply(d.reply); setScheduledAt(d.scheduled_at ?? null)
           setKeep(k => k ?? d.attachments.map(a => a.i))
-          if (!kept) { const c = cleanRich(d.html); setTo(d.to); setCc(d.cc); setSubject(d.subject); setHtml(c.html); setBody(c.text) }
+          if (!kept) { const c = cleanRich(d.html); setTo(d.to); setCc(d.cc); setSubject(d.subject); setHtml(c.html); setBody(c.text); setCardOn(!!d.card) }
           setLoading(false)
         })
         .catch(e => { if (live) { setErr((e as Error).message); setLoading(false) } })
@@ -153,7 +162,8 @@ export function Compose({ start, boxes, groups, undoSecs, setUndoSecs, onClose, 
       .then(p => {
         if (!live) return
         setPrep(p)
-        if (!kept) { setTo(p.to); setCc(p.cc); setSubject(p.subject); setBody(p.signature ? '\n\n' + p.signature : ''); setHtml(underGap(sigHtml(p))) }
+        const carded = !!boxes.find(b => b.id === from)?.card
+        if (!kept) { setTo(p.to); setCc(p.cc); setSubject(p.subject); setBody(p.signature && !carded ? '\n\n' + p.signature : ''); setHtml(carded ? '' : underGap(sigHtml(p))) }
         setLoading(false)
       })
       .catch(e => { if (live) { setErr((e as Error).message); setLoading(false) } })
@@ -168,10 +178,10 @@ export function Compose({ start, boxes, groups, undoSecs, setUndoSecs, onClose, 
     if (!isMail || loading) return
     const t = setTimeout(() => {
       const empty = !to && !cc && !files.length && (!body.trim() || sameWords(body, box?.signature ?? '')) && (start.mode !== 'new' || !subject)
-      try { if (empty) localStorage.removeItem(draftKey(start)); else localStorage.setItem(draftKey(start), JSON.stringify({ to, cc, subject, body, html, from, files, pics, keep: keep ?? undefined, at: Date.now() } satisfies Saved)) } catch { /* storage is off: carry on without it */ }
+      try { if (empty) localStorage.removeItem(draftKey(start)); else localStorage.setItem(draftKey(start), JSON.stringify({ to, cc, subject, body, html, from, files, pics, keep: keep ?? undefined, card: cardOn, at: Date.now() } satisfies Saved)) } catch { /* storage is off: carry on without it */ }
     }, 1200)
     return () => clearTimeout(t)
-  }, [to, cc, subject, body, html, from, files, pics, keep, isMail, loading, start, box])
+  }, [to, cc, subject, body, html, from, files, pics, keep, cardOn, isMail, loading, start, box])
 
   // Every change in the message box comes through here. The plain-text copy is made the same way the server makes it.
   const onEdit = useCallback((raw: string) => { const c = cleanRich(raw); setHtml(c.html); setBody(c.text); setInText(c.pictures) }, [])
@@ -179,7 +189,7 @@ export function Compose({ start, boxes, groups, undoSecs, setUndoSecs, onClose, 
   // The signature follows the From mailbox as long as nothing else has been typed.
   const pickFrom = (id: string) => {
     const old = boxes.find(b => b.id === from)?.signature ?? ''
-    if (!body.trim() || sameWords(body, old)) editor.current?.set(underGap(sigHtml(boxes.find(b => b.id === id))))
+    if (!body.trim() || sameWords(body, old)) editor.current?.set(underGap(sigHtml(boxes.find(b => b.id === id))))   // empty for a mailbox with a designed signature
     setFrom(id); setConfirm(false)
   }
 
@@ -228,6 +238,7 @@ export function Compose({ start, boxes, groups, undoSecs, setUndoSecs, onClose, 
   const payload = (draft: boolean) => ({
     mailbox: start.mailbox, from, mode: start.mode === 'draft' ? 'new' : start.mode, id: 'id' in start ? start.id : undefined,
     ...(start.mode === 'draft' ? { draft_id: start.draft, keep: keep ?? [] } : {}), to, cc, subject, body, html, quote, draft, confirmed: !draft, files: files.map(f => f.path),
+    card: !!box?.card && cardOn,
   })
 
   const go = async (draft: boolean) => {
@@ -240,7 +251,7 @@ export function Compose({ start, boxes, groups, undoSecs, setUndoSecs, onClose, 
     }
     if (!draft) {
       // Written down right now (not a moment later), so Undo or a failed send can open it again exactly as it was.
-      try { localStorage.setItem(draftKey(start), JSON.stringify({ to, cc, subject, body, html, from, files, pics, keep: keep ?? undefined, at: Date.now() } satisfies Saved)) } catch { /* storage is off */ }
+      try { localStorage.setItem(draftKey(start), JSON.stringify({ to, cc, subject, body, html, from, files, pics, keep: keep ?? undefined, card: cardOn, at: Date.now() } satisfies Saved)) } catch { /* storage is off */ }
       onSend({ payload: payload(false), to: [to, cc].filter(Boolean).join(', '), from: box?.address ?? '', start }); return
     }
     setBusy(true)
@@ -303,7 +314,12 @@ export function Compose({ start, boxes, groups, undoSecs, setUndoSecs, onClose, 
             <p className="rounded-md border border-info/30 bg-info-soft px-3 py-2 text-xs text-foreground">Picked up where you left off. <button className="underline" onClick={() => { discard() }}>Throw it away</button> <button className="underline ml-2" onClick={() => setRestored(false)}>OK</button></p>
           )}
           {!loading && start.mode === 'signature' && (
-            <div><label className={lab}>Added to the end of what you write from {box?.address}</label><RichEditor ref={editor} initial={html} onChange={onEdit} label="Signature" short autoFocus /></div>
+            <div className="space-y-3">
+              <div><label className={lab}>Added to the end of what you write from {box?.address}</label><RichEditor ref={editor} initial={html} onChange={onEdit} label="Signature" short autoFocus />
+                {sigCard && <p className="mt-1 text-xs text-muted-foreground">While a designed signature is kept below, it is used in place of this one.</p>}</div>
+              <CardSettings box={{ id: start.mailbox, name: box?.name ?? '' }} has={sigCard} onChange={setSigCard} say={t => { setErr(''); setNote(t) }} fail={t => { setNote(''); setErr(t) }} />
+              {note && <p className="rounded-md border border-success/30 bg-success-soft px-3 py-2 text-sm text-foreground">{note}</p>}
+            </div>
           )}
           {!loading && isMail && (<>
             <div>
@@ -338,6 +354,12 @@ export function Compose({ start, boxes, groups, undoSecs, setUndoSecs, onClose, 
               </div>
               <RichEditor ref={editor} initial={html} onChange={onEdit} onFiles={f => void addFiles(f)} onPicture={addPicture} autoFocus={start.mode === 'reply'} />
             </div>
+            {box?.card && (
+              <div className="space-y-1.5">
+                <label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" className="size-4" checked={cardOn} onChange={e => setCardOn(e.target.checked)} />Add my signature (as designed, with the logo)</label>
+                {cardOn && (cardPreview === null ? <p className="text-xs text-muted-foreground">Loading your signature...</p> : cardPreview ? <CardFrame html={cardPreview} /> : null)}
+              </div>
+            )}
             {tpls && tpls.length > 0 && (
               <details className="text-xs text-muted-foreground"><summary className="cursor-pointer">Manage templates ({tpls.length})</summary>
                 <ul className="mt-1 space-y-0.5">{tpls.map(t => <li key={t.id} className="flex items-center gap-2"><span className="min-w-0 flex-1 truncate">{t.name}</span><button className="hover:text-danger" onClick={() => void delTpl(t)} aria-label={'Delete ' + t.name}><Trash2 className="size-3.5" /></button></li>)}</ul>

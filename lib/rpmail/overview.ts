@@ -24,6 +24,8 @@ export type BoxInfo = {
   loading: { total: number; left: number } | null; signature: string
   /** The signature with its formatting, when it has any. `signature` is always its plain wording. */
   signature_html: string | null
+  /** This person keeps a designed signature (logo and layout) for this mailbox; it is added when a message goes out. */
+  card: boolean
   /** What this person may do here beyond reading. */
   can_send: boolean; can_delete: boolean
 }
@@ -42,7 +44,7 @@ export async function boxInfos(who: Me, boxes: Mailbox[]): Promise<BoxInfo[]> {
       inbox: Number(c?.inbox ?? 0), unread: Number(c?.unread ?? 0), newest: c?.newest ? Date.parse(c.newest) : null, needs: needBy.get(b.id) ?? 0,
       last_sync_at: b.last_sync_at, last_error: b.last_error,
       loading: b.sync?.todo?.length ? { total: b.sync.total ?? 0, left: b.sync.todo.length } : null,
-      signature: sig.text, signature_html: sig.html, can_send: maySend(b), can_delete: mayDelete(b),
+      signature: sig.text, signature_html: sig.html, card: sig.card, can_send: maySend(b), can_delete: mayDelete(b),
     }
   }))
 }

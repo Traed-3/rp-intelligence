@@ -79,7 +79,7 @@ describe('saving and using them', () => {
   it('a formatted signature is cleaned, stored with its plain wording, and comes back everywhere a message starts', async () => {
     const r = await setSignature(me, { mailbox: box, text: 'not what is in the box', html: `<div><b>Ann Owner</b><img src="https://track.example/p.gif"></div><div>540-869-5033</div>${PIC}` })
     expect(r).toMatchObject({ text: 'Ann Owner\n540-869-5033', html: '<div><b>Ann Owner</b></div><div>540-869-5033</div>' })
-    expect(await getSignature(me, box)).toEqual({ text: 'Ann Owner\n540-869-5033', html: '<div><b>Ann Owner</b></div><div>540-869-5033</div>' })
+    expect(await getSignature(me, box)).toEqual({ text: 'Ann Owner\n540-869-5033', html: '<div><b>Ann Owner</b></div><div>540-869-5033</div>', card: false })
     const mine = (await overview(me)).boxes.find(b => b.id === box)!
     expect(mine).toMatchObject({ signature: 'Ann Owner\n540-869-5033', signature_html: '<div><b>Ann Owner</b></div><div>540-869-5033</div>' })
     expect(await draftPrep(me, { mailbox: box, id: m1 })).toMatchObject({ signature: 'Ann Owner\n540-869-5033', signature_html: '<div><b>Ann Owner</b></div><div>540-869-5033</div>' })
@@ -88,8 +88,8 @@ describe('saving and using them', () => {
   it('a plain signature still works, and saving a plain one over a formatted one clears the formatting', async () => {
     await setSignature(me, { mailbox: box, html: '<div><i>Ann</i></div>' })
     await setSignature(me, { mailbox: box, text: 'Ann Owner' })                       // an older page sends text only
-    expect(await getSignature(me, box)).toEqual({ text: 'Ann Owner', html: null })
-    expect(await getSignature(me, 'no-such-box')).toEqual({ text: '', html: null })
+    expect(await getSignature(me, box)).toEqual({ text: 'Ann Owner', html: null, card: false })
+    expect(await getSignature(me, 'no-such-box')).toEqual({ text: '', html: null, card: false })
   })
 
   it('a signature belongs to the person who wrote it', async () => {
@@ -97,7 +97,7 @@ describe('saving and using them', () => {
     world.user = bob.id
     const him = await requireMe()
     await expect(setSignature(him, { mailbox: box, html: '<div>Bob was here</div>' })).rejects.toThrow()
-    expect(await getSignature(him, box)).toEqual({ text: '', html: null })
+    expect(await getSignature(him, box)).toEqual({ text: '', html: null, card: false })
     expect(await getSignature(me, box)).toMatchObject({ text: 'Ann Owner' })
   })
 

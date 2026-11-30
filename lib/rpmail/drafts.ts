@@ -5,6 +5,7 @@ import { walkParts, bodyText } from './sync'
 import { decodeWords, parseAddrs } from './parse'
 import { cleanRich, hasFormatting, textToHtml, pictureSrc } from './rich'
 import { keepPicture } from './compose-ops'
+import { withoutCard } from './card'
 import type { OutFile } from './mime'
 
 // RPMail: drafts saved to Gmail Drafts (from RPMail or from Gmail itself), listed and opened again to finish.
@@ -53,6 +54,9 @@ export async function draftOpen(who: Me, p: Record<string, string>) {
   const h = headerMap(m.payload)
   const { plain, files } = walkParts(m.payload)
   let { html } = walkParts(m.payload)
+  // The designed signature RPMail put in it comes back out of the text (the editor would flatten it); the tick to add it stays on.
+  const carded = html ? withoutCard(html) : { html, had: false }
+  html = carded.html
   // Pictures in the text (sent along with the draft, pointed at by "cid:") come back as the person's own waiting pictures,
   // so they show in the box and go out again with the message. At most 20, each a real picture under 20 MB.
   if (html) {
@@ -64,12 +68,12 @@ export async function draftOpen(who: Me, p: Record<string, string>) {
   }
   // Formatting written in Gmail is kept as far as RPMail's own allows (bold, italic, underline, lists, links); the rest is plain words.
   const rich = html ? cleanRich(html) : null
-  const startHtml = rich && hasFormatting(rich.html) ? rich.html : textToHtml(bodyText(plain, html).replace(/\s+$/, ''))
+  const startHtml = rich && hasFormatting(rich.html) ? rich.html : textToHtml(bodyText(carded.had ? '' : plain, html).replace(/\s+$/, ''))   // the plain copy carries the card's words
   const scheduled_at = (await scheduledFor(who, box.id, [draftId(p.draft)])).get(draftId(p.draft)) ?? null
   return {
     scheduled_at,
     draft: draftId(p.draft), to: parseAddrs(decodeWords(h['to'] ?? '')).map(a => a.addr).join(', '), cc: parseAddrs(decodeWords(h['cc'] ?? '')).map(a => a.addr).join(', '),
-    subject: decodeWords(h['subject'] ?? ''), html: startHtml, reply: !!h['in-reply-to'],
+    subject: decodeWords(h['subject'] ?? ''), html: startHtml, reply: !!h['in-reply-to'], card: carded.had,
     attachments: files.map((f, i) => ({ i, name: f.name, size: f.size, inline: f.inline, has: !!f.attachmentId })).filter(f => !f.inline && f.has).map(({ i, name, size }) => ({ i, name, size })),
   }
 }
