@@ -4,7 +4,7 @@ import { mailboxFor, noPricingAddresses, maySend, mayDelete, Forbidden, type Me,
 import { logActivity } from './activity'
 import { contentRules, contentGuard } from './company'
 import { getPrefs, dayStartIn, DEFAULT_TZ } from './prefs'
-import { knownSites, loadMessages, toRow, walkParts, bodyText, gmailFind, FIND_MAX, type IndexRow } from './sync'
+import { knownSites, loadMessages, toRow, walkParts, bodyText, gmailFind, FIND_MAX, PLAIN_STAR, type IndexRow } from './sync'
 import { buildRaw, cleanRecipients, pricingGuard, type OutFile } from './mime'
 import { parseAddrs, decodeWords, splitAddrList, dropBlocks } from './parse'
 import { takeAttachments, takePictures, dropAttachments, MAX_ATTACH } from './compose-ops'
@@ -43,7 +43,7 @@ export const toItem = (r: Row): Item => ({
   to_addrs: r.to_addrs ?? '', subject: r.subject ?? '', snippet: r.snippet ?? '', unread: !!r.unread, starred: !!r.starred, has_att: !!r.has_att,
   in_inbox: !!r.in_inbox, sent: !!r.sent, site: r.site ?? null, po: r.po ?? null,
   labels: (r.labels ?? []).filter(l => l.startsWith('Label_')),
-  ...(r.starred && r.star_kind && r.star_kind !== 'yellow-star' ? { star: r.star_kind } : {}),
+  ...(r.starred && r.star_kind && r.star_kind !== PLAIN_STAR ? { star: r.star_kind } : {}),
 })
 
 /** One conversation per line, newest message first; bold when anything in it is unread. */
@@ -55,7 +55,7 @@ export function groupThreads(rows: Row[], max = 200): Item[] {
     if (!g) by.set(k, { ...toItem(r), count: 1 })
     else {
       g.count = (g.count ?? 1) + 1; g.unread = g.unread || !!r.unread; g.has_att = g.has_att || !!r.has_att; g.starred = g.starred || !!r.starred
-      if (!g.star && r.starred && r.star_kind && r.star_kind !== 'yellow-star') g.star = r.star_kind   // the newest marked message's mark
+      if (!g.star && r.starred && r.star_kind && r.star_kind !== PLAIN_STAR) g.star = r.star_kind   // the newest marked message's mark
       for (const l of r.labels ?? []) if (l.startsWith('Label_') && !g.labels.includes(l)) g.labels.push(l)
     }
   }
