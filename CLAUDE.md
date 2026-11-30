@@ -204,7 +204,13 @@ MY PLATE FOR EVERYONE (Trae, 2026-11-13):
   construction_admin, shop_manager). The row is created on that person's plate with `action.assigned_by` /
   `assigned_by_name` ("From <name>" on the card). `handed_from` is NOT used for this: it stays reserved for the
   Trae <-> Starsky plate moves the routines learn from (~/rps-jobs/plate_ownership.md).
-- Phone home (/mobile) leads with My Plate (open count) and Forms; the default phone bar is Home, Plate, Tickets, Shop,
+- PHONE = THE COMPUTER'S MENU (Trae, 2026-11-30: audit the phone against the computer, drop the shop-and-maintenance-only
+  leftovers). Under the big buttons, /mobile shows one square per entry of the person's own side menu (`buildNav` sidebar,
+  their Personalize order and hidden entries), plus Daily Update and Log Mileage. The old shop squares (Set Status, My Tasks,
+  Report Issue, Log Shop Time, repair Tickets) and the Tickets / Shop tabs show only for `SHOP_WORK_ROLES` (shop_employee,
+  mechanic, shop_manager) in lib/role-access.ts; everyone else reaches them under Maintenance, as on the computer. The
+  pages themselves were not removed. A new menu entry appears on the phone home by itself.
+- Phone home (/mobile) leads with My Plate (open count) and Forms; the default phone bar is Home, Plate, Service (shop roles: Tickets, Shop),
   then Build / Forms where the person has them.
 
 ---

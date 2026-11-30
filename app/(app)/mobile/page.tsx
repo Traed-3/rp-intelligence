@@ -1,4 +1,4 @@
-import { isShopOnly } from '@/lib/role-access'
+import { isShopWorkRole } from '@/lib/role-access'
 import { canPostDailyUpdate } from '@/lib/construction'
 import { canWriteServiceTickets } from '@/lib/service-tickets'
 import Link from 'next/link'
@@ -11,7 +11,11 @@ import { cn } from '@/lib/utils'
 import { ShareAppButton } from '@/components/mobile/share-app-button'
 import { SignOutLink } from '@/components/mobile/sign-out-link'
 import { ChevronRight } from 'lucide-react'
-import { BarChart3, ClipboardCheck, ClipboardList, Clock, Gauge, GraduationCap, HardHat, Hourglass, LifeBuoy, ListChecks, ReceiptText, Settings, SlidersHorizontal, TriangleAlert, Users, Wrench, type AppIcon } from '@/components/icons/solar'
+import { ClipboardCheck, ClipboardList, Clock, Gauge, HardHat, Hourglass, ListChecks, ReceiptText, SlidersHorizontal, TriangleAlert, Wrench, type AppIcon } from '@/components/icons/solar'
+import { buildNav, byNavGroup } from '@/lib/nav-items'
+import { visible, loadUiPrefs } from '@/lib/ui-prefs'
+import { hasComplianceGrant } from '@/lib/compliance-guard'
+import { hasRpmail } from '@/lib/rpmail/has'
 
 const STATUS_LABELS: Record<string, string> = {
   clocked_out: 'Clocked Out', at_shop: 'At Shop',
@@ -71,13 +75,22 @@ export default async function MobilePage() {
   if (isSurveyOnly(profile?.role)) redirect(SURVEY_ONLY_HOME)
   const canSurvey = canUseFieldSurveys({ id: profile?.id, role: profile?.role })
   const { count: plateCount } = await admin.from('con_tasks').select('id', { count: 'exact', head: true }).eq('owner_id', profile!.id).in('status', ['open', 'waiting'])
-  const shopOnly = isShopOnly(profile?.role)   // shop employees: shop screens only (lib/role-access.ts)
+  const shopWork = isShopWorkRole(profile?.role)   // shop employees, mechanics, shop manager: their shop squares stay up front
   const isClockedIn = empStatus?.clock_status === 'clocked_in'
   const activeTicket = (empStatus as any)?.repair_tickets
   const isWorkingTicket = isClockedIn && empStatus?.current_status === 'working_on_ticket' && !!activeTicket?.id
-  const isManager = ['owner', 'manager', 'shop_manager'].includes(profile?.role ?? '')
-  // Settings / user management is owner + manager only (matches the Settings page guard)
-  const canAdmin = ['owner', 'manager'].includes(profile?.role ?? '')
+
+  // The person's own menu, exactly as the computer's side menu builds it (same access rules, same order, same hidden
+  // entries), minus what already has a big button above. So the phone can never offer something the computer does not.
+  const [{ data: blocks }, complianceGranted, rpmail, prefs] = await Promise.all([
+    admin.from('profile_module_blocks').select('module').eq('profile_id', profile!.id),
+    hasComplianceGrant(admin, profile?.company_id, profile!.id),
+    hasRpmail(admin, profile!.id),
+    loadUiPrefs(admin, profile!.id),
+  ])
+  const { sidebar } = buildNav({ role: profile?.role, userId: profile!.id, blockedModules: (blocks ?? []).map(b => b.module), complianceGranted, hasRpmail: !!rpmail })
+  const onTop = ['/my', '/forms']
+  const menu = byNavGroup(visible(sidebar, prefs?.nav, ['/settings'])).filter(m => !onTop.includes(m.href))
 
   // Assigned tickets count
   const { count: myTaskCount } = await admin
@@ -188,22 +201,18 @@ export default async function MobilePage() {
           <ChevronRight className="size-5 text-gray-400" aria-hidden />
         </Link>}
 
-        {/* Secondary actions grid */}
+        {/* The same entries as the computer's side menu, in the person's own order, one square each. */}
         <div className="grid grid-cols-2 gap-3">
-          <Tile href="/shop/status" icon={SlidersHorizontal} label="Set Status" />
-          <Tile href="/shop/my-tasks" icon={ClipboardList} label="My Tasks" count={myTaskCount ?? 0} />
-          <Tile href="/mobile/report-issue" icon={TriangleAlert} label="Report Issue" />
-          <Tile href="/mobile/mileage" icon={Gauge} label="Log Mileage" />
+          {/* Phone-only field tools */}
           {canPostDailyUpdate({ id: profile?.id, role: profile?.role }) && <Tile href="/mobile/daily-update" icon={HardHat} label="Daily Update" />}
-          <Tile href="/shop/general-time" icon={Hourglass} label="Log Shop Time" />
-          <Tile href="/training" icon={GraduationCap} label="Training" />
-          <Tile href="/help" icon={LifeBuoy} label="Technical Help" />
-          {isManager
-            ? <Tile href="/maintenance" icon={BarChart3} label="Maintenance Dashboard" />
-            : <Tile href="/tickets" icon={Wrench} label="All Tickets" />}
-          {/* Owners & managers — admin access on any device */}
-          {canAdmin && <Tile href="/settings" icon={Settings} label="Settings" />}
-          {canAdmin && <Tile href="/settings/users" icon={Users} label="Users" />}
+          <Tile href="/mobile/mileage" icon={Gauge} label="Log Mileage" />
+          {/* Shop screens, for the people whose work is the shop. Everyone else reaches them under Maintenance. */}
+          {shopWork && <Tile href="/shop/my-tasks" icon={ClipboardList} label="My Tasks" count={myTaskCount ?? 0} />}
+          {shopWork && <Tile href="/mobile/report-issue" icon={TriangleAlert} label="Report Issue" />}
+          {shopWork && <Tile href="/shop/status" icon={SlidersHorizontal} label="Set Status" />}
+          {shopWork && <Tile href="/shop/general-time" icon={Hourglass} label="Log Shop Time" />}
+          {shopWork && <Tile href="/tickets" icon={Wrench} label="Repair Tickets" />}
+          {menu.map(m => <Tile key={m.href} href={m.href} icon={m.icon} label={m.label} />)}
         </div>
       </div>
 

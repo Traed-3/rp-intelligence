@@ -14,6 +14,9 @@ type R = string | null | undefined
 
 export const isFieldRole = (role: R) => FIELD_ROLES.includes(role ?? '')
 export const isShopOnly = (role: R) => SHOP_ONLY_ROLES.includes(role ?? '')
+/** People whose daily work is the shop: their phone keeps the shop screens up front (repair tickets, tasks, shop time). */
+export const SHOP_WORK_ROLES: readonly string[] = ['shop_employee', 'mechanic', 'shop_manager']
+export const isShopWorkRole = (role: R) => SHOP_WORK_ROLES.includes(role ?? '')
 /** Roles that go through the allowlist below. Everyone else is governed by the per-module guards as before. */
 export const isLockedRole = (role: R) => isFieldRole(role) || isShopOnly(role)
 /** Accounting and HR are closed to these roles no matter what else is granted (the DQF access list included). */
