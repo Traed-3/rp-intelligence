@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { world, addPerson, addBox, type Person } from './fakes'
 import { requireMe, mailboxFor, type Me } from '@/lib/rpmail/access'
-import { syncMailbox } from '@/lib/rpmail/sync'
-import { searchAll, searchAllFurther } from '@/lib/rpmail/search'
+import { syncMailbox, gmailFind } from '@/lib/rpmail/sync'
+import { searchAll } from '@/lib/rpmail/search'
+import { listMessages } from '@/lib/rpmail/mail-ops'
 
 // One search over every mailbox a person has (Trae, 11/25/26): mail filed into a folder of another mailbox (an Anthropic
 // email Proton filed under RPS, so it was Work mail) is found, and each result says which mailbox and folder it is in.
@@ -43,15 +44,54 @@ describe('search every mailbox', () => {
     await expect(searchAll(me, { q: '%%' })).rejects.toThrow(/Type something/)
   })
 
-  it('looks further back by asking each mailbox itself, and only the person\'s own', async () => {
-    // Older mail RPMail never loaded: only the mailbox itself knows about it.
+  it('finds what Gmail finds: the whole message and old mail RPMail never loaded, and only in the person\'s own mailboxes', async () => {
+    // Trae, 11/30/26: "stafford" was only in the body, and the "40037" mail was older than RPMail had loaded.
     world.gmail.add('work@gmail.com', { from: 'old@vendor.com', subject: 'Drop tube order from 2024', labelIds: [], date: Date.now() - 400 * 86_400_000 })
+    world.gmail.add('ann@gmail.com', { from: 'pat@vendor.com', subject: 'Permit', body: 'The TCP for Stafford County is approved.' })
     world.gmail.fresh.set('work@gmail.com', [])
-    expect((await searchAll(me, { q: 'drop tube' })).messages).toEqual([])
-    const r = await searchAllFurther(me, { q: 'drop tube' })
-    expect(r.messages.map(m => [m.mailbox_id, m.subject])).toEqual([[work, 'Drop tube order from 2024']])
+    const r = await searchAll(me, { q: 'drop tube' })
+    expect(r.messages.map(m => [m.mailbox_id, m.subject, m.where])).toEqual([[work, 'Drop tube order from 2024', 'Filed']])
     expect(r.missed).toEqual([])
+    expect(r.left).toBe(0)
+    expect((await searchAll(me, { q: 'stafford' })).messages.map(m => m.subject)).toEqual(['Permit'])
     expect(world.gmail.calls.filter(c => c.account === 'bob@gmail.com')).toEqual([])
+  })
+
+  it('names a mailbox that does not answer, and shows what RPMail saved for it instead', async () => {
+    world.gmail.revoked.add('work@gmail.com')
+    const r = await searchAll(me, { q: 'claude' })
+    expect(r.missed).toHaveLength(1)
+    expect(r.messages.map(m => m.subject)).toEqual(['Your secure link to Claude is here'])   // from the saved list
+  })
+
+  it('brings found mail in over several rounds when there is a lot of it', async () => {
+    for (let i = 0; i < 3; i++) world.gmail.add('work@gmail.com', { from: 'old@vendor.com', subject: 'Old spill bucket ' + i, labelIds: [], date: Date.now() - (400 + i) * 86_400_000 })
+    world.gmail.fresh.set('work@gmail.com', [])
+    const box = await mailboxFor(me, work)
+    expect(await gmailFind(box, 'spill bucket', Date.now() - 1)).toMatchObject({ left: 3 })      // out of time before the first lot
+    expect(await gmailFind(box, 'spill bucket', Date.now() + 10_000)).toMatchObject({ left: 0 })
+    expect((await searchAll(me, { q: 'spill bucket' })).messages).toHaveLength(3)
+  })
+})
+
+describe('the search box inside a mailbox', () => {
+  it('searches the whole mailbox like Gmail, and the folder on screen narrows what it found', async () => {
+    world.gmail.add('work@gmail.com', { from: 'crew@rp.com', subject: '40037 - TCP Stafford County', labelIds: ['SENT'], date: Date.now() - 200 * 86_400_000 })
+    world.gmail.add('work@gmail.com', { from: 'pm@sei.com', subject: 'Site 40037 schedule', labelIds: ['INBOX'] })
+    world.gmail.fresh.set('work@gmail.com', [])
+    const all = await listMessages(me, { mailbox: work, view: 'all', q: '40037' })
+    expect(all.messages.map(m => m.subject).sort()).toEqual(['40037 - TCP Stafford County', 'Site 40037 schedule'])
+    expect(all).toMatchObject({ searched: 'gmail', left: 0 })
+    expect((await listMessages(me, { mailbox: work, view: 'inbox', q: '40037' })).messages.map(m => m.subject)).toEqual(['Site 40037 schedule'])
+    expect((await listMessages(me, { mailbox: work, view: 'sent', q: '40037' })).messages.map(m => m.subject)).toEqual(['40037 - TCP Stafford County'])
+    expect((await listMessages(me, { mailbox: work, view: 'all', q: 'stafford' })).messages.map(m => m.subject)).toEqual(['40037 - TCP Stafford County'])
+  })
+
+  it('falls back to what RPMail saved when Gmail does not answer, and says so', async () => {
+    world.gmail.revoked.add('work@gmail.com')
+    const r = await listMessages(me, { mailbox: work, view: 'all', q: 'claude' })
+    expect(r).toMatchObject({ searched: 'saved' })
+    expect(r.messages.map(m => m.subject)).toEqual(['Your secure link to Claude is here'])
   })
 })
 

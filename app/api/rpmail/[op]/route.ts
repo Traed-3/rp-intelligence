@@ -6,7 +6,7 @@ import { state, overview } from '@/lib/rpmail/overview'
 import { notifyTest } from '@/lib/rpmail/background'
 import { plateDone, plateAdd } from '@/lib/rpmail/overview'
 import { draftList, draftOpen } from '@/lib/rpmail/drafts'
-import { listMessages, searchGmail, readMessage, readAttachment, markRead, fileMessage, undoMove, markDone, setSignature, draftPrep, sendMail } from '@/lib/rpmail/mail-ops'
+import { listMessages, readMessage, readAttachment, markRead, fileMessage, undoMove, markDone, setSignature, draftPrep, sendMail } from '@/lib/rpmail/mail-ops'
 import { setPrefs, doneList, setStar, bulk } from '@/lib/rpmail/extras'
 import { labelList, labelSave, labelDelete, labelApply, blockList, blockSender, ruleList, ruleSave, ruleDelete } from '@/lib/rpmail/organize'
 import { setSnooze } from '@/lib/rpmail/snooze'
@@ -14,7 +14,7 @@ import { activityList, activityCsv } from '@/lib/rpmail/activity'
 import { contentSave } from '@/lib/rpmail/company'
 import { attachPrepare, attachRemove, contacts, templateList, templateSave, templateDelete, attachView } from '@/lib/rpmail/compose-ops'
 import { scheduleMail, scheduledList, scheduleCancel, scheduleNow } from '@/lib/rpmail/schedule'
-import { searchAll, searchAllFurther } from '@/lib/rpmail/search'
+import { searchAll } from '@/lib/rpmail/search'
 import { setEnabled, disconnect, oauthStart, adminState, adminSetUser, adminSaveShared, adminDeleteShared, adminGrant } from '@/lib/rpmail/connect'
 
 // RPMail API. One address per action: /api/rpmail/<op>.
@@ -62,8 +62,6 @@ const POSTS: Record<string, { any?: boolean; run: (who: Me, b: B) => Promise<unk
   enable: { any: true, run: (who, b) => setEnabled(who, b.on !== false) },
   disconnect: { any: true, run: (who, b) => disconnect(who, b) },
   sync: { run: async (who, b) => syncMailbox(await mailboxFor(who, b.mailbox)) },
-  search: { run: (who, b) => searchGmail(who, b) },
-  search_all_further: { run: (who, b) => searchAllFurther(who, b) },
   mark: { run: (who, b) => markRead(who, b) },
   file: { run: (who, b) => fileMessage(who, b) },
   undo: { run: (who, b) => undoMove(who, b) },

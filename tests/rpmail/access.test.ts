@@ -41,8 +41,8 @@ beforeEach(() => {
 
 /** Every action that takes a mailbox, aimed at a mailbox + message that are not the caller's. */
 const everyAction = (mailbox: string, id: string, draft = 'r' + id): [method: 'GET' | 'POST', op: string, data: Record<string, unknown>][] => [
-  ['GET', 'messages', { mailbox }], ['GET', 'message', { mailbox, id }], ['GET', 'attachment', { mailbox, id, i: 0 }], ['GET', 'draft_prep', { mailbox, id }], ['GET', 'drafts', { mailbox }], ['GET', 'draft_open', { mailbox, draft }],
-  ['POST', 'sync', { mailbox }], ['POST', 'search', { mailbox, q: 'private' }], ['POST', 'mark', { mailbox, id }], ['POST', 'file', { mailbox, id, dest: 'Trash' }],
+  ['GET', 'messages', { mailbox }], ['GET', 'messages', { mailbox, view: 'all', q: 'private' }], ['GET', 'message', { mailbox, id }], ['GET', 'attachment', { mailbox, id, i: 0 }], ['GET', 'draft_prep', { mailbox, id }], ['GET', 'drafts', { mailbox }], ['GET', 'draft_open', { mailbox, draft }],
+  ['POST', 'sync', { mailbox }], ['POST', 'mark', { mailbox, id }], ['POST', 'file', { mailbox, id, dest: 'Trash' }],
   ['POST', 'done', { mailbox, id }], ['POST', 'star', { mailbox, id }], ['POST', 'bulk', { mailbox, ids: [id], action: 'Trash' }], ['POST', 'signature', { mailbox, text: 'x' }],
   ['POST', 'send', { mailbox, mode: 'new', to: 'x@example.com', subject: 'hi', body: 'hi', confirmed: true }],
   ['POST', 'send', { mailbox, mode: 'forward', id, to: 'x@example.com', confirmed: true }],

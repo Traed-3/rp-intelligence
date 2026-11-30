@@ -3,7 +3,7 @@ import { world, addPerson, addBox, type Person } from './fakes'
 import { requireMe, type Me } from '@/lib/rpmail/access'
 import { syncMailbox } from '@/lib/rpmail/sync'
 import { mailboxFor } from '@/lib/rpmail/access'
-import { listMessages, readMessage, fileMessage, undoMove, markRead, markDone, sendMail, searchGmail } from '@/lib/rpmail/mail-ops'
+import { listMessages, readMessage, fileMessage, undoMove, markRead, markDone, sendMail } from '@/lib/rpmail/mail-ops'
 import { setStar, bulk, doneList, setPrefs, getPrefs } from '@/lib/rpmail/extras'
 import { contacts, templateSave, templateList, templateDelete } from '@/lib/rpmail/compose-ops'
 import { overview } from '@/lib/rpmail/overview'
@@ -45,7 +45,7 @@ describe('loading and reading', () => {
   it('treats mail Gmail filed under Promotions as a newsletter, even without the usual newsletter headers', async () => {
     const promo = world.gmail.add('ann@gmail.com', { from: 'Deals <deals@shop.com>', subject: 'Can you believe these prices?', body: 'Can you believe it?', labelIds: ['INBOX', 'UNREAD', 'CATEGORY_PROMOTIONS'] }).id
     const notice = world.gmail.add('ann@gmail.com', { from: 'Accounts <accounts@bank.com>', subject: 'Please confirm you believe this', body: 'Please confirm.', labelIds: ['INBOX', 'UNREAD', 'CATEGORY_UPDATES'] }).id
-    await searchGmail(me, { mailbox: box, q: 'believe' })
+    await listMessages(me, { mailbox: box, view: 'all', q: 'believe' })
     expect((await listMessages(me, { mailbox: box, view: 'needs' })).messages.map(m => m.id)).not.toContain(notice)
     expect((await listMessages(me, { mailbox: box, view: 'needs' })).messages.map(m => m.id)).not.toContain(promo)
     expect((await listMessages(me, { mailbox: box, view: 'inbox' })).messages.map(m => m.id)).toContain(promo)
@@ -65,7 +65,7 @@ describe('loading and reading', () => {
   })
 
   it('searches all of Gmail and filters the list', async () => {
-    expect((await searchGmail(me, { mailbox: box, q: 'drawing' })).messages.map(m => m.id)).toEqual([withFile])
+    expect((await listMessages(me, { mailbox: box, view: 'all', q: 'drawing' })).messages.map(m => m.id)).toEqual([withFile])
     expect((await listMessages(me, { mailbox: box, view: 'inbox', att: '1' })).messages.map(m => m.id)).toEqual([withFile])
     expect((await listMessages(me, { mailbox: box, view: 'inbox', q: 'vendor parts' })).messages.map(m => m.id)).toEqual([m1])
   })

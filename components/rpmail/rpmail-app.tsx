@@ -83,13 +83,16 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
   const [ov, setOv] = useState<Overview | null>(null)
   const [view, setView] = useState<View>(connected ? { kind: 'box', id: connected } : { kind: 'dash' })
   const [filter, setFilter] = useState<Filter>({ view: 'inbox', q: '', unread: false, att: false })
-  const [listState, setList] = useState<{ key: string; items: Item[] } | null>(null)
+  // `q`, `left` and `searched` are set when the list is a search: what was searched, how many found messages are still
+  // being brought in, and whether Gmail answered ('gmail') or only RPMail's saved mail could be searched ('saved').
+  const [listState, setList] = useState<{ key: string; items: Item[]; q?: string; left?: number; searched?: 'gmail' | 'saved' } | null>(null)
   const [sel, setSel] = useState<{ mailbox: string; id: string } | null>(null)
   const [msg, setMsg] = useState<Full | null>(null)
   const [msgErr, setMsgErr] = useState('')
   const [peek, setPeek] = useState<Item | null>(null)   // the list line of the message being opened, shown until the message arrives
   // Search every mailbox: what was asked, what came back (null while looking), and whether the mailboxes themselves were asked too.
-  const [found, setFound] = useState<{ q: string; items: Found[] | null; further?: boolean; busy?: boolean; missed?: string[] } | null>(null)
+  const [found, setFound] = useState<{ q: string; items: Found[] | null; left?: number; missed?: string[] } | null>(null)
+  const searchRun = useRef('')   // the search every mailbox now running; a new search or Close stops the old one
   const [allQ, setAllQ] = useState('')
   const selNow = useRef(sel)                       // what is open right now, for work that finishes later (a send)
   useEffect(() => { selNow.current = sel })
@@ -128,9 +131,9 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
       .catch(e => setErr((e as Error).message))
     // Scheduled messages have their own list (ScheduledList), which loads itself.
     if (f.view === 'scheduled') { setList({ key: keyOf(v, f), items: [] }); return Promise.resolve() }
-    return api<{ messages: Item[] }>('messages', undefined, { mailbox: v.id, view: f.view, q: f.q, unread: f.unread ? '1' : '', att: f.att ? '1' : '', starred: f.starred ? '1' : '',
+    return api<{ messages: Item[]; left?: number; searched?: 'gmail' | 'saved' }>('messages', undefined, { mailbox: v.id, view: f.view, q: f.q, unread: f.unread ? '1' : '', att: f.att ? '1' : '', starred: f.starred ? '1' : '',
       label: f.label ?? '', from: f.from ?? '', after: f.after ?? '', before: f.before ?? '' })
-      .then(r => setList({ key: keyOf(v, f), items: r.messages }))
+      .then(r => setList({ key: keyOf(v, f), items: r.messages, q: r.searched ? f.q.trim() : undefined, left: r.left, searched: r.searched }))
       .catch(e => setErr((e as Error).message))
   }, [])
 
@@ -184,6 +187,18 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
   }, [])
 
   useEffect(() => { void loadList() }, [view, filter.view, filter.unread, filter.att, filter.starred, filter.label, filter.after, filter.before, loadList])   // typing in the search box waits for Enter
+
+  // A search in a mailbox that is still bringing in what Gmail found: ask again until it is all here. Each round brings
+  // in more; a round that gets no further stops the asking (the next check for mail picks up the rest).
+  const moreRound = useRef({ tag: '', left: Infinity })
+  useEffect(() => {
+    if (!listState?.left) return
+    const tag = listState.key + '|' + listState.q
+    if (moreRound.current.tag !== tag) moreRound.current = { tag, left: Infinity }
+    if (listState.left >= moreRound.current.left) return
+    moreRound.current.left = listState.left
+    setTimeout(() => { if (moreRound.current.tag === tag) void loadList() }, 300)
+  }, [listState, loadList])
 
   // The labels of the mailbox on screen (Gmail's own labels, read fresh each time the mailbox is opened).
   const loadLabels = useCallback((box: string): Promise<Label[]> => api<{ labels: Label[]; can_edit: boolean }>('labels', undefined, { mailbox: box })
@@ -428,29 +443,27 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
   const newMessage = () => setCompose({ mode: 'new', mailbox: cur?.connected && cur.can_send ? cur.id : boxes.find(b => b.id === st.prefs?.default_from && b.connected && b.can_send)?.id ?? boxes.find(b => b.connected && b.can_send)?.id ?? '' })
   const canWrite = boxes.some(b => b.connected && b.can_send)
   const writeTitle = boxes.some(b => b.connected) && !canWrite ? 'You can read your mailboxes here but not send from them. An owner can change that.' : undefined
-  const goDash = () => { setView({ kind: 'dash' }); setSel(null); setMsg(null); setFound(null) }
-  const pickFolder = (id: string, f: Partial<Filter>) => { setFilter({ view: 'inbox', q: '', unread: false, att: false, ...f }); setView({ kind: 'box', id }); setSel(null); setMsg(null); setFound(null) }
+  const endSearch = () => { searchRun.current = ''; setFound(null) }
+  const goDash = () => { setView({ kind: 'dash' }); setSel(null); setMsg(null); endSearch() }
+  const pickFolder = (id: string, f: Partial<Filter>) => { setFilter({ view: 'inbox', q: '', unread: false, att: false, ...f }); setView({ kind: 'box', id }); setSel(null); setMsg(null); endSearch() }
   const closeMenus = () => { if (menu) setMenu(null); if (boxMenu) setBoxMenu(null) }
   const ownWindow = () => { if (!openMailWindow()) say('Your browser stopped the new window. Allow pop-ups for rpintelligence.app, then press it again.') }
+  // Every mailbox, each searched with Gmail's own search. What Gmail found that RPMail did not hold yet comes in over a
+  // few rounds; the list fills in as it does.
   const searchAll = async (q: string) => {
+    searchRun.current = q
     setView({ kind: 'search' }); setSel(null); setMsg(null); setFound({ q, items: null })
-    try { const r = await api<{ messages: Found[] }>('search_all', undefined, { q }); setFound({ q, items: r.messages }) }
-    catch (e) { setFound(f => f && f.q === q ? { q, items: [] } : f); say((e as Error).message) }
-  }
-  const searchFurther = async () => {
-    if (!found?.items) return
-    const q = found.q
-    setFound(f => f && { ...f, busy: true })
-    try {
-      const r = await api<{ messages: Found[]; missed: string[] }>('search_all_further', { q })
-      setFound(f => {
-        if (!f || f.q !== q) return f
-        const key = (m: Found) => m.mailbox_id + ':' + m.thread_id
-        const have = new Set((f.items ?? []).map(key))
-        const items = [...(f.items ?? []), ...r.messages.filter(m => !have.has(key(m)))].sort((a, b) => b.date - a.date)
-        return { q, items, further: true, missed: r.missed }
-      })
-    } catch (e) { setFound(f => f && { ...f, busy: false }); say((e as Error).message) }
+    let last = Infinity
+    for (;;) {
+      let r: { messages: Found[]; left: number; missed: string[] }
+      try { r = await api('search_all', undefined, { q }) }
+      catch (e) { if (searchRun.current === q) { setFound(f => f && f.q === q ? { ...f, items: f.items ?? [], left: 0 } : f); say((e as Error).message) } return }
+      if (searchRun.current !== q) return
+      const going = r.left > 0 && r.left < last
+      setFound({ q, items: r.messages, left: going ? r.left : 0, missed: r.missed })
+      if (!going) return
+      last = r.left
+    }
   }
   const searchBox = (
     <form className="flex min-w-0 items-center gap-1.5" onSubmit={e => { e.preventDefault(); const q = allQ.trim(); if (q.length > 1) void searchAll(q) }}>
@@ -488,18 +501,16 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
   const views = (
         <div className="flex-1 min-w-0">
           {view.kind === 'search' && found && (
-            <Section title={'Search: ' + found.q} count={found.items?.length} tone="info" right={<button className={btn('ghost', 'xs')} onClick={() => { setFound(null); goDash() }}><X />Close</button>}>
-              {found.items === null && <Empty>Looking in every mailbox...</Empty>}
-              {found.items && !found.items.length && <Empty>Nothing found in what RPMail has loaded: each inbox, its folders and the last 90 days. Press the button below to ask every mailbox itself.</Empty>}
+            <Section title={'Search: ' + found.q} count={found.items?.length} tone="info" right={<button className={btn('ghost', 'xs')} onClick={goDash}><X />Close</button>}>
+              {found.items === null && <Empty>Searching every mailbox in Gmail...</Empty>}
+              {found.items && !found.items.length && !found.left && <Empty>Nothing found in any of your mailboxes.</Empty>}
               {found.items?.map(m => <Row key={m.mailbox_id + m.id} m={m} boxLabel={boxName(m.mailbox_id) + ' · ' + m.where} {...rowProps} />)}
-              {found.items && (
-                <div className="flex flex-wrap items-center gap-2 px-4 py-3 text-xs text-muted-foreground">
-                  {found.further
-                    ? <span>Every mailbox was asked too{found.missed?.length ? `; no answer from ${found.missed.join(', ')}` : ''}.</span>
-                    : <><button className={btn('outline', 'sm')} disabled={found.busy} onClick={() => void searchFurther()}><Search />{found.busy ? 'Asking every mailbox...' : 'Look further back in every mailbox'}</button>
-                      <span>Searches each mailbox itself, past the last 90 days (up to 25 matches each).</span></>}
+              {found.items && (found.left || found.missed?.length) ? (
+                <div className="flex flex-col gap-1 px-4 py-3 text-xs text-muted-foreground">
+                  {!!found.left && <span><RefreshCw className="mr-1 inline size-3 animate-spin" />Bringing in {found.left} more from Gmail...</span>}
+                  {!!found.missed?.length && <span>No answer from {found.missed.join(', ')}, so for {found.missed.length > 1 ? 'those' : 'that mailbox'} this shows only what RPMail has saved (the inbox, folders and the last 90 days).</span>}
                 </div>
-              )}
+              ) : null}
             </Section>
           )}
           {view.kind === 'box' && found && <button className={cn(btn('ghost', 'xs'), 'mb-2')} onClick={() => { setView({ kind: 'search' }); setSel(null); setMsg(null) }}><ArrowLeft />Back to the search for &ldquo;{found.q}&rdquo;</button>}
@@ -516,7 +527,7 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
             <BoxView box={cur} filter={filter} setFilter={setFilter} list={list} sel={sel} msg={msg} msgErr={msgErr} peek={peek && peek.id === sel?.id ? peek : null} rowProps={filter.view === 'drafts' ? draftRows : rowProps} reload={loadList} bulk={(ids, action, extra) => void bulk(cur.id, ids, action, extra)}
               labels={labelSet?.box === cur.id ? labelSet.labels : []} canEdit={labelSet?.box === cur.id && labelSet.can_edit} openOrganize={from => setOrganize({ from })} makeLabel={name => makeLabel(cur.id, name)} canSend={boxes.some(b => b.connected && b.can_send)}
               close={() => { setSel(null); setMsg(null) }}
-              search={() => void act(async () => { say('Searching all of Gmail...'); const r = await api<{ messages: Item[] }>('search', { mailbox: cur.id, q: filter.q }); setList({ key: keyOf(view, filter), items: r.messages }); say(r.messages.length ? `${r.messages.length} found in Gmail.` : 'Nothing found in Gmail.') })}
+              searched={listState && listState.key === keyOf(view, filter) && listState.q ? { q: listState.q, left: listState.left ?? 0, by: listState.searched ?? 'gmail' } : null}
               actions={{ fileTo, markRead, markDone, plateAdd, star: toggleStar, label: applyLabel, block: blockFrom, snooze, reply: (m, all, fwd) => setCompose({ mode: fwd ? 'forward' : 'reply', mailbox: m.mailbox_id, id: m.id, all }) }}
               editSig={() => setCompose({ mode: 'signature', mailbox: cur.id })}
               openDraft={draft => setCompose({ mode: 'draft', mailbox: cur.id, draft })} say={say}
@@ -1130,9 +1141,9 @@ function ScheduledList({ box, openDraft, say, stamp }: { box: BoxInfo; openDraft
   )
 }
 
-function BoxView({ box, filter, setFilter, list, sel, msg, msgErr, peek, rowProps, reload, bulk, close, search, actions, editSig, disconnect, labels, canEdit, openOrganize, makeLabel, canSend, openDraft, say }: {
+function BoxView({ box, filter, setFilter, list, sel, msg, msgErr, peek, rowProps, reload, bulk, close, searched, actions, editSig, disconnect, labels, canEdit, openOrganize, makeLabel, canSend, openDraft, say }: {
   box: BoxInfo; filter: Filter; setFilter: (f: Filter) => void; list: Item[] | null; sel: { mailbox: string; id: string } | null; msg: Full | null; msgErr: string; peek: Item | null
-  rowProps: RowProps; reload: () => void; bulk: (ids: string[], action: BulkAction, extra?: { label: string; move: boolean }) => void; close: () => void; search: () => void; actions: Actions; editSig: () => void; disconnect?: () => void
+  rowProps: RowProps; reload: () => void; bulk: (ids: string[], action: BulkAction, extra?: { label: string; move: boolean }) => void; close: () => void; searched: { q: string; left: number; by: 'gmail' | 'saved' } | null; actions: Actions; editSig: () => void; disconnect?: () => void
   labels: Label[]; canEdit: boolean; openOrganize: (ruleFrom?: string) => void; makeLabel: (name: string) => Promise<Label | null>; canSend: boolean
   openDraft: (draftId: string) => void; say: (text: string) => void }) {
   const views: [Filter['view'], string][] = [['inbox', 'Inbox'], ['needs', 'Needs you'], ['sent', 'Sent'], ['drafts', 'Drafts'], ['scheduled', 'Scheduled'], ['filed', 'Filed'], ['snoozed', 'Snoozed'], ['all', 'All']]
@@ -1172,12 +1183,24 @@ function BoxView({ box, filter, setFilter, list, sel, msg, msgErr, peek, rowProp
         <button className="rp-chip" data-on={filter.att} onClick={() => setFilter({ ...filter, att: !filter.att })}><Paperclip className="size-3" />Attachments</button>
         <button className="rp-chip" data-on={!!filter.starred} onClick={() => setFilter({ ...filter, starred: !filter.starred })}><Star className="size-3" />Starred</button>
         <button className="rp-chip" data-on={more || narrowed} onClick={() => setMore(!more)}><SlidersHorizontal className="size-3" />More filters</button>
-        <form className="ml-auto flex items-center gap-1.5" onSubmit={e => { e.preventDefault(); reload() }}>
-          <input id="rp-search" className="rp-input !w-44 sm:!w-56" placeholder="Search name, subject, site #" value={filter.q} onChange={e => setFilter({ ...filter, q: e.target.value })} />
-          <button className={btn('outline', 'sm')} type="submit" title="Search the last 90 days"><Search /></button>
-          {filter.q.trim().length > 1 && <button className={btn('ghost', 'sm')} type="button" onClick={search}>Search all of Gmail</button>}
+        {/* Like Gmail's search box: it searches the whole mailbox, every folder and every date, whatever folder is on screen.
+            So a search starts on All; Inbox, Sent and the other filters then narrow what was found. */}
+        <form className="ml-auto flex items-center gap-1.5" onSubmit={e => { e.preventDefault(); if (filter.q.trim().length > 1 && (filter.view !== 'all' || filter.label)) setFilter({ ...filter, view: 'all', label: undefined }); else reload() }}>
+          <input id="rp-search" className="rp-input !w-44 sm:!w-56" placeholder="Search this mailbox" value={filter.q} onChange={e => setFilter({ ...filter, q: e.target.value })} />
+          <button className={btn('outline', 'sm')} type="submit" title="Search all of this mailbox, the same way Gmail does"><Search /></button>
         </form>
       </div>
+      {searched && (
+        <div className={cn('flex flex-wrap items-center gap-2 px-3 py-1.5 border-b border-hairline bg-info-soft text-xs text-info', sel && 'hidden lg:flex')}>
+          <span className="min-w-0 flex-1">
+            {searched.by === 'gmail'
+              ? <>{list ? list.length : '...'} conversation{list?.length === 1 ? '' : 's'} found for &ldquo;{searched.q}&rdquo;, searched the same way Gmail does{filter.view !== 'all' || filter.unread || filter.att || filter.starred || filter.label || narrowed ? ', narrowed by the filters above' : ''}.</>
+              : <>Gmail did not answer, so this searched only what RPMail has saved for &ldquo;{searched.q}&rdquo; (the inbox, folders and the last 90 days).</>}
+            {searched.left > 0 && <> <RefreshCw className="ml-1 mr-0.5 inline size-3 animate-spin" />Bringing in {searched.left} more from Gmail...</>}
+          </span>
+          <button className={btn('ghost', 'xs')} type="button" onClick={() => setFilter({ ...filter, q: '', view: 'inbox' })}><X />Clear search</button>
+        </div>
+      )}
       {(more || narrowed) && (
         <form className={cn('flex flex-wrap items-center gap-2 px-3 py-2 border-b border-hairline text-xs text-muted-foreground', sel && 'hidden lg:flex')} onSubmit={e => { e.preventDefault(); reload() }}>
           <label className="inline-flex items-center gap-1.5">From <input className="rp-input !w-44" placeholder="name or address" value={filter.from ?? ''} onChange={e => setFilter({ ...filter, from: e.target.value })} /></label>
@@ -1185,7 +1208,7 @@ function BoxView({ box, filter, setFilter, list, sel, msg, msgErr, peek, rowProp
           <label className="inline-flex items-center gap-1.5">On or before <input type="date" className="rp-input !w-auto" value={filter.before ?? ''} onChange={e => setFilter({ ...filter, before: e.target.value })} /></label>
           <button className={btn('outline', 'xs')} type="submit">Apply</button>
           {narrowed && <button className={btn('ghost', 'xs')} type="button" onClick={() => { setFilter({ ...filter, from: '', after: '', before: '' }); setTimeout(reload, 0) }}>Clear</button>}
-          <span>Covers the mail RPMail has loaded (the inbox and the last 90 days). Days are counted in your time zone.</span>
+          <span>With a search, these narrow what Gmail found; without one they cover the mail RPMail has loaded (the inbox and the last 90 days). Days are counted in your time zone.</span>
         </form>
       )}
       {labels.length > 0 && (
