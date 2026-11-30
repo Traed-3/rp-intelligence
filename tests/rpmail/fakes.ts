@@ -311,6 +311,7 @@ export class FakeGmail {
       this.metadataReads++
       return ok({ ...full, payload: { headers: [...full.payload.headers, { name: 'Content-Type', value: x.files?.length ? 'multipart/mixed; boundary=x' : 'multipart/alternative; boundary=x' }] } })
     }
+    if ((m = path.match(/^messages\/([0-9a-f]+)\/untrash$/))) { const x = list.find(y => y.id === m![1]); if (!x) return { status: 404, json: {} }; x.labelIds = x.labelIds.filter(l => l !== 'TRASH'); return ok({}) }
     if ((m = path.match(/^messages\/([0-9a-f]+)\/trash$/))) { const x = list.find(y => y.id === m![1]); if (!x) return { status: 404, json: {} }; x.labelIds = [...x.labelIds.filter(l => l !== 'INBOX'), 'TRASH']; return ok({}) }
     if ((m = path.match(/^messages\/([0-9a-f]+)\/modify$/))) { const x = list.find(y => y.id === m![1]); if (!x) return { status: 404, json: {} }; labels([x]); return ok({}) }
     if ((m = path.match(/^messages\/([0-9a-f]+)\/attachments\/att(\d+)$/))) { const f = list.find(y => y.id === m![1])?.files?.[Number(m[2])]; return f ? ok({ data: f.data.toString('base64url') }) : { status: 404, json: {} } }
