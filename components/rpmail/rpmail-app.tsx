@@ -31,7 +31,7 @@ const Compact = createContext(false)
 /** True inside the mail window (/mail): sign-ins come back to it, and links to the rest of RP Intelligence open in the main window. */
 const Win = createContext(false)
 const connectHref = (id: string, win: boolean) => `/api/rpmail/connect?mailbox=${id}${win ? '&back=mail' : ''}`
-export type State = { prefs?: Prefs; enabled: boolean; name: string; role: string; googleReady: boolean; personalAddress: string | null; loginEmail: string; boxes: BoxInfo[]; note: string | null }
+export type State = { prefs?: Prefs; enabled: boolean; name: string; role: string; googleReady: boolean; personalAddress: string | null; loginEmail: string; boxes: BoxInfo[]; note: string | null; version?: string }
 type PlateItem = { id: string; title: string; detail: string; kind: string; site_number: string | null; priority: number; due_date: string | null; status: string; waiting_on: string | null; mail: Item | null; mail_n: number }
 type SumItem = { mailbox_id: string; id: string; date: number; from_name: string; subject: string; site: string | null; po: string | null; snippet: string; why?: string; unread?: boolean }
 type Summary = { day: string; created: number; data: { since: number; boxes: { id: string; name: string; received: number; items: SumItem[]; more: number }[]; needs: SumItem[]; stale: SumItem[]; permits: SumItem[]; pos: SumItem[]; deadlines: SumItem[] } }
@@ -202,20 +202,28 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
   }, [refresh])
 
   const opened = useRef(!!connected)   // the start page is applied once, and never over a mailbox the person was sent to
+  // The site's version when this page started, and whether a newer one has gone live since (the mail window stays open for days).
+  const version = useRef<string | null>(null)
+  const [updated, setUpdated] = useState(false)
+  const seeVersion = useCallback((v?: string) => {
+    if (!v) return
+    if (version.current === null) version.current = v
+    else if (v !== version.current) setUpdated(true)
+  }, [])
   const boot = useCallback((): Promise<void> => api<State>('state')
     .then(async s => {
-      setSt(s)
+      setSt(s); seeVersion(s.version)
       const start = s.prefs?.start
       if (!opened.current && start && s.boxes.some(b => b.id === start)) setView({ kind: 'box', id: start })
       opened.current = true
       if (s.enabled) { await refresh(); void syncAll(s.boxes) }
     })
-    .catch(e => setErr((e as Error).message)), [refresh, syncAll])
+    .catch(e => setErr((e as Error).message)), [refresh, syncAll, seeVersion])
 
   useEffect(() => {
     void boot()
     if (connected || connectError) window.history.replaceState(null, '', windowed ? '/mail' : '/rpmail')
-    const t = setInterval(() => { if (document.visibilityState === 'visible') void api<State>('state').then(s => { if (s.enabled) void syncAll(s.boxes) }).catch(() => null) }, 90_000)
+    const t = setInterval(() => { if (document.visibilityState === 'visible') void api<State>('state').then(s => { seeVersion(s.version); if (s.enabled) void syncAll(s.boxes) }).catch(() => null) }, 90_000)
     return () => clearInterval(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -261,14 +269,31 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
     else say('Back on your lists.')
   }), [act, refresh, say, sel])
 
-  const fileTo = useCallback((it: { mailbox_id: string; id: string }, dest: 'Archive' | 'Inbox' | 'Spam' | 'Trash') => act(async () => {
-    say('Moving...')
-    const r = await api<{ move_id: number | null }>('file', { mailbox: it.mailbox_id, id: it.id, dest })
+  // Mail moved away (Delete, Archive, Spam, or moved to a label) leaves the screen the moment the button is pressed. A
+  // Proton mailbox answers through the Mac Studio and takes several seconds, and waiting for it made the button look
+  // dead (Trae, 11/30/26: "the delete button is not working in rp mail"). If the move fails, the lists load again and
+  // it is back where it was.
+  const hideNow = useCallback((mailbox: string, ids: string[], threads: string[] = []) => {
+    const gone = (x: { mailbox_id: string; id: string; thread_id?: string }) => x.mailbox_id === mailbox && (ids.includes(x.id) || (!!x.thread_id && threads.includes(x.thread_id)))
+    setList(l => l ? { ...l, items: l.items.filter(x => !gone(x)) } : l)
+    setOv(o => o ? { ...o, needs: o.needs.filter(x => !gone(x)), foryou: o.foryou.filter(x => !gone(x)) } : o)
+    setFound(f => f?.items ? { ...f, items: f.items.filter(x => !gone(x)) } : f)
+  }, [])
+
+  const fileTo = useCallback((it: { mailbox_id: string; id: string; thread_id?: string }, dest: 'Archive' | 'Inbox' | 'Spam' | 'Trash') => act(async () => {
+    if (dest !== 'Inbox') {
+      hideNow(it.mailbox_id, [it.id], it.thread_id ? [it.thread_id] : [])
+      if (sel?.id === it.id) { setSel(null); setMsg(null) }
+    }
+    say(dest === 'Trash' ? 'Moving to Trash...' : 'Moving...')
+    let r: { move_id: number | null }
+    try { r = await api<{ move_id: number | null }>('file', { mailbox: it.mailbox_id, id: it.id, dest }) }
+    catch (e) { void refresh(); throw e }                      // it did not move: the lists show it again
     if (sel?.id === it.id) { setSel(null); setMsg(null) }
-    await refresh()
-    const undo = r.move_id ? () => void act(async () => { const u = await api<{ back_to: string }>('undo', { move: r.move_id }); await refresh(); say('Back in ' + u.back_to + '.') }) : undefined
-    say(dest === 'Trash' ? 'Moved to Trash (Gmail keeps it 30 days).' : dest === 'Inbox' ? 'Moved to the inbox.' : 'Moved to ' + dest + '.', undo)
-  }), [act, refresh, say, sel])
+    void refresh()
+    const undo = r.move_id ? () => void act(async () => { say('Putting it back...'); const u = await api<{ back_to: string }>('undo', { move: r.move_id }); await refresh(); say('Back in ' + u.back_to + '.') }) : undefined
+    say(dest === 'Trash' ? 'Moved to Trash (it is kept there 30 days).' : dest === 'Inbox' ? 'Moved to the inbox.' : 'Moved to ' + dest + '.', undo)
+  }), [act, hideNow, refresh, say, sel])
 
   const markRead = useCallback((it: { mailbox_id: string; id: string }, unread: boolean) => act(async () => {
     await api('mark', { mailbox: it.mailbox_id, id: it.id, unread })
@@ -347,14 +372,18 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
   }), [act, refresh, say, sel])
 
   const bulk = useCallback((mailbox: string, ids: string[], action: BulkAction, extra?: { label: string; move: boolean }) => act(async () => {
+    const away = action === 'Archive' || action === 'Trash' || (action === 'label' && !!extra?.move)
+    if (away) { hideNow(mailbox, ids); if (sel && ids.includes(sel.id)) { setSel(null); setMsg(null) } }   // off the screen at once, as for one
     say(`Working on ${ids.length}...`)
-    const r = await api<{ n: number; failed: number; moves: number[] }>('bulk', { mailbox, ids, action, ...(extra ?? {}) })
-    if (sel && ids.includes(sel.id) && (action === 'Archive' || action === 'Trash' || (action === 'label' && extra?.move))) { setSel(null); setMsg(null) }
+    let r: { n: number; failed: number; moves: number[] }
+    try { r = await api<{ n: number; failed: number; moves: number[] }>('bulk', { mailbox, ids, action, ...(extra ?? {}) }) }
+    catch (e) { void refresh(); throw e }
+    if (sel && ids.includes(sel.id) && away) { setSel(null); setMsg(null) }
     await refresh()
     const what = action === 'Archive' ? 'archived' : action === 'Trash' ? 'moved to Trash' : action === 'done' ? 'marked Done' : action === 'label' ? (extra?.move ? 'moved to the label' : 'labelled') : 'marked ' + action
     const undo = r.moves.length ? () => void act(async () => { say('Putting them back...'); for (const m of r.moves) await api('undo', { move: m }); await refresh(); say(`${r.moves.length} put back.`) }) : undefined
     say(`${r.n} ${what}.` + (r.failed ? ` ${r.failed} could not be changed.` : ''), undo)
-  }), [act, refresh, say, sel])
+  }), [act, hideNow, refresh, say, sel])
 
   // Send, after the person pressed Send and confirmed. It waits a few seconds first so it can be undone.
   const doSend = useCallback(async (out: Outgoing) => {
@@ -535,6 +564,12 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
     </div>
   )
   const alerts = <>
+    {updated && (
+      <p className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-info/30 bg-info-soft px-3 py-2 text-sm text-foreground">
+        <span className="min-w-0 flex-1">RPMail has been updated since this page opened. Reload to get the newest version (what you were writing is kept).</span>
+        <button className={btn('default', 'xs')} onClick={() => window.location.reload()}><RefreshCw />Reload</button>
+      </p>
+    )}
     {err && <p className="mb-3 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">{err}</p>}
     {st.note && <p className="mb-3 rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-warning">{st.note}</p>}
   </>

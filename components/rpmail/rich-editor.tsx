@@ -37,11 +37,13 @@ function Btn({ title, active, onClick, children }: { title: string; active?: boo
 
 const isPicture = (f: File) => /^image\//.test(f.type)
 
-export function RichEditor({ initial, onChange, onFiles, onPicture, autoFocus, ref, label = 'Message', short }: {
+export function RichEditor({ initial, onChange, onFiles, onPicture, autoFocus, ref, label = 'Message', short, footer }: {
   initial: string; onChange: (html: string) => void; onFiles?: (files: File[]) => void
   /** Uploads one picture for this message and gives back where it is waiting (or null if it could not be used). Leave out for a box that takes no pictures. */
   onPicture?: (file: File) => Promise<string | null>
   autoFocus?: boolean; ref?: Ref<RichHandle>; label?: string
+  /** Shown at the bottom of the box, under what is typed (a designed signature), as part of the message. */
+  footer?: React.ReactNode
   /** A lower box, for a few lines (a signature). */
   short?: boolean }) {
   const [first] = useState(() => cleanRich(initial).html)
@@ -162,7 +164,7 @@ export function RichEditor({ initial, onChange, onFiles, onPicture, autoFocus, r
         </div>
       )}
       <div ref={box} contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label={label} spellCheck
-        className={cn(short ? 'min-h-24' : 'min-h-[200px]', 'rp-input max-h-[55vh] overflow-y-auto font-sans break-words [&_a]:text-primary [&_a]:underline [&_img]:my-1 [&_img]:h-auto [&_img]:max-w-full [&_li]:my-0.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6')}
+        className={cn(short ? 'min-h-24' : footer ? 'min-h-[120px]' : 'min-h-[200px]', footer && '!rounded-b-none !border-b-0', 'rp-input max-h-[55vh] overflow-y-auto font-sans break-words [&_a]:text-primary [&_a]:underline [&_img]:my-1 [&_img]:h-auto [&_img]:max-w-full [&_li]:my-0.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6')}
         onInput={e => {
           // Something dragged in from another page arrives with that page's own markup: rewrite the box so it shows what will be sent.
           if ((e.nativeEvent as InputEvent).inputType === 'insertFromDrop' && box.current) box.current.innerHTML = cleanRich(box.current.innerHTML).html
@@ -185,6 +187,7 @@ export function RichEditor({ initial, onChange, onFiles, onPicture, autoFocus, r
           else edit('insertText', e.clipboardData.getData('text/plain'))
           emit()
         }} />
+      {footer && <div className="-mt-px rounded-b-md border border-t-0 border-border bg-card px-3 pb-3 pt-1">{footer}</div>}
     </div>
   )
 }

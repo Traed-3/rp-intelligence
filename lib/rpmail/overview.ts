@@ -65,6 +65,9 @@ export async function state(who: Me) {
   return {
     enabled: who.enabled, name: who.name, role: who.role, googleReady: !!googleClient(), personalAddress: personalAddress(who), loginEmail: who.email,
     boxes: who.enabled ? await boxInfos(who, boxes) : [], note, prefs: await getPrefs(who),
+    // Which version of the site answered. A page that stays open (the mail window never reloads) compares it with the
+    // one it started on, and offers a reload when RP Intelligence has been updated since.
+    version: process.env.VERCEL_DEPLOYMENT_ID ?? process.env.VERCEL_GIT_COMMIT_SHA ?? '',
   }
 }
 

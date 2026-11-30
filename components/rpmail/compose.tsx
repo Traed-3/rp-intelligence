@@ -352,14 +352,15 @@ export function Compose({ start, boxes, groups, undoSecs, setUndoSecs, onClose, 
                       </span>}
                 </span>
               </div>
-              <RichEditor ref={editor} initial={html} onChange={onEdit} onFiles={f => void addFiles(f)} onPicture={addPicture} autoFocus={start.mode === 'reply'} />
+              {/* A designed signature shows at the bottom of the message box, where it goes in the message, with a tick to leave it off. */}
+              <RichEditor ref={editor} initial={html} onChange={onEdit} onFiles={f => void addFiles(f)} onPicture={addPicture} autoFocus={start.mode === 'reply'}
+                footer={box?.card ? (
+                  <div className="space-y-1.5">
+                    <label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" className="size-4" checked={cardOn} onChange={e => setCardOn(e.target.checked)} />{cardOn ? 'Your signature (added under your message when it is sent)' : 'Add my signature'}</label>
+                    {cardOn && (cardPreview === null ? <p className="text-xs text-muted-foreground">Loading your signature...</p> : cardPreview ? <CardFrame html={cardPreview} /> : null)}
+                  </div>
+                ) : undefined} />
             </div>
-            {box?.card && (
-              <div className="space-y-1.5">
-                <label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" className="size-4" checked={cardOn} onChange={e => setCardOn(e.target.checked)} />Add my signature (as designed, with the logo)</label>
-                {cardOn && (cardPreview === null ? <p className="text-xs text-muted-foreground">Loading your signature...</p> : cardPreview ? <CardFrame html={cardPreview} /> : null)}
-              </div>
-            )}
             {tpls && tpls.length > 0 && (
               <details className="text-xs text-muted-foreground"><summary className="cursor-pointer">Manage templates ({tpls.length})</summary>
                 <ul className="mt-1 space-y-0.5">{tpls.map(t => <li key={t.id} className="flex items-center gap-2"><span className="min-w-0 flex-1 truncate">{t.name}</span><button className="hover:text-danger" onClick={() => void delTpl(t)} aria-label={'Delete ' + t.name}><Trash2 className="size-3.5" /></button></li>)}</ul>
