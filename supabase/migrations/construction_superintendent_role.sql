@@ -31,7 +31,7 @@ declare t text;
 begin
   foreach t in array array['con_quotes','con_quote_line_items','con_invoices','con_invoice_line_items','con_quote_templates','billing_rate_cards',
     -- every other table that holds a sell price, markup or labor rate
-    'con_job_labor','parts','part_price_history','service_ticket_parts']
+    'con_job_labor','parts','part_price_history','service_ticket_parts','service_ticket_labor']
   loop
     execute format('drop policy if exists deny_no_pricing_roles on public.%I', t);
     execute format('create policy deny_no_pricing_roles on public.%I as restrictive for all to authenticated using (not public.is_no_pricing_role()) with check (not public.is_no_pricing_role())', t);
