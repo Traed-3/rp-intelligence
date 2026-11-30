@@ -227,7 +227,8 @@ export async function resolvePriceLine(id: string, formData: FormData): Promise<
   const unit = str(formData.get('unit')) ?? 'each'
   const who = limited ? name : str(formData.get('who')) ?? 'Trae'
   const note = `${who} ${today()}: $${unitCost.toFixed(2)} per ${unit}${str(formData.get('note')) ? ` · ${str(formData.get('note'))}` : ''}`
-  const addToCatalog = formData.get('add_to_catalog') === 'on'
+  // A role that does not see prices never writes the parts catalog: its number goes on this one quote line only.
+  const addToCatalog = !limited && formData.get('add_to_catalog') === 'on'
   const partNumber = str(formData.get('part_number'))
   const catalogDesc = str(formData.get('catalog_description'))
   const category = limited ? Number(line.category) : Number(formData.get('category') ?? 9)

@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { mayPriceQuoteLine } from '@/lib/role-access'
+import { mayPriceQuoteLine, hidesPricing } from '@/lib/role-access'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
@@ -58,6 +58,7 @@ export default async function MyPlatePage({ searchParams }: { searchParams: Prom
   const { data: conBlock } = await admin.from('profile_module_blocks').select('module').eq('profile_id', user.id).eq('module', 'construction').maybeSingle()
   if (!canReadConstruction(who) || conBlock) return <SimplePlate profile={who as { id: string; company_id: string; role: string }} />
   const profile = { ...(who as { id: string; company_id: string; role: string }), canWrite: canWriteConstruction(who) }
+  const vendorQuoteOnly = hidesPricing(profile.role)   // enters vendor quotes only; never writes the catalog
   const assignPeople = canAssignPlate(profile.role) ? await platePeople(profile.company_id) : []
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' })
   const since120 = new Date(Date.now() - 120 * 86_400_000).toISOString()
@@ -161,22 +162,22 @@ export default async function MyPlatePage({ searchParams }: { searchParams: Prom
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-7 min-w-0">
           <Lane title="Your move" hint="needs an answer or action from you" count={openCount} empty="Nothing on you right now. Add what is on your mind.">
-            {plate.now.map(t => <TaskCard key={t.id} t={t} today={today} urls={ticketUrls} partner={partner} />)}
+            {plate.now.map(t => <TaskCard key={t.id} t={t} today={today} urls={ticketUrls} partner={partner} vendorQuoteOnly={vendorQuoteOnly} />)}
             {plate.now.length > 0 && plate.next.length > 0 && (
               <li className="flex items-center gap-3 pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground" aria-hidden>
                 <span>Then, in order</span><span className="h-px flex-1 bg-border" />
               </li>
             )}
-            {plate.next.map(t => <TaskCard key={t.id} t={t} today={today} urls={ticketUrls} partner={partner} />)}
+            {plate.next.map(t => <TaskCard key={t.id} t={t} today={today} urls={ticketUrls} partner={partner} vendorQuoteOnly={vendorQuoteOnly} />)}
           </Lane>
 
           <Lane tone="warning" title="Waiting on" hint="we sent it, no answer yet · longest wait first" count={plate.waiting.length} empty="Nobody owes you anything right now.">
-            {plate.waiting.map(t => <TaskCard key={t.id} t={t} today={today} urls={ticketUrls} partner={partner} waiting />)}
+            {plate.waiting.map(t => <TaskCard key={t.id} t={t} today={today} urls={ticketUrls} partner={partner} vendorQuoteOnly={vendorQuoteOnly} waiting />)}
           </Lane>
 
           {plate.snoozed.length > 0 && (
             <Folded title="Snoozed" count={plate.snoozed.length}>
-              {plate.snoozed.map(t => <TaskCard key={t.id} t={t} today={today} urls={ticketUrls} partner={partner} />)}
+              {plate.snoozed.map(t => <TaskCard key={t.id} t={t} today={today} urls={ticketUrls} partner={partner} vendorQuoteOnly={vendorQuoteOnly} />)}
             </Folded>
           )}
 
@@ -312,7 +313,7 @@ const ghost = 'px-2 py-1 rounded-md border border-border bg-card text-gray-600 h
 
 type Partner = { id: string; name: string }
 
-function TaskCard({ t, today, urls, partner = null, waiting = false }: { t: TaskRow; today: string; urls: TicketUrls; partner?: Partner | null; waiting?: boolean }) {
+function TaskCard({ t, today, urls, partner = null, waiting = false, vendorQuoteOnly = false }: { t: TaskRow; today: string; urls: TicketUrls; partner?: Partner | null; waiting?: boolean; vendorQuoteOnly?: boolean }) {
   const d = dueDelta(t, today)
   const waitDays = waiting && t.waiting_since ? businessDaysSince(t.waiting_since, today) : 0
   const a = (t.action ?? {}) as { type?: string }
@@ -350,13 +351,13 @@ function TaskCard({ t, today, urls, partner = null, waiting = false }: { t: Task
         )}
         <MaterialLists lists={materialLists(t.action)} />
         <Tickets refs={ticketRefs(t)} urls={urls} />
-        {richResolver && <Resolver t={t} />}
+        {richResolver && <Resolver t={t} vendorQuoteOnly={vendorQuoteOnly} />}
         <details className="group/more pt-0.5">
           <summary className="cursor-pointer list-none select-none inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:underline">
             <span className="inline-block transition-transform group-open/more:rotate-90">▸</span>{plainAnswer ? 'Answer · snooze · more' : 'Snooze · more'}
           </summary>
           <div className="mt-2 space-y-2 rounded-md border border-border bg-gray-50/70 p-2 text-xs">
-            {plainAnswer && <Resolver t={t} />}
+            {plainAnswer && <Resolver t={t} vendorQuoteOnly={vendorQuoteOnly} />}
             <div className="flex flex-wrap items-center gap-1.5">
               {waiting
                 ? <form action={reopenTask.bind(null, t.id)}><button className={ghost}>Back to me</button></form>
@@ -493,23 +494,23 @@ function Tickets({ refs, urls }: { refs: TicketRef[]; urls: TicketUrls }) {
 }
 
 /** The control that handles the need from the row: price a quote line, draft the order mail, or just answer and close. */
-function Resolver({ t }: { t: TaskRow }) {
+function Resolver({ t, vendorQuoteOnly = false }: { t: TaskRow; vendorQuoteOnly?: boolean }) {
   const a = (t.action ?? {}) as { type?: string; vendor?: OrderVendorKey; draft?: OrderDraft; draft_status?: string; site_name?: string; address?: string; work_order?: string; takeoff?: string; items?: string; attachments?: { name: string }[]; survey_id?: string }
   const input = 'rounded border border-gray-300 px-1.5 py-0.5 text-[11px]'
   if (a.type === 'quote_line_price') {
     return (
       <form action={resolvePriceLine.bind(null, t.id)} className="mt-1.5 rounded-md border border-amber-200 bg-amber-50/60 p-2 text-[11px] space-y-1.5">
-        <div className="font-semibold text-amber-900">Price it</div>
+        <div className="font-semibold text-amber-900">{vendorQuoteOnly ? 'Enter the vendor quote' : 'Price it'}</div>
         <div className="flex flex-wrap items-center gap-1.5">
           <span>$</span><input name="unit_cost" required inputMode="decimal" placeholder="275" className={`${input} w-20`} />
           <span>per</span>
           <select name="unit" defaultValue="job" className={input}><option value="job">job</option><option value="day">day</option><option value="each">each</option><option value="hour">hour</option><option value="load">load</option></select>
           <input name="note" placeholder="where the number came from" className={`${input} w-44`} />
         </div>
-        <label className="flex flex-wrap items-center gap-1.5"><input type="checkbox" name="add_to_catalog" defaultChecked /> save to RPS catalog as
+        {!vendorQuoteOnly && <label className="flex flex-wrap items-center gap-1.5"><input type="checkbox" name="add_to_catalog" defaultChecked /> save to RPS catalog as
           <input name="part_number" placeholder="WALK-BEHIND SAW" className={`${input} w-36`} />
           <select name="category" defaultValue="9" className={input}><option value="9">9 equipment</option><option value="10">10 disposables</option><option value="5">5 concrete / disposal</option><option value="11">11 sub</option><option value="12">12 permit</option></select>
-        </label>
+        </label>}
         <button className="px-2 py-0.5 rounded bg-amber-600 text-white hover:bg-amber-600/90">Apply to quote</button>
       </form>
     )
