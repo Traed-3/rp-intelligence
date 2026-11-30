@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { hidesPricing, canUseSettings, roleMayVisit, canAssignPlate, noAccountingOrHr } from '@/lib/role-access'
+import { hidesPricing, canUseSettings, roleMayVisit, canAssignPlate, noAccountingOrHr, mayPriceQuoteLine } from '@/lib/role-access'
 import { canReadConstruction, canWriteConstruction } from '@/lib/construction'
 import { canReadBilling, canWriteBilling } from '@/lib/billing-guard'
 import { canAssignRole, canManageUser } from '@/lib/user-admin-rules'
@@ -30,6 +30,12 @@ describe('Construction Superintendent', () => {
     expect(hidesPricing(role)).toBe(true)
     expect(canUseArea(who, 'billing')).toBe(true)
     expect(canSeeSellPrices(who)).toBe(false)
+  })
+
+  it('may enter a vendor quote on concrete, equipment and subcontractor lines, and nothing else', () => {
+    for (const c of [5, 9, 11]) expect(mayPriceQuoteLine(role, c), `category ${c}`).toBe(true)
+    for (const c of [1, 2, 3, 4, 6, 7, 8, 10, 12, null]) expect(mayPriceQuoteLine(role, c), `category ${c}`).toBe(false)
+    expect(mayPriceQuoteLine('construction_manager', 7)).toBe(true)
   })
 
   it('a construction manager is unchanged', () => {

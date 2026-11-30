@@ -166,6 +166,10 @@ invoices. `NO_PRICING_ROLES` / `hidesPricing(role)` in lib/role-access.ts is the
   parts and field tickets, "Create invoice" on a ticket, emailing an invoice, and Ask RPS (`canSeeSellPrices`).
 - Database: restrictive policy `deny_no_pricing_roles` on the quote / invoice / rate card tables
   (supabase/migrations/construction_superintendent_role.sql, APPLIED 2026-11-30 via Supabase MCP).
+- He gets the quotes from concrete finishers and rental companies (Trae, 11/30/26), so My Plate still gives him "Price needed"
+  rows for REV19 categories 5, 9 and 11 (`VENDOR_QUOTE_CATEGORIES` / `mayPriceQuoteLine`). `resolvePriceLine` lets him type the
+  vendor's number on such a line (draft quote, still price_needed) and never tells him the new quote total. On the quote page
+  those lines carry a "vendor quote needed" tag.
 - A NEW screen that shows a quote / invoice amount or a labor rate must check `hidesPricing`. Test: tests/construction-superintendent.test.ts.
 
 LOGIN, SETTINGS AND FORMS (Trae, 2026-11-13):
