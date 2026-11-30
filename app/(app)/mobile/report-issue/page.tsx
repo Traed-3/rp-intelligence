@@ -1,4 +1,6 @@
 import Link from 'next/link'
+import { TriangleAlert } from '@/components/icons/solar'
+import { TitleIcon } from '@/components/ui/title-icon'
 import { redirect } from 'next/navigation'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
@@ -24,8 +26,8 @@ export default async function ReportIssuePage() {
     <div className="min-h-screen p-6">
       <div className="max-w-sm mx-auto">
         <div className="mb-6 flex items-center justify-between">
-          <h1 className="rp-title">Report an Issue</h1>
-          <Link href="/mobile" className="text-sm text-blue-600">← Home</Link>
+          <h1 className="rp-title"><TitleIcon icon={TriangleAlert} tone="info" />Report Issue</h1>
+          <Link href="/mobile" className="shrink-0 whitespace-nowrap text-sm text-blue-600">← Home</Link>
         </div>
 
         <div className="rp-card p-5">

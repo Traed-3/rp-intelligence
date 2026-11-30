@@ -10,17 +10,17 @@ const lbl = 'block text-sm font-medium text-gray-700 mb-1'
 type Ticket = { id: string; ticket_number: string; title: string; unit_number?: string | null }
 
 const ENTRY_TYPES = [
-  { value: 'ticket',                   label: '🎫 Open Ticket' },
-  { value: 'general_shop',             label: '🏭 General Shop Work' },
-  { value: 'mowing_225',               label: '🌿 Mowing — 225' },
-  { value: 'mowing_861',               label: '🌿 Mowing — 861' },
-  { value: 'general_maintenance_225',  label: '⚙️ General Maintenance — 225' },
-  { value: 'general_maintenance_861',  label: '⚙️ General Maintenance — 861' },
-  { value: 'dispenser_purging',        label: '🔧 Dispenser Purging' },
-  { value: 'special_assignment',       label: '⭐ Special Assignment' },
-  { value: 'break',                    label: '☕ Break' },
-  { value: 'lunch',                    label: '🍽️ Lunch' },
-  { value: 'other',                    label: '• Other' },
+  { value: 'ticket',                   label: 'Open Ticket' },
+  { value: 'general_shop',             label: 'General Shop Work' },
+  { value: 'mowing_225',               label: 'Mowing — 225' },
+  { value: 'mowing_861',               label: 'Mowing — 861' },
+  { value: 'general_maintenance_225',  label: 'General Maintenance — 225' },
+  { value: 'general_maintenance_861',  label: 'General Maintenance — 861' },
+  { value: 'dispenser_purging',        label: 'Dispenser Purging' },
+  { value: 'special_assignment',       label: 'Special Assignment' },
+  { value: 'break',                    label: 'Break' },
+  { value: 'lunch',                    label: 'Lunch' },
+  { value: 'other',                    label: 'Other' },
 ]
 
 export function GeneralTimeForm({

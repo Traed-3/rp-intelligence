@@ -58,15 +58,15 @@ export function ReportIssueForm({
         <label className={lbl}>How urgent is it?</label>
         <div className="grid grid-cols-2 gap-2">
           {[
-            { value: 'normal',   label: '🟡 Normal',    desc: 'Not urgent' },
-            { value: 'high',     label: '🟠 High',      desc: 'Needs attention soon' },
-            { value: 'critical', label: '🔴 Critical',  desc: 'Stop what you\'re doing' },
-            { value: 'safety',   label: '⚠️ Safety',    desc: 'Do not use vehicle' },
+            { value: 'normal',   label: 'Normal', dot: 'bg-amber-400',  desc: 'Not urgent' },
+            { value: 'high',     label: 'High', dot: 'bg-orange-500',  desc: 'Needs attention soon' },
+            { value: 'critical', label: 'Critical', dot: 'bg-red-600',  desc: 'Stop what you\'re doing' },
+            { value: 'safety',   label: 'Safety', dot: 'bg-red-600 ring-2 ring-red-600/30',  desc: 'Do not use vehicle' },
           ].map(p => (
             <label key={p.value} className="cursor-pointer">
               <input type="radio" name="priority" value={p.value} defaultChecked={p.value === 'normal'} className="sr-only peer" />
-              <div className="peer-checked:border-blue-500 peer-checked:bg-blue-50 border border-gray-200 rounded-xl px-3 py-2.5 text-sm hover:border-gray-400 transition-colors">
-                <p className="font-semibold">{p.label}</p>
+              <div className="peer-checked:border-primary peer-checked:bg-blue-50 peer-checked:shadow-[inset_3px_0_0_var(--amber)] border border-border bg-card rounded-xl px-3 py-2.5 text-sm hover:border-gray-400 transition-colors">
+                <p className="font-semibold flex items-center gap-2"><span aria-hidden className={`size-2.5 rounded-full ${p.dot}`} />{p.label}</p>
                 <p className="text-xs text-gray-500">{p.desc}</p>
               </div>
             </label>

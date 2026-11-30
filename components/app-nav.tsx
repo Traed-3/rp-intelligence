@@ -43,12 +43,12 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
   }
 
   const tabClass = (on: boolean) => cn(
-    'relative flex min-w-0 flex-auto flex-col items-center gap-1 px-1 pt-2 pb-1.5 text-xs font-medium transition-colors active:bg-raised',
-    on ? 'text-brand' : 'text-gray-500'
+    'relative flex min-w-0 flex-auto flex-col items-center gap-1 px-1 pt-2 pb-1.5 text-xs font-medium transition-colors active:bg-sidebar-accent',
+    on ? 'text-foreground' : 'text-gray-600'
   )
   // The label sits in its own span so it can be a touch smaller than the bold-link rule's size and never collide with its neighbours.
   const tabLabel = 'block max-w-full truncate text-[10.5px] leading-none tracking-tight'
-  const tabMark = (on: boolean) => on && <span aria-hidden className="absolute inset-x-3 top-0 h-0.5 rounded-b-full bg-brand" />
+  const tabMark = (on: boolean) => on && <span aria-hidden className="absolute inset-x-3 top-0 h-[3px] rounded-b-full bg-brand" />
 
   return (
     <>
@@ -116,14 +116,14 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
         </div>
       </aside>
 
-      {/* Mobile bottom nav */}
-      <nav aria-label="Main" className="md:hidden print:hidden fixed bottom-0 left-0 right-0 z-50 flex border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
+      {/* Mobile bottom nav: the desktop side menu laid along the bottom, so it is the same navy with the same gold icons. */}
+      <nav aria-label="Main" className="dark rp-sidebar md:hidden print:hidden fixed bottom-0 left-0 right-0 z-50 flex border-t border-sidebar-border pb-[env(safe-area-inset-bottom)] text-foreground shadow-[0_-4px_16px_oklch(0_0_0/0.18)]">
         {mobileItems.map((item) => {
           const isActive = pathname === item.href || (item.href !== '/mobile' && pathname.startsWith(item.href + '/'))
           return (
             <Link key={item.href} href={item.href} aria-current={isActive ? 'page' : undefined} className={tabClass(isActive)}>
               {tabMark(isActive)}
-              <item.icon className={cn('size-[22px]', isActive && item.gold && 'text-gold')} strokeWidth={isActive ? 2.2 : 1.8} />
+              <item.icon className={cn('size-[22px]', isActive ? 'text-gold' : 'text-gray-400')} strokeWidth={isActive ? 2.2 : 1.8} />
               <span className={tabLabel}>{item.label}</span>
             </Link>
           )
@@ -136,7 +136,7 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
             aria-expanded={moreOpen}
           >
             {tabMark(moreOpen || moreActive)}
-            {moreOpen ? <X className="size-[22px]" /> : <Menu className="size-[22px]" strokeWidth={1.8} />}
+            {moreOpen ? <X className="size-[22px] text-gold" /> : <Menu className={cn('size-[22px]', moreActive ? 'text-gold' : 'text-gray-400')} strokeWidth={1.8} />}
             <span className={cn(tabLabel, 'font-bold')}>More</span>
           </button>
         )}
@@ -146,21 +146,23 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
       {moreOpen && (
         <div className="md:hidden print:hidden fixed inset-0 z-40" onClick={() => setMoreOpen(false)}>
           <div className="absolute inset-0 bg-black/40 rp-sent-in" />
-          <div className="absolute bottom-[calc(3.5rem+env(safe-area-inset-bottom))] left-0 right-0 max-h-[70vh] overflow-y-auto rounded-t-2xl border-t border-border bg-card p-3 pb-4 shadow-xl" onClick={e => e.stopPropagation()}>
-            <div aria-hidden className="mx-auto mb-3 h-1 w-9 rounded-full bg-gray-300" />
+          <div className="dark rp-sidebar absolute bottom-[calc(3.5rem+env(safe-area-inset-bottom))] left-0 right-0 max-h-[70vh] overflow-y-auto rounded-t-2xl border-t-[3px] border-amber-brand p-3 pb-4 text-foreground shadow-xl" onClick={e => e.stopPropagation()}>
+            <div aria-hidden className="mx-auto mb-3 h-1 w-9 rounded-full bg-white/25" />
             <div className="grid grid-cols-3 gap-2">
               {moreItems.map(item => (
                 <Link key={item.href} href={item.href} onClick={() => setMoreOpen(false)}
-                  className="flex flex-col items-center gap-1.5 rounded-xl border border-border bg-card px-2 py-3 text-center text-xs font-medium text-gray-700 active:bg-raised">
-                  <item.icon className={cn('size-5', item.gold ? 'text-gold' : 'text-brand')} />
+                  aria-current={on(item) ? 'page' : undefined}
+                  className={cn('rp-flat flex flex-col items-center gap-1.5 rounded-xl border px-2 py-3 text-center text-xs font-medium active:bg-sidebar-accent',
+                    on(item) ? 'border-amber-brand/60 bg-sidebar-accent text-foreground' : 'border-sidebar-border bg-white/5 text-gray-700')}>
+                  <item.icon className="size-6 text-gold" />
                   {item.label}
                 </Link>
               ))}
             </div>
             <div className="mt-3 flex items-center gap-2">
               <ThemeToggle className="w-32 shrink-0" />
-              <button onClick={handleSignOut} className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-border py-2 text-sm font-medium text-gray-600 active:bg-raised">
-                <LogOut className="size-4" />Sign out
+              <button onClick={handleSignOut} className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-sidebar-border py-2 text-sm font-medium text-gray-700 active:bg-sidebar-accent">
+                <LogOut className="size-4 text-gray-400" />Sign out
               </button>
             </div>
           </div>
