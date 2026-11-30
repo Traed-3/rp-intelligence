@@ -189,6 +189,7 @@ export class FakeGmail {
   calls: GCall[] = []
   sent: SentMail[] = []
   revoked = new Set<string>()              // addresses whose sign-in Google has ended
+  slow = new Set<string>()                 // addresses Google is telling to slow down (every call refused with a rate limit)
   metadataReads = 0
   threadReads = 0
   /** Set to make Gmail refuse to list a conversation, to check the fall-back. */
@@ -228,6 +229,7 @@ export class FakeGmail {
   /** Answers one Gmail API request made as `account`. */
   handle(account: string, method: string, path: string, query: URLSearchParams, body: Record<string, unknown> | null): { status: number; json: unknown } {
     this.calls.push({ account, method, path })
+    if (this.slow.has(account)) return { status: 403, json: { error: { message: 'User-rate limit exceeded', errors: [{ reason: 'rateLimitExceeded' }] } } }
     const list = this.boxes.get(account) ?? []
     const ok = (json: unknown) => ({ status: 200, json })
     const labels = (ms: FakeMsg[]) => { for (const m of ms) { m.labelIds = [...new Set([...m.labelIds.filter(l => !((body?.removeLabelIds as string[] | undefined) ?? []).includes(l)), ...((body?.addLabelIds as string[] | undefined) ?? [])])] } }

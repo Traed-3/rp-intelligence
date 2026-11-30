@@ -121,6 +121,7 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
     toastTimer.current = setTimeout(() => setToast(null), undo ? 9000 : 5000)
   }, [])
 
+  const searching = useRef('')
   const loadList = useCallback((): Promise<void> => {
     const v = viewRef.current, f = filterRef.current
     if (v.kind !== 'box') return Promise.resolve()
@@ -131,10 +132,16 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
       .catch(e => setErr((e as Error).message))
     // Scheduled messages have their own list (ScheduledList), which loads itself.
     if (f.view === 'scheduled') { setList({ key: keyOf(v, f), items: [] }); return Promise.resolve() }
+    // The same search already on its way to Gmail is not asked a second time (the check for new mail every minute and a
+    // search still bringing mail in would otherwise ask together, and Gmail says "slow down").
+    const tag = keyOf(v, f) + '|' + f.q.trim()
+    if (f.q.trim() && searching.current === tag) return Promise.resolve()
+    if (f.q.trim()) searching.current = tag
     return api<{ messages: Item[]; left?: number; searched?: 'gmail' | 'saved' }>('messages', undefined, { mailbox: v.id, view: f.view, q: f.q, unread: f.unread ? '1' : '', att: f.att ? '1' : '', starred: f.starred ? '1' : '',
       label: f.label ?? '', from: f.from ?? '', after: f.after ?? '', before: f.before ?? '' })
       .then(r => setList({ key: keyOf(v, f), items: r.messages, q: r.searched ? f.q.trim() : undefined, left: r.left, searched: r.searched }))
       .catch(e => setErr((e as Error).message))
+      .finally(() => { if (searching.current === tag) searching.current = '' })
   }, [])
 
   const refresh = useCallback(async () => {

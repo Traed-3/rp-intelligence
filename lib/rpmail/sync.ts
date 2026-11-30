@@ -98,32 +98,47 @@ export function toRow(box: Pick<Mailbox, 'id' | 'address'>, m: GMessage, sites: 
 
 const decodeEntities = (s: string) => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ')
 
-async function listIds(boxId: string, q: string, max: number): Promise<string[]> {
+async function listIds(boxId: string, q: string, max: number, tries?: number): Promise<string[]> {
   const ids: string[] = []
   let pageToken: string | undefined
   do {
-    const d = await gmail<{ messages?: { id: string }[]; nextPageToken?: string }>(boxId, 'messages', { params: { q, maxResults: '500', ...(pageToken ? { pageToken } : {}) } })
+    const d = await gmail<{ messages?: { id: string }[]; nextPageToken?: string }>(boxId, 'messages', { params: { q, maxResults: '500', ...(pageToken ? { pageToken } : {}) }, ...(tries ? { tries } : {}) })
     for (const m of d?.messages ?? []) ids.push(m.id)
     pageToken = d?.nextPageToken
   } while (pageToken && ids.length < max)
   return ids.slice(0, max)
 }
 
-/** How many messages one search takes from a mailbox: Gmail shows 50 a page, so this is ten pages of Gmail. */
-export const FIND_MAX = 500
-const FIND_BATCH = 25
+/** How many messages one search takes from a mailbox: Gmail shows 50 a page, so this is thirty pages of Gmail. */
+export const FIND_MAX = 1500
+
+// What Gmail answered for a search, kept a couple of minutes: the rounds that bring the found mail in ask again every
+// few seconds, and Gmail must not be asked the same search each time (it says "slow down" when it is).
+const found = new Map<string, { at: number; ids: string[] }>()
+const FRESH = 120_000, STALE = 15 * 60_000
 
 /**
  * Search one mailbox with Gmail's own search (for Proton, the Mac helper's), so it finds exactly what searching in Gmail
  * finds: the whole message, every folder, Sent and archived mail, any date (Trae, 11/30/26: "stafford" and "40037"
- * found nothing here while Gmail found plenty). Anything found that RPMail's list does not hold yet is brought in, a few
- * at a time, until `until`; `left` says how many are still to come, and asking again brings in the next lot.
+ * found nothing here while Gmail found plenty). Anything found that RPMail's list does not hold yet is brought in until
+ * `until`; `left` says how many are still to come, and asking again brings in the next lot.
  * Gmail's search words work too (from:, has:attachment, older_than: …). Drafts are left out, as they are of every list.
- * null when the mailbox did not answer (signed out, or the Mac Studio is off for Proton).
+ * null when the mailbox did not answer (signed out, or the Mac Studio is off for Proton). Gmail saying "slow down" is
+ * passed on (Busy), unless it answered the same search in the last few minutes.
  */
 export async function gmailFind(box: Mailbox, text: string, until: number): Promise<{ ids: string[]; left: number } | null> {
-  let ids: string[]
-  try { ids = await listIds(box.id, text + ' -in:drafts', FIND_MAX) } catch { return null }
+  const key = box.id + '\n' + text
+  let hit = found.get(key)
+  if (!hit || Date.now() - hit.at > FRESH) {
+    try { hit = { at: Date.now(), ids: await listIds(box.id, text + ' -in:drafts', FIND_MAX, 3) } }
+    catch (e) {
+      if (!(e instanceof Busy)) return null
+      if (!hit || Date.now() - hit.at > STALE) throw e
+    }
+    found.set(key, hit)
+    if (found.size > 200) found.delete(found.keys().next().value!)
+  }
+  const ids = hit.ids
   const admin = createAdminClient()
   const have = new Set<string>()
   for (let i = 0; i < ids.length; i += 150) {
@@ -131,16 +146,37 @@ export async function gmailFind(box: Mailbox, text: string, until: number): Prom
     for (const r of data ?? []) have.add(r.gmail_id as string)
   }
   const missing = ids.filter(id => !have.has(id))
-  let tried = 0
-  if (missing.length) {
-    const sites = await knownSites(box.company_id)
-    while (tried < missing.length && Date.now() < until) {
-      const batch = missing.slice(tried, tried + FIND_BATCH)
-      tried += batch.length
-      try { if ((await loadMessages(box, batch, sites, true)).busy) break } catch { break }
-    }
-  }
+  const tried = missing.length ? await loadFound(box, missing, until) : 0
   return { ids, left: missing.length - tried }
+}
+
+/**
+ * Found mail RPMail does not hold yet: the short list line only (who, to, subject, date, folder), read from the headers.
+ * That is one small question per message, so a few hundred come in quickly; the message itself is read from Gmail
+ * when it is opened, as always. Gentle on Gmail: about 10 a second, and it stops at Gmail's first "slow down".
+ * Returns how many it got to (the rest are still to come).
+ */
+async function loadFound(box: Mailbox, ids: string[], until: number): Promise<number> {
+  const sites = await knownSites(box.company_id)
+  const rows: IndexRow[] = []
+  let tried = 0, stop = false
+  await pooled(ids, 4, async id => {
+    if (stop || Date.now() >= until) return
+    tried++
+    try {
+      await pace(box.id, 10)
+      const m = await gmail<GMessage>(box.id, 'messages/' + id, { params: { format: 'metadata', metadataHeaders: META_HEADERS }, tries: 2 })
+      if (!m || isHidden(m.labelIds)) return
+      const row = toRow(box, m, sites)
+      row.has_att = /multipart\/mixed/i.test(headerMap(m.payload)['content-type'] ?? '')   // the headers say whether files are attached
+      rows.push(row)
+    } catch (e) { if (e instanceof Busy || e instanceof NotConnected) stop = true }
+  })
+  for (let i = 0; i < rows.length; i += 200) {
+    const { error } = await createAdminClient().from('rpmail_messages').upsert(rows.slice(i, i + 200), { onConflict: 'mailbox_id,gmail_id' })
+    if (error) throw new Error('Could not save the mail index: ' + error.message)
+  }
+  return tried
 }
 
 /** Fetch these messages from Gmail and write them to the index; ones that are gone or hidden are removed. */
