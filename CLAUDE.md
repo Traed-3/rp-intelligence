@@ -206,7 +206,8 @@ MY PLATE FOR EVERYONE (Trae, 2026-11-13):
   Trae <-> Starsky plate moves the routines learn from (~/rps-jobs/plate_ownership.md).
 - PHONE = THE COMPUTER'S MENU (Trae, 2026-11-30: audit the phone against the computer, drop the shop-and-maintenance-only
   leftovers). Under the big buttons, /mobile shows one square per entry of the person's own side menu (`buildNav` sidebar,
-  their Personalize order and hidden entries), plus Daily Update and Log Mileage. The old shop squares (Set Status, My Tasks,
+  their Personalize order and hidden entries), plus Daily Update. No Log Mileage square (Trae, 11/30/26: "we will never
+  use that"); do not bring it back. The old shop squares (Set Status, My Tasks,
   Report Issue, Log Shop Time, repair Tickets) and the Tickets / Shop tabs show only for `SHOP_WORK_ROLES` (shop_employee,
   mechanic, shop_manager) in lib/role-access.ts; everyone else reaches them under Maintenance, as on the computer. The
   pages themselves were not removed. A new menu entry appears on the phone home by itself.
