@@ -3,7 +3,7 @@ import { canReadConstruction } from '@/lib/construction'
 import { canUseFieldSurveys, isSurveyOnly } from '@/lib/field-surveys'
 import { BILLING_READ_ROLES } from '@/lib/billing'
 import { canReadCompliance } from '@/lib/compliance'
-import { roleMayVisit, isFieldRole, noAccountingOrHr } from '@/lib/role-access'
+import { roleMayVisit, isFieldRole, isShopWorkRole, noAccountingOrHr } from '@/lib/role-access'
 
 /**
  * The one place that decides which menu entries a person is allowed to see.
@@ -93,13 +93,22 @@ export function buildNav({ role, userId, blockedModules, complianceGranted, hasR
   ).flatMap(i => (i.href === '/calendar' && isFieldRole(role) ? [i, receiptLink] : [i]))
     .flatMap(i => (i.href === '/dashboard' && hasRpmail ? [i, rpmailLink] : [i]))
 
+  // Repair Tickets and Shop as phone tabs are from when the app was shop and maintenance only. They stay on the bar for
+  // the people whose work is the shop (Trae, 11/30/26); everyone else reaches them the way the computer does, under
+  // Maintenance, and gets Service Dispatch on the bar instead.
+  const shopTabs: NavItem[] = [
+    item({ href: '/tickets',   label: 'Tickets',   icon: ClipboardList }),
+    item({ href: '/shop',      label: 'Shop',      icon: Users }),
+  ].filter(t => roleMayVisit(role, t.href))
+  const shopWork = isShopWorkRole(role)
+  const serviceTab = sidebar.find(s => s.href === '/service')
+
   /** The phone bottom bar when the person has not picked their own tabs. */
   const defaultTabs: NavItem[] = surveyOnly ? [{ ...surveysLink, label: 'Surveys' }] : [
     // Kept short so it fits a phone: Dashboard, Assets and the rest are under More.
     item({ href: '/mobile',    label: 'Home',      icon: Home }),
     item({ href: '/my', label: 'Plate', icon: ListChecks }),
-    item({ href: '/tickets',   label: 'Tickets',   icon: ClipboardList }),
-    item({ href: '/shop',      label: 'Shop',      icon: Users }),
+    ...(shopWork ? shopTabs : serviceTab ? [{ ...serviceTab, label: 'Service' }] : []),
     ...(canSeeConstruction ? [item({ href: '/construction', label: 'Build', icon: HardHat })] : []),
     ...(canForms ? [item({ href: '/forms', label: 'Forms', icon: ClipboardCheck, gold: true })] : []),
   ].filter(t => roleMayVisit(role, t.href))
@@ -108,6 +117,8 @@ export function buildNav({ role, userId, blockedModules, complianceGranted, hasR
   const tabChoices: NavItem[] = surveyOnly ? defaultTabs : [
     ...defaultTabs,
     ...sidebar.filter(s => !defaultTabs.some(t => t.href === s.href)).map(s => ({ ...s, label: s.short ?? s.label })),
+    // Still there to pick in Settings -> Personalize, so a bar someone already built keeps its tabs.
+    ...(shopWork ? [] : shopTabs),
   ]
 
   return { sidebar, defaultTabs, tabChoices, surveyOnly }

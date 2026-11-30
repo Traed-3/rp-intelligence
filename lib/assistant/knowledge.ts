@@ -51,7 +51,7 @@ export function appGuide(who: AssistantWho): string {
 
   parts.push(`TECHNICAL HELP (/help) — how-to guides and videos: ${HELP_GUIDES.map(g => `"${g.title}" (/help/${g.slug})`).join('; ')}; also "Add to Home Screen" (/help/home-screen) and "Using RPMail" (/help/rpmail).`)
   parts.push(`TRAINING (/training) — company training videos: ${TRAINING_VIDEOS.map(v => `"${v.title}" (/training/${v.slug})`).join('; ')}.`)
-  parts.push(`PHONE — the app installs on the home screen (Technical Help → Add to Home Screen). The phone home (/mobile) leads with My Plate and Forms; the bottom bar can be changed in Settings → Personalize (if you have Settings).`)
+  parts.push(`PHONE — the app installs on the home screen (Technical Help → Add to Home Screen). The phone home (/mobile) leads with My Plate, Clock In / Out and Forms, then one square for each entry of the person's own menu (the same list as the computer's side menu); shop employees and mechanics also get their shop squares (My Tasks, Report Issue, Set Status, Log Shop Time); the bottom bar can be changed in Settings → Personalize (if you have Settings).`)
 
   if (canUseSettings(who.role))
     parts.push(`SETTINGS (/settings) — Users (add people, set a temporary password, Send invite, roles, block a module for one person), Personalize (menu order, phone tabs, dashboard cards), Alerts, Company, Payment methods, RPMail.`)

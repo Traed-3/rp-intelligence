@@ -26,10 +26,10 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       {
-        name: 'Field Surveys',
-        short_name: 'Surveys',
-        url: '/construction/surveys',
-        description: 'Start or continue an ICON field survey',
+        name: 'Forms',
+        short_name: 'Forms',
+        url: '/forms',
+        description: 'Surveys, test reports, job tickets and receipts',
       },
       {
         name: 'Clock In / Out',
@@ -38,10 +38,10 @@ export default function manifest(): MetadataRoute.Manifest {
         description: 'Clock in or out of your shift',
       },
       {
-        name: 'My Tasks',
-        short_name: 'Tasks',
-        url: '/shop/my-tasks',
-        description: 'View your assigned repair tickets',
+        name: 'My Plate',
+        short_name: 'Plate',
+        url: '/my',
+        description: 'What is on your plate today',
       },
     ],
   }
