@@ -211,6 +211,8 @@ export async function answerTask(id: string, formData: FormData): Promise<void> 
 /** Price a quote line from the row: writes the line, re-runs the REV19 math, optionally saves the rate to the catalog, closes the task. */
 export async function resolvePriceLine(id: string, formData: FormData): Promise<void> {
   const { admin, company_id, task, role } = await myTask(id)
+  // Pricing a quote line changes a quote. A role that does not see or write prices cannot do it from the plate either.
+  if (hidesPricing(role)) throw new Error('Pricing a quote line is not part of your login')
   const a = (task.action ?? {}) as { type?: string; quote_id?: string; line_id?: string }
   if (a.type !== 'quote_line_price' || !a.quote_id || !a.line_id) throw new Error('This row has no quote line to price')
   const unitCost = Number(String(formData.get('unit_cost') ?? '').replace(/[$,]/g, ''))
