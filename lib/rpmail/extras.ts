@@ -45,7 +45,8 @@ export async function setStar(who: Me, p: { mailbox?: unknown; id?: unknown; on?
   const on = p.on !== false
   const r = await gmail(box.id, `messages/${p.id}/modify`, { method: 'POST', body: on ? { addLabelIds: ['STARRED'] } : { removeLabelIds: ['STARRED'] } })
   if (!r) throw new UserError('That message is no longer in Gmail.')
-  await createAdminClient().from('rpmail_messages').update({ starred: on }).eq('mailbox_id', box.id).eq('gmail_id', p.id)
+  // Gmail only lets other programs put on the plain star or take a star off, whatever its kind; a coloured star or a mark is set in Gmail.
+  await createAdminClient().from('rpmail_messages').update({ starred: on, star_kind: null }).eq('mailbox_id', box.id).eq('gmail_id', p.id)
   return { ok: true, starred: on }
 }
 

@@ -48,6 +48,28 @@ type View = { kind: 'dash' } | { kind: 'box'; id: string } | { kind: 'search' }
 /** The time zones a person can pick in Settings (the same list the server accepts). */
 export const ZONE_NAMES: Record<string, string> = { 'America/New_York': 'Eastern', 'America/Chicago': 'Central', 'America/Denver': 'Mountain', 'America/Phoenix': 'Arizona', 'America/Los_Angeles': 'Pacific', 'America/Anchorage': 'Alaska', 'Pacific/Honolulu': 'Hawaii' }
 /** Which list a set of rows belongs to, so a list for another mailbox or filter is never shown under the wrong heading. */
+// Gmail's stars and marks, drawn the way Gmail draws them (Trae, 11/30/26). `mark` is the sign on a coloured square;
+// without one it is a star in that colour. A plain star is the yellow one.
+const STAR_LOOK: Record<string, { name: string; bg: string; fg?: string; mark?: string }> = {
+  'yellow-star': { name: 'Yellow star', bg: '#f4b400' }, 'orange-star': { name: 'Orange star', bg: '#e8710a' },
+  'red-star': { name: 'Red star', bg: '#d93025' }, 'purple-star': { name: 'Purple star', bg: '#a142f4' },
+  'blue-star': { name: 'Blue star', bg: '#4c6ef5' }, 'green-star': { name: 'Green star', bg: '#1e8e3e' },
+  'red-bang': { name: 'Red exclamation mark', bg: '#f28b82', fg: '#a50e0e', mark: '!' },
+  'orange-guillemet': { name: 'Orange double arrow', bg: '#fbbc04', fg: '#7a4100', mark: '»' },
+  'yellow-bang': { name: 'Yellow exclamation mark', bg: '#fdd663', fg: '#5c4400', mark: '!' },
+  'green-check': { name: 'Green check mark', bg: '#34a853', fg: '#ffffff', mark: '✓' },
+  'blue-info': { name: 'Blue information mark', bg: '#4285f4', fg: '#ffffff', mark: 'i' },
+  'purple-question': { name: 'Purple question mark', bg: '#b07cf0', fg: '#3b0a6e', mark: '?' },
+}
+const starName = (m: { starred: boolean; star?: string }) => !m.starred ? 'No star' : STAR_LOOK[m.star ?? 'yellow-star']?.name ?? 'Star'
+/** The star or mark a message carries in Gmail, or an empty star. */
+function StarMark({ m, className }: { m: { starred: boolean; star?: string }; className?: string }) {
+  if (!m.starred) return <Star className={cn('size-4', className)} />
+  const k = STAR_LOOK[m.star ?? 'yellow-star'] ?? STAR_LOOK['yellow-star']
+  if (!k.mark) return <Star className={cn('size-4', className)} style={{ color: k.bg, fill: k.bg }} />
+  return <span aria-hidden className={cn('inline-flex size-4 shrink-0 items-center justify-center rounded-[3px] text-[11px] font-bold leading-none', className)} style={{ background: k.bg, color: k.fg }}>{k.mark}</span>
+}
+
 /** A search still bringing in what Gmail found: rounds that get no further before it stops, and the wait after each (longer each time). */
 const STALLS = 4, STALL_WAIT = 15_000
 const keyOf = (v: View, f: Filter) => v.kind === 'box' ? [v.id, f.view, f.unread, f.att, !!f.starred, f.label ?? '', f.after ?? '', f.before ?? ''].join('|') : ''
@@ -267,12 +289,17 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
     say('Done: ' + t.title, () => void act(async () => { await api('plate_done', { id: t.id, undo: true, prev: t.status }); await refresh(); say('Back on My Plate.') }))
   }), [act, refresh, say])
 
-  const toggleStar = useCallback((it: { mailbox_id: string; id: string }, on: boolean) => act(async () => {
-    await api('star', { mailbox: it.mailbox_id, id: it.id, on })
-    setMsg(m => m && m.id === it.id ? { ...m, starred: on } : m)
-    setList(l => l ? { ...l, items: l.items.map(x => x.id === it.id ? { ...x, starred: on } : x) } : l)
-    if (filterRef.current.starred) await loadList()
-  }), [act, loadList])
+  // Gmail lets RPMail put on the plain star or take a star off, but not choose a coloured star or a mark: those are set in
+  // Gmail. So taking one of those off asks first.
+  const toggleStar = useCallback(async (it: { mailbox_id: string; id: string; starred?: boolean; star?: string }, on: boolean) => {
+    if (!on && it.star && !await ask({ text: `Take off the ${starName({ starred: true, star: it.star }).toLowerCase()}? RPMail can only put a plain star back; the ${starName({ starred: true, star: it.star }).toLowerCase()} is set in Gmail.`, yes: 'Take it off' })) return
+    await act(async () => {
+      await api('star', { mailbox: it.mailbox_id, id: it.id, on })
+      setMsg(m => m && m.id === it.id ? { ...m, starred: on, star: undefined } : m)
+      setList(l => l ? { ...l, items: l.items.map(x => x.id === it.id ? { ...x, starred: on, star: undefined } : x) } : l)
+      if (filterRef.current.starred) await loadList()
+    })
+  }, [act, ask, loadList])
 
   const undoMoveNow = useCallback((move: number) => void act(async () => { const u = await api<{ back_to: string }>('undo', { move }); await refresh(); say('Back in ' + u.back_to + '.') }), [act, refresh, say])
 
@@ -566,7 +593,7 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
           <MenuBtn onClick={() => void markDone(menu.item)}>Done (off my lists)</MenuBtn>
           <MenuBtn onClick={() => void plateAdd(menu.item)}>Add to My Plate</MenuBtn>
           <MenuBtn onClick={() => void markRead(menu.item, !menu.item.unread)}>{menu.item.unread ? 'Mark read' : 'Mark unread'}</MenuBtn>
-          <MenuBtn onClick={() => void toggleStar(menu.item, !menu.item.starred)}>{menu.item.starred ? 'Remove star' : 'Star'}</MenuBtn>
+          <MenuBtn onClick={() => void toggleStar(menu.item, !menu.item.starred)}>{menu.item.starred ? 'Take off the ' + starName(menu.item).toLowerCase() : 'Star'}</MenuBtn>
           {menu.item.snooze && !menu.item.snooze.woke
             ? <MenuBtn onClick={() => void snooze(menu.item, null, menu.item.snooze!.kind)}>{menu.item.snooze.kind === 'remind' ? 'Cancel the reminder' : 'Stop snoozing'}</MenuBtn>
             : <MenuBtn onClick={() => void snooze(menu.item, atMorning(1))}>Snooze until tomorrow morning</MenuBtn>}
@@ -875,7 +902,7 @@ function Row({ m, selected, boxLabel, onDone, onOpen, onMenu, onStar, pick, labe
           {boxLabel && <span className="rp-pill">{boxLabel}</span>}
         </div>
       </div>
-      {onStar && <button title={m.starred ? 'Remove the star' : 'Star it'} aria-label={m.starred ? 'Remove the star' : 'Star it'} className="self-start mt-0.5 shrink-0 text-muted-foreground hover:text-foreground" onClick={e => { e.stopPropagation(); onStar(m) }}><Star className={cn('size-4', m.starred && 'fill-warning text-warning')} /></button>}
+      {onStar && <button title={m.starred ? starName(m) + ' (as in Gmail). Press to take it off.' : 'Star it'} aria-label={m.starred ? starName(m) + '. Take it off' : 'Star it'} className="self-start mt-0.5 shrink-0 text-muted-foreground hover:text-foreground" onClick={e => { e.stopPropagation(); onStar(m) }}><StarMark m={m} /></button>}
       {onDone && <button title="Done: take it off my lists" className={DONE_BTN} onClick={e => { e.stopPropagation(); onDone() }}><Check />Done</button>}
     </div>
   )
@@ -1101,7 +1128,7 @@ type Actions = {
   markRead: (it: { mailbox_id: string; id: string }, unread: boolean) => void
   markDone: (it: { mailbox_id: string; id: string }, on?: boolean) => void
   plateAdd: (it: { mailbox_id: string; id: string }) => void
-  star: (it: { mailbox_id: string; id: string }, on: boolean) => void
+  star: (it: { mailbox_id: string; id: string; star?: string }, on: boolean) => void
   label: (it: { mailbox_id: string; id: string }, label: string, on: boolean, move?: boolean) => void
   block: (it: { mailbox_id: string; id: string }) => void
   snooze: (it: { mailbox_id: string; id: string }, until: number | null, kind?: 'snooze' | 'remind') => void
@@ -1349,7 +1376,7 @@ function Reader({ m, close, actions, labels, canEdit, makeLabel, makeRule, canSe
           <button className={btn('ghost')} onClick={() => actions.markRead(it, !anyUnread)}><MailOpen />{anyUnread ? 'Mark read' : 'Mark unread'}</button>
           <button className={btn('ghost')} onClick={() => actions.markDone(it, !m.done)}><Check />{m.done ? 'Not done' : 'Done'}</button>
           <button className={btn('ghost')} onClick={() => actions.plateAdd(it)}><ListPlus />Add to My Plate</button>
-          <button className={btn('ghost')} onClick={() => actions.star(it, !m.starred)}><Star className={cn(m.starred && 'fill-warning text-warning')} />{m.starred ? 'Starred' : 'Star'}</button>
+          <button className={btn('ghost')} onClick={() => actions.star({ ...it, star: m.star }, !m.starred)} title={m.starred ? 'Press to take it off' : undefined}><StarMark m={m} />{m.starred ? starName(m) : 'Star'}</button>
           <span className="relative">
             <button className={btn('ghost')} onClick={() => setPicker(!picker)} aria-expanded={picker}><Tag />Label</button>
             {picker && <LabelPicker labels={labels} on={m.labels ?? []} close={() => setPicker(false)}

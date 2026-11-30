@@ -22,6 +22,8 @@ export type Item = {
   mailbox_id: string; id: string; thread_id: string; date: number; from_name: string; from_addr: string; to_addrs: string
   subject: string; snippet: string; unread: boolean; starred: boolean; has_att: boolean; in_inbox: boolean; sent: boolean
   site: string | null; po: string | null; count?: number; why?: string; waiting?: boolean
+  /** Which of Gmail's stars or marks it carries (purple-question, red-bang …), when starred and not the plain star. */
+  star?: string
   /** Gmail label ids the person made themselves (Label_…). Gmail's own tabs and system labels are left out. */
   labels: string[]
   /** This person's own snooze or reminder on the conversation, if they set one. */
@@ -34,13 +36,14 @@ export async function mySnoozes(profileId: string, mailboxId: string): Promise<M
   const { data } = await createAdminClient().from('rpmail_snoozes').select('thread_id, kind, until, woke_at').eq('profile_id', profileId).eq('mailbox_id', mailboxId)
   return new Map((data ?? []).map(z => [z.thread_id as string, { kind: z.kind as 'snooze' | 'remind', until: Date.parse(z.until as string), woke: !!z.woke_at }]))
 }
-export const LIST_COLS = 'mailbox_id, gmail_id, thread_id, date, from_name, from_addr, to_addrs, subject, snippet, unread, starred, has_att, in_inbox, sent, site, po, labels'
-export type Row = Pick<IndexRow, 'mailbox_id' | 'gmail_id' | 'thread_id' | 'date' | 'from_name' | 'from_addr' | 'to_addrs' | 'subject' | 'snippet' | 'unread' | 'starred' | 'has_att' | 'in_inbox' | 'sent' | 'site' | 'po'> & { labels?: string[] | null }
+export const LIST_COLS = 'mailbox_id, gmail_id, thread_id, date, from_name, from_addr, to_addrs, subject, snippet, unread, starred, star_kind, has_att, in_inbox, sent, site, po, labels'
+export type Row = Pick<IndexRow, 'mailbox_id' | 'gmail_id' | 'thread_id' | 'date' | 'from_name' | 'from_addr' | 'to_addrs' | 'subject' | 'snippet' | 'unread' | 'starred' | 'has_att' | 'in_inbox' | 'sent' | 'site' | 'po'> & { labels?: string[] | null; star_kind?: string | null }
 export const toItem = (r: Row): Item => ({
   mailbox_id: r.mailbox_id, id: r.gmail_id, thread_id: r.thread_id, date: Date.parse(r.date), from_name: r.from_name ?? '', from_addr: r.from_addr ?? '',
   to_addrs: r.to_addrs ?? '', subject: r.subject ?? '', snippet: r.snippet ?? '', unread: !!r.unread, starred: !!r.starred, has_att: !!r.has_att,
   in_inbox: !!r.in_inbox, sent: !!r.sent, site: r.site ?? null, po: r.po ?? null,
   labels: (r.labels ?? []).filter(l => l.startsWith('Label_')),
+  ...(r.starred && r.star_kind && r.star_kind !== 'yellow-star' ? { star: r.star_kind } : {}),
 })
 
 /** One conversation per line, newest message first; bold when anything in it is unread. */
@@ -52,6 +55,7 @@ export function groupThreads(rows: Row[], max = 200): Item[] {
     if (!g) by.set(k, { ...toItem(r), count: 1 })
     else {
       g.count = (g.count ?? 1) + 1; g.unread = g.unread || !!r.unread; g.has_att = g.has_att || !!r.has_att; g.starred = g.starred || !!r.starred
+      if (!g.star && r.starred && r.star_kind && r.star_kind !== 'yellow-star') g.star = r.star_kind   // the newest marked message's mark
       for (const l of r.labels ?? []) if (l.startsWith('Label_') && !g.labels.includes(l)) g.labels.push(l)
     }
   }
@@ -183,11 +187,12 @@ export async function readMessage(who: Me, p: Record<string, string>) {
   const id = gid(p.id)
   const admin = createAdminClient()
   // Everything that does not need the message itself is asked for at the same time as the message, not one after another.
-  const [m, sites, done, snoozes] = await Promise.all([
+  const [m, sites, done, snoozes, kept] = await Promise.all([
     liveMessage(box, id),
     knownSites(box.company_id),
     admin.from('rpmail_done').select('gmail_id').eq('profile_id', who.id).eq('mailbox_id', box.id).eq('gmail_id', id).maybeSingle().then(r => r.data),
     mySnoozes(who.id, box.id),
+    admin.from('rpmail_messages').select('star_kind').eq('mailbox_id', box.id).eq('gmail_id', id).maybeSingle().then(r => r.data),   // which star or mark Gmail shows
   ])
   const row = toRow(box, m, sites)
   const rest = restOfThread(box, m, sites)   // asked for now, used at the end: it runs while the rest of this is worked out
@@ -206,7 +211,7 @@ export async function readMessage(who: Me, p: Record<string, string>) {
   const snooze = snoozes.get(m.threadId)
   const [thread] = await Promise.all([rest, saved])
   return {
-    ...toItem(row), cc_addrs: row.cc_addrs, to_full: decodeWords(h['to'] ?? ''), cc_full: decodeWords(h['cc'] ?? ''),
+    ...toItem({ ...row, star_kind: (kept?.star_kind as string | null) ?? null }), cc_addrs: row.cc_addrs, to_full: decodeWords(h['to'] ?? ''), cc_full: decodeWords(h['cc'] ?? ''),
     text: bodyText(plain, html).slice(0, 400_000), html: safe && safe.length < 3_000_000 ? safe : null,
     attachments: files.map((f, i) => ({ i, name: f.name, type: f.type, size: f.size, inline: f.inline })).filter(f => !f.inline || !safe),
     thread,
