@@ -247,7 +247,10 @@ export class FakeGmail {
     if (path === 'messages' && method === 'GET') {
       const q = query.get('q') ?? ''
       const vis = list.filter(x => !x.labelIds.some(l => l === 'TRASH' || l === 'SPAM'))
-      const hit = q.includes('in:inbox') ? vis.filter(x => x.labelIds.includes('INBOX')) : /newer_than|^$/.test(q) ? vis : vis.filter(x => (x.subject + ' ' + x.body + ' ' + x.from).toLowerCase().includes(q.toLowerCase()))
+      // Like Gmail: every word must be somewhere in the message; -in:drafts leaves drafts out.
+      const words = q.split(/\s+/).filter(w => w && !/^-?in:|^newer_than:/.test(w)).map(w => w.toLowerCase())
+      const pool = q.includes('-in:drafts') ? vis.filter(x => !x.labelIds.includes('DRAFT')) : vis
+      const hit = q.includes('in:inbox') && !q.includes('-in:inbox') ? pool.filter(x => x.labelIds.includes('INBOX')) : !words.length ? pool : pool.filter(x => words.every(w => (x.subject + ' ' + x.body + ' ' + x.from).toLowerCase().includes(w)))
       return ok({ messages: hit.map(x => ({ id: x.id })) })
     }
     if (path === 'history') {

@@ -109,6 +109,40 @@ async function listIds(boxId: string, q: string, max: number): Promise<string[]>
   return ids.slice(0, max)
 }
 
+/** How many messages one search takes from a mailbox: Gmail shows 50 a page, so this is ten pages of Gmail. */
+export const FIND_MAX = 500
+const FIND_BATCH = 25
+
+/**
+ * Search one mailbox with Gmail's own search (for Proton, the Mac helper's), so it finds exactly what searching in Gmail
+ * finds: the whole message, every folder, Sent and archived mail, any date (Trae, 11/30/26: "stafford" and "40037"
+ * found nothing here while Gmail found plenty). Anything found that RPMail's list does not hold yet is brought in, a few
+ * at a time, until `until`; `left` says how many are still to come, and asking again brings in the next lot.
+ * Gmail's search words work too (from:, has:attachment, older_than: …). Drafts are left out, as they are of every list.
+ * null when the mailbox did not answer (signed out, or the Mac Studio is off for Proton).
+ */
+export async function gmailFind(box: Mailbox, text: string, until: number): Promise<{ ids: string[]; left: number } | null> {
+  let ids: string[]
+  try { ids = await listIds(box.id, text + ' -in:drafts', FIND_MAX) } catch { return null }
+  const admin = createAdminClient()
+  const have = new Set<string>()
+  for (let i = 0; i < ids.length; i += 150) {
+    const { data } = await admin.from('rpmail_messages').select('gmail_id').eq('mailbox_id', box.id).in('gmail_id', ids.slice(i, i + 150))
+    for (const r of data ?? []) have.add(r.gmail_id as string)
+  }
+  const missing = ids.filter(id => !have.has(id))
+  let tried = 0
+  if (missing.length) {
+    const sites = await knownSites(box.company_id)
+    while (tried < missing.length && Date.now() < until) {
+      const batch = missing.slice(tried, tried + FIND_BATCH)
+      tried += batch.length
+      try { if ((await loadMessages(box, batch, sites, true)).busy) break } catch { break }
+    }
+  }
+  return { ids, left: missing.length - tried }
+}
+
 /** Fetch these messages from Gmail and write them to the index; ones that are gone or hidden are removed. */
 export async function loadMessages(box: Mailbox, ids: string[], sites: Set<string>, fast = false): Promise<{ stored: number; failed: string[]; retry: string[]; busy: boolean }> {
   const admin = createAdminClient()

@@ -4,7 +4,7 @@ import { mailboxFor, noPricingAddresses, maySend, mayDelete, Forbidden, type Me,
 import { logActivity } from './activity'
 import { contentRules, contentGuard } from './company'
 import { getPrefs, dayStartIn, DEFAULT_TZ } from './prefs'
-import { knownSites, loadMessages, toRow, walkParts, bodyText, type IndexRow } from './sync'
+import { knownSites, loadMessages, toRow, walkParts, bodyText, gmailFind, FIND_MAX, type IndexRow } from './sync'
 import { buildRaw, cleanRecipients, pricingGuard, type OutFile } from './mime'
 import { parseAddrs, decodeWords, splitAddrList, dropBlocks } from './parse'
 import { takeAttachments, takePictures, dropAttachments, MAX_ATTACH } from './compose-ops'
@@ -75,47 +75,53 @@ export async function listMessages(who: Me, p: Record<string, string>) {
     const { data } = await admin.rpc('rpmail_needs', { p_profile: who.id, p_mailbox: box.id, p_limit: 200 })
     return { messages: tag(((data ?? []) as Row[]).map(toItem)), total: (data ?? []).length }
   }
-  let q = admin.from('rpmail_messages').select(LIST_COLS).eq('mailbox_id', box.id)
-  if (view === 'snoozed') {
-    if (!asleep.size) return { messages: [], total: 0 }
-    q = q.in('thread_id', [...asleep])
-  }
-  if (view === 'inbox') q = q.eq('in_inbox', true)
-  else if (view === 'sent') q = q.eq('sent', true)
-  else if (view === 'filed') q = q.eq('in_inbox', false).eq('sent', false)
-  if (p.unread === '1') q = q.eq('unread', true)
-  if (p.att === '1') q = q.eq('has_att', true)
-  if (p.starred === '1') q = q.eq('starred', true)
-  if (p.label) { if (!/^Label_[A-Za-z0-9_-]{1,40}$/.test(p.label)) throw new UserError('No such label.'); q = q.contains('labels', [p.label]) }
-  if (p.from) { const s = likeSafe(p.from); if (s) q = q.or(`from_addr.ilike.%${s}%,from_name.ilike.%${s}%`) }
-  if (DAY.test(p.after ?? '') || DAY.test(p.before ?? '')) {
-    const tz = (await getPrefs(who)).tz                                                // days are counted by the person's own clock
+  if (view === 'snoozed' && !asleep.size) return { messages: [], total: 0 }
+  if (p.label && !/^Label_[A-Za-z0-9_-]{1,40}$/.test(p.label)) throw new UserError('No such label.')
+  const tz = DAY.test(p.after ?? '') || DAY.test(p.before ?? '') ? (await getPrefs(who)).tz : DEFAULT_TZ   // days are counted by the person's own clock
+  /** The list asked for: the folder and every filter on screen. */
+  const listed = () => {
+    let q = admin.from('rpmail_messages').select(LIST_COLS).eq('mailbox_id', box.id)
+    if (view === 'snoozed') q = q.in('thread_id', [...asleep])
+    if (view === 'inbox') q = q.eq('in_inbox', true)
+    else if (view === 'sent') q = q.eq('sent', true)
+    else if (view === 'filed') q = q.eq('in_inbox', false).eq('sent', false)
+    if (p.unread === '1') q = q.eq('unread', true)
+    if (p.att === '1') q = q.eq('has_att', true)
+    if (p.starred === '1') q = q.eq('starred', true)
+    if (p.label) q = q.contains('labels', [p.label])
+    if (p.from) { const s = likeSafe(p.from); if (s) q = q.or(`from_addr.ilike.%${s}%,from_name.ilike.%${s}%`) }
     if (DAY.test(p.after ?? '')) q = q.gte('date', dayStartIn(p.after, 0, tz))         // from the start of that day
     if (DAY.test(p.before ?? '')) q = q.lt('date', dayStartIn(p.before, 1, tz))        // through the end of that day
+    if (p.site) { const s = likeSafe(p.site); if (s) q = q.or(`site.ilike.%${s}%,po.ilike.%${s}%,subject.ilike.%${s}%`) }
+    return q
   }
-  if (p.site) { const s = likeSafe(p.site); if (s) q = q.or(`site.ilike.%${s}%,po.ilike.%${s}%,subject.ilike.%${s}%`) }
-  for (const word of (p.q || '').split(/\s+/).map(likeSafe).filter(Boolean).slice(0, 6)) {
-    q = q.or(`subject.ilike.%${word}%,from_name.ilike.%${word}%,from_addr.ilike.%${word}%,snippet.ilike.%${word}%,to_addrs.ilike.%${word}%`)
+  const shown = (rows: Row[], max = 200) => tag(groupThreads(rows.filter(r => view !== 'inbox' || !asleep.has(r.thread_id)), max))
+  // Something typed in the search box: Gmail's own search of the whole mailbox, so the answer is the one Gmail gives
+  // (Trae, 11/30/26). The folder and filters on screen then narrow what Gmail found.
+  const text = (p.q ?? '').trim().slice(0, 200)
+  if (text.length > 1) {
+    const hit = await gmailFind(box, text, Date.now() + 25_000)
+    if (hit) {
+      const rows: Row[] = []
+      for (let i = 0; i < hit.ids.length; i += 150) {
+        const { data, error } = await listed().in('gmail_id', hit.ids.slice(i, i + 150))
+        if (error) throw new Error('Could not load the list.')
+        rows.push(...((data ?? []) as Row[]))
+      }
+      rows.sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
+      const groups = shown(rows, FIND_MAX)
+      return { messages: groups, total: groups.length, left: hit.left, searched: 'gmail' as const }
+    }
+  }
+  // No search, or the mailbox did not answer it: RPMail's own list (the inbox, its folders and the last 90 days).
+  let q = listed()
+  for (const word of text.split(/\s+/).map(likeSafe).filter(Boolean).slice(0, 6)) {
+    q = q.or(`subject.ilike.%${word}%,from_name.ilike.%${word}%,from_addr.ilike.%${word}%,snippet.ilike.%${word}%,to_addrs.ilike.%${word}%,site.ilike.%${word}%,po.ilike.%${word}%`)
   }
   const { data, error } = await q.order('date', { ascending: false }).limit(800)
   if (error) throw new Error('Could not load the list.')
-  const rows = ((data ?? []) as Row[]).filter(r => view !== 'inbox' || !asleep.has(r.thread_id))
-  const groups = tag(groupThreads(rows))
-  return { messages: groups, total: groups.length }
-}
-
-/** Search all of the mailbox in Gmail itself (older than what the index holds), and bring the hits into the index. */
-export async function searchGmail(who: Me, p: { mailbox?: unknown; q?: unknown }) {
-  const box = await mailboxFor(who, p.mailbox)
-  const text = String(p.q ?? '').trim().slice(0, 200)
-  if (text.length < 2) throw new UserError('Type something to search for.')
-  const d = await gmail<{ messages?: { id: string }[] }>(box.id, 'messages', { params: { q: text, maxResults: '40' } })
-  const ids = (d?.messages ?? []).map(m => m.id)
-  if (!ids.length) return { messages: [], total: 0 }
-  await loadMessages(box, ids, await knownSites(box.company_id))
-  const { data } = await createAdminClient().from('rpmail_messages').select(LIST_COLS).eq('mailbox_id', box.id).in('gmail_id', ids).order('date', { ascending: false })
-  const groups = groupThreads((data ?? []) as Row[])
-  return { messages: groups, total: groups.length }
+  const groups = shown((data ?? []) as Row[])
+  return { messages: groups, total: groups.length, ...(text.length > 1 ? { searched: 'saved' as const } : {}) }
 }
 
 const BARE_TAG = /<\/?(?:script|iframe|object|embed|noscript|form|link|base|meta)\b/gi
