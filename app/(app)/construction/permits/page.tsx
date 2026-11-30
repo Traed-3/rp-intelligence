@@ -28,6 +28,16 @@ const BUCKET_LOOK: Record<PermitBucket, { icon: typeof Hourglass; num: string; r
   complete:   { icon: CheckCircle2,   num: 'text-emerald-600', ring: 'ring-emerald-500', bar: 'bg-emerald-500', chip: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
 }
 
+// The day the work was done, if it has been (work date on or before today).
+// An inspection on file also means the work is done.
+function workDone(p: EnrichedPermit): string | null {
+  const d = p.project?.scheduled_work_date ?? (p.inspection_date as string | null) ?? null
+  if (!d) return null
+  const t = new Date()
+  const today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`
+  return d.slice(0, 10) <= today ? d.slice(0, 10) : null
+}
+
 // The newest line of a permit's notes — "where it stands" at a glance.
 function latestNote(notes: string | null): string {
   if (!notes) return ''
@@ -106,7 +116,14 @@ export default async function PermitBoardPage({ searchParams }: { searchParams: 
     String(b.date_completed ?? '').localeCompare(String(a.date_completed ?? '')) || bySite(a, b)
   const shown: Record<PermitBucket, EnrichedPermit[]> = {
     waiting: rows.filter(p => permitBucket(p.status) === 'waiting').sort(byDue),
-    inspection: rows.filter(p => permitBucket(p.status) === 'inspection').sort(bySite),
+    inspection: rows.filter(p => permitBucket(p.status) === 'inspection').sort((a, b) => {
+      // Work done first, longest-waiting first; permits whose work hasn't started go last.
+      const wa = workDone(a), wb = workDone(b)
+      if (wa && wb) return wa.localeCompare(wb)
+      if (wa) return -1
+      if (wb) return 1
+      return bySite(a, b)
+    }),
     complete: rows.filter(p => permitBucket(p.status) === 'complete').sort(byDoneDesc),
   }
 
@@ -175,7 +192,11 @@ export default async function PermitBoardPage({ searchParams }: { searchParams: 
                   </div>
                   <p className={`text-3xl sm:text-4xl font-bold leading-none mt-2 tabular-nums ${look.num}`}>{n}</p>
                   <p className="text-xs text-gray-500 mt-2 hidden sm:block">{b.blurb}</p>
-                  <p className="text-[11px] text-gray-400 mt-0.5 min-h-4 hidden sm:block">{b.key === 'complete' ? (total ? `${Math.round((n / total) * 100)}% of ${total} permits` : '') : subCounts(byBucket[b.key])}</p>
+                  <p className="text-[11px] text-gray-400 mt-0.5 min-h-4 hidden sm:block">{b.key === 'complete'
+                    ? (total ? `${Math.round((n / total) * 100)}% of ${total} permits` : '')
+                    : b.key === 'inspection'
+                      ? `${byBucket.inspection.filter(p => workDone(p)).length} work done · ${byBucket.inspection.filter(p => !workDone(p)).length} not started`
+                      : subCounts(byBucket[b.key])}</p>
                 </Link>
               )
             })}
@@ -278,6 +299,7 @@ export default async function PermitBoardPage({ searchParams }: { searchParams: 
               <th className={`${th} hidden sm:table-cell`}>Type</th>
               <th className={th}>Permit #</th>
               <th className={`${th} hidden lg:table-cell`}>Issued</th>
+              <th className={`${th} hidden md:table-cell`}>Work done</th>
               <th className={th}>Status</th>
               <th className={`${th} hidden md:table-cell`}>Inspection</th>
               <th className={`${th} hidden xl:table-cell`}>Where it stands</th>
@@ -292,8 +314,13 @@ export default async function PermitBoardPage({ searchParams }: { searchParams: 
                 <td className={`${td} hidden sm:table-cell`}>{p.permit_type}</td>
                 <td className="px-3 py-2.5 font-mono text-xs text-gray-900 whitespace-nowrap">{(p.permit_number as string | null) ?? '—'}</td>
                 <td className={`${td} hidden lg:table-cell whitespace-nowrap`}>{fmtDate(p.date_issued as string | null)}</td>
+                <td className={`${td} hidden md:table-cell whitespace-nowrap`}>
+                  {workDone(p)
+                    ? fmtDate(workDone(p))
+                    : <span className="text-gray-400">Not started{p.project?.scheduled_work_date ? ` · ${fmtDate(p.project.scheduled_work_date)}` : ''}</span>}
+                </td>
                 {statusCell(p)}
-                <td className={`${td} hidden md:table-cell whitespace-nowrap`}>{p.inspection_date ? fmtDate(p.inspection_date as string) : <span className="text-amber-600 font-semibold">Not scheduled</span>}</td>
+                <td className={`${td} hidden md:table-cell whitespace-nowrap`}>{p.inspection_date ? fmtDate(p.inspection_date as string) : workDone(p) ? <span className="text-amber-600 font-semibold">Not scheduled</span> : <span className="text-gray-400">—</span>}</td>
                 <td className={`${td} hidden xl:table-cell max-w-xs`}><span className="line-clamp-2 text-xs" title={latestNote(p.notes)}>{latestNote(p.notes) || '—'}</span></td>
                 {closeCell(p)}
               </ClickableRow>
