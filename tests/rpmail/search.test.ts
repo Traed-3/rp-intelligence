@@ -4,6 +4,7 @@ import { requireMe, mailboxFor, type Me } from '@/lib/rpmail/access'
 import { syncMailbox, gmailFind } from '@/lib/rpmail/sync'
 import { searchAll } from '@/lib/rpmail/search'
 import { listMessages } from '@/lib/rpmail/mail-ops'
+import { Busy } from '@/lib/rpmail/gmail'
 
 // One search over every mailbox a person has (Trae, 11/25/26): mail filed into a folder of another mailbox (an Anthropic
 // email Proton filed under RPS, so it was Work mail) is found, and each result says which mailbox and folder it is in.
@@ -86,6 +87,15 @@ describe('the search box inside a mailbox', () => {
     expect((await listMessages(me, { mailbox: work, view: 'sent', q: '40037' })).messages.map(m => m.subject)).toEqual(['40037 - TCP Stafford County'])
     expect((await listMessages(me, { mailbox: work, view: 'all', q: 'stafford' })).messages.map(m => m.subject)).toEqual(['40037 - TCP Stafford County'])
   })
+
+  it('when Gmail says "slow down", uses what it answered a moment ago, or else says so', async () => {
+    const first = await listMessages(me, { mailbox: work, view: 'all', q: 'claude' })      // answered, and remembered a little while
+    world.gmail.slow.add('work@gmail.com')
+    expect((await listMessages(me, { mailbox: work, view: 'all', q: 'claude' })).messages.map(m => m.id)).toEqual(first.messages.map(m => m.id))
+    await expect(listMessages(me, { mailbox: work, view: 'all', q: 'secure' })).rejects.toBeInstanceOf(Busy)
+    const all = await searchAll(me, { q: 'secure' })                                       // every mailbox: the busy one is named, the rest still answer
+    expect(all.missed).toHaveLength(1)
+  }, 20_000)
 
   it('falls back to what RPMail saved when Gmail does not answer, and says so', async () => {
     world.gmail.revoked.add('work@gmail.com')
