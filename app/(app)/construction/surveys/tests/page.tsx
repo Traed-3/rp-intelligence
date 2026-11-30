@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { requireFieldSurveys } from '@/lib/construction-guard'
-import { testTitle, stateInfo, ITEM_KINDS, STATES } from '@/lib/containment-test'
+import { testTitle, ITEM_KINDS, STATES } from '@/lib/containment-test'
 import { createTest } from './actions'
 import { Droplets } from '@/components/icons/solar'
 import { TitleIcon } from '@/components/ui/title-icon'
@@ -43,7 +43,7 @@ export default async function ContainmentTestsPage() {
                 <li key={t.id}>
                   <Link href={`/construction/surveys/tests/${t.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50">
                     <span className={`shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full ${STATUS[t.status] ?? 'bg-gray-200'}`}>{t.status}</span>
-                    <span className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded border border-gray-300 text-gray-700">{stateInfo(t.state).agency}</span>
+                    <span className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded border border-gray-300 text-gray-700">{t.state}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-medium text-gray-900 truncate">{testTitle(t)}</span>
                       <span className="block text-xs text-gray-500">{t.test_date} · {t.tester_name ?? 'tech'} · {r?.n ?? 0} tested{r?.fail ? <span className="text-red-600 font-semibold"> · FAIL</span> : ''}</span>

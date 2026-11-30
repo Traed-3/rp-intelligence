@@ -2,8 +2,7 @@
  * Sump / UDC / spill bucket integrity tests filled on the phone at the site. The site's state decides which agency form
  * the finished PDF is printed on:
  *   MD → MDE "Maryland Catchment Basin and Containment Sump Test Report" (March 2017, 3 items per page)
- *   VA → DEQ "Triennial UST Spill Bucket Integrity Testing" + "Triennial UST Containment Sump / UDC Integrity Testing" (3/2023)
- *   WV → WVDEP "Spill and Overfill Testing Report Form" §C (rev 8/5/2019) + "Miscellaneous Testing Report Form" §C (sumps/UDC)
+ *   every other state (VA, WV) → the RPS "Hydro Testing Report Form" (Trae's own sheet, 6 buckets/sumps per page)
  * PURE module: option lists, labels, state detection and the shapes the form, the PDF and the actions share.
  */
 
@@ -13,8 +12,8 @@ export type YNA = 'yes' | 'no' | 'na'
 
 export const STATES: { value: TestState; label: string; agency: string; form: string }[] = [
   { value: 'MD', label: 'Maryland', agency: 'MDE', form: 'MDE Catchment Basin and Containment Sump Test Report' },
-  { value: 'VA', label: 'Virginia', agency: 'DEQ', form: 'DEQ Triennial Spill Bucket / Containment Sump Integrity Testing' },
-  { value: 'WV', label: 'West Virginia', agency: 'WVDEP', form: 'WVDEP Spill Testing + Miscellaneous (Sump/UDC) Testing Report' },
+  { value: 'VA', label: 'Virginia', agency: 'RPS hydro', form: 'RPS Hydro Testing Report Form' },
+  { value: 'WV', label: 'West Virginia', agency: 'RPS hydro', form: 'RPS Hydro Testing Report Form' },
 ]
 export const stateInfo = (s: string | null | undefined) => STATES.find(x => x.value === s) ?? STATES[1]
 
@@ -79,9 +78,9 @@ export function thresholdFor(state: TestState, kind: ItemKind, method: string | 
 }
 /** What the tech is told on screen for the fill level before the clock starts. */
 export function fillRule(state: TestState, kind: ItemKind): string {
-  if (isBucket(kind)) return state === 'VA' ? 'Fill to within 1.5" of the top of the bucket. 1 hour. A drop of 1/8" or more fails.' : 'Fill the bucket, wait, then 1 hour. A drop of 1/8" or more fails.'
+  if (isBucket(kind)) return 'Fill the bucket, wait, then 1 hour. A drop of 1/8" or more fails.'
   if (state === 'MD') return 'Fill 4" above the highest penetration or seam. 1 hour. A drop of 1/8" or more fails. Report a failure to MDE within 2 hours.'
-  return 'Fill at least 4" above the highest penetration or sidewall seam, stand 15 min, then 1 hour. A drop of 1/8" or more fails.'
+  return 'Fill at least 6" above the highest penetration, fitting or joint, stand 15 min, then 1 hour. A change of 1/8" or more fails.'
 }
 
 /** Change between start and end readings when both are plain numbers (inches, psi, " WC); otherwise leave it to the tech. */
@@ -134,7 +133,6 @@ export function missingForFinish(t: TestRow, items: ItemRow[]): string[] {
   if (!t.address) out.push('Site address')
   if (!t.tester_name) out.push('Tester name')
   if (t.state === 'MD' && !t.tester_cert) out.push('MDE certification # (MDIC-…)')
-  if (t.state === 'WV' && !t.tester_cert) out.push('WVDEP certification #')
   if (!t.signature) out.push('Tester signature')
   if (!items.length) out.push('At least one bucket or sump')
   items.forEach(i => { if (!i.result) out.push(`${itemTitle(i)}: pass or fail`) })
