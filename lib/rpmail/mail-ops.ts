@@ -10,7 +10,8 @@ import { parseAddrs, decodeWords, splitAddrList, dropBlocks } from './parse'
 import { takeAttachments, takePictures, dropAttachments, MAX_ATTACH } from './compose-ops'
 import { randomBytes } from 'crypto'
 import { draftCarry, draftId, getDraft } from './drafts'
-import { cleanRich, hasFormatting, replyQuoteHtml, forwardQuoteHtml, pictureTag, escAttr, keptWording } from './rich'
+import { cleanRich, hasFormatting, replyQuoteHtml, forwardQuoteHtml, pictureTag, escAttr, keptWording, textToHtml } from './rich'
+import { getCard, cardForSend } from './card'
 
 // RPMail: reading, filing and sending for one mailbox. Every function starts from `mailboxFor(me, …)`, so a person
 // can only ever touch a mailbox that is on their own login.
@@ -360,9 +361,9 @@ export async function markDone(who: Me, p: { mailbox?: unknown; id?: unknown; on
 }
 
 /** A person's signature for one mailbox: the plain wording, and the same with its formatting when it has any. */
-export async function getSignature(who: Me, boxId: string): Promise<{ text: string; html: string | null }> {
-  const { data } = await createAdminClient().from('rpmail_signatures').select('body, html').eq('profile_id', who.id).eq('mailbox_id', boxId).maybeSingle()
-  return { text: (data?.body as string | undefined) ?? '', html: (data?.html as string | null | undefined) || null }
+export async function getSignature(who: Me, boxId: string): Promise<{ text: string; html: string | null; card: boolean }> {
+  const { data } = await createAdminClient().from('rpmail_signatures').select('body, html, card_text, card_logo_type').eq('profile_id', who.id).eq('mailbox_id', boxId).maybeSingle()
+  return { text: (data?.body as string | undefined) ?? '', html: (data?.html as string | null | undefined) || null, card: data?.card_text != null || data?.card_logo_type != null }
 }
 export async function setSignature(who: Me, p: { mailbox?: unknown; text?: unknown; html?: unknown }) {
   const box = await mailboxFor(who, p.mailbox)
@@ -431,6 +432,8 @@ const tooLong = (): never => { throw new UserError('That message is too long to 
  */
 export async function sendMail(who: Me, p: { mailbox?: unknown; mode?: unknown; id?: unknown; to?: unknown; cc?: unknown; subject?: unknown; body?: unknown
   quote?: unknown; draft?: unknown; confirmed?: unknown; from?: unknown; files?: unknown; html?: unknown
+  /** Add this person's designed signature (signature card) for the From mailbox under what they wrote. */
+  card?: unknown
   /** A Gmail draft opened again in RPMail: it is updated (or sent) in place, and `keep` lists which of its files stay. */
   draft_id?: unknown; keep?: unknown; schedule?: unknown }) {
   // `src` is the mailbox the original message is in; `box` is the mailbox this goes out from (the From picker).
@@ -454,11 +457,18 @@ export async function sendMail(who: Me, p: { mailbox?: unknown; mode?: unknown; 
   let subject = String(p.subject ?? '').trim().slice(0, 400)
   let full = typed, inReplyTo: string | undefined, references: string | undefined, threadId: string | undefined
   const files: OutFile[] = []
+  // The designed signature goes under what was written and above any quoted mail, with its logo inside the message.
+  const card = p.card === true ? await getCard(who, box.id) : null
+  const cardOut = card ? cardForSend(card, randomBytes(10).toString('hex') + '@rpmail') : null
+  if (cardOut) {
+    if (cardOut.text) full = typed + '\n\n' + cardOut.text
+    html = (html ?? textToHtml(typed)) + '<div><br></div>' + cardOut.html
+  }
   if (mode !== 'new') {
     const d = await prep(who, src, gid(p.id), false, mode === 'forward')
     if (!subject) subject = d.subject
     if (mode === 'forward' || p.quote !== false) {
-      full = typed + '\n\n' + d.quoted
+      full = full + '\n\n' + d.quoted
       if (html !== null) html += '<div><br></div>' + d.quotedHtml
     }
     if (mode === 'reply') {
@@ -489,6 +499,7 @@ export async function sendMail(who: Me, p: { mailbox?: unknown; mode?: unknown; 
   // Pictures placed in the text: read from the same private folder, checked to be real pictures, and given a name the HTML can point at.
   const pics = rich?.pictures.length ? await takePictures(who, rich.pictures) : { files: [], paths: [] }
   const pictures = pics.files.map(f => ({ ...f, cid: randomBytes(10).toString('hex') + '@rpmail' }))
+  if (cardOut?.picture) pictures.push(cardOut.picture)
   if (html !== null) pics.paths.forEach((path, i) => {
     html = html!.split(pictureTag(path)).join(`<img src="cid:${pictures[i].cid}" alt="${escAttr(pictures[i].name)}" style="max-width:100%;height:auto">`)
   })

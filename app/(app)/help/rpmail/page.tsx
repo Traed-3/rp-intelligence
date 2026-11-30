@@ -70,6 +70,7 @@ const PARTS: Part[] = [
   { id: 'settings', title: 'Your settings', steps: [
     <>Press <b>Settings</b> at the top of RPMail.</>,
     <>Set the name people see on your mail, a signature for each mailbox (with formatting), which mailbox new mail starts from, and how long you have to undo a send.</>,
+    <>For a signature with a logo and layout, copy it from Proton or Gmail settings and paste it in the box under <b>Designed signature</b>. It goes under every message from that mailbox; each message has a tick to leave it off.</>,
     <>Pick your time zone, the page RPMail opens on, compact lists, and address groups (a name for several people you email together).</>,
     <>Under <b>Mailboxes in my lists</b>, choose which mailboxes count toward your Needs you, Your jobs, the mail on your My Plate cards, and your morning summary.</>,
   ] },

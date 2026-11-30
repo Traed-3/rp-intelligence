@@ -15,6 +15,7 @@ import { contentSave } from '@/lib/rpmail/company'
 import { attachPrepare, attachRemove, contacts, templateList, templateSave, templateDelete, attachView } from '@/lib/rpmail/compose-ops'
 import { scheduleMail, scheduledList, scheduleCancel, scheduleNow } from '@/lib/rpmail/schedule'
 import { searchAll } from '@/lib/rpmail/search'
+import { cardView, saveCard, removeCard } from '@/lib/rpmail/card'
 import { setEnabled, disconnect, oauthStart, adminState, adminSetUser, adminSaveShared, adminDeleteShared, adminGrant } from '@/lib/rpmail/connect'
 
 // RPMail API. One address per action: /api/rpmail/<op>.
@@ -45,6 +46,7 @@ const GETS: Record<string, { any?: boolean; run: (who: Me, q: Q, req: NextReques
   drafts: { run: (who, q) => draftList(who, q) },
   scheduled: { run: (who, q) => scheduledList(who, q) },
   search_all: { run: (who, q) => searchAll(who, q) },
+  signature_card: { run: (who, q) => cardView(who, q) },
   draft_open: { run: (who, q) => draftOpen(who, q) },
   // `back=mail`: started from the mail window, so Google's answer comes back to the window (a short cookie, read once).
   connect: { any: true, run: async (who, q, req) => {
@@ -82,6 +84,8 @@ const POSTS: Record<string, { any?: boolean; run: (who: Me, b: B) => Promise<unk
   rule_delete: { run: (who, b) => ruleDelete(who, b) },
   snooze: { run: (who, b) => setSnooze(who, b) },
   signature: { run: (who, b) => setSignature(who, b) },
+  signature_card: { run: (who, b) => saveCard(who, b) },
+  signature_card_remove: { run: (who, b) => removeCard(who, b) },
   send: { run: (who, b) => sendMail(who, b) },
   schedule: { run: (who, b) => scheduleMail(who, b) },
   schedule_cancel: { run: (who, b) => scheduleCancel(who, b) },
