@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils'
 import { ShareAppButton } from '@/components/mobile/share-app-button'
 import { SignOutLink } from '@/components/mobile/sign-out-link'
 import { ChevronRight } from 'lucide-react'
-import { ClipboardCheck, ClipboardList, Clock, Gauge, HardHat, Hourglass, ListChecks, ReceiptText, SlidersHorizontal, TriangleAlert, Wrench, type AppIcon } from '@/components/icons/solar'
+import { ClipboardCheck, ClipboardList, Clock, HardHat, Hourglass, ListChecks, ReceiptText, SlidersHorizontal, TriangleAlert, Wrench, type AppIcon } from '@/components/icons/solar'
 import { buildNav, byNavGroup } from '@/lib/nav-items'
 import { visible, loadUiPrefs } from '@/lib/ui-prefs'
 import { hasComplianceGrant } from '@/lib/compliance-guard'
@@ -203,9 +203,8 @@ export default async function MobilePage() {
 
         {/* The same entries as the computer's side menu, in the person's own order, one square each. */}
         <div className="grid grid-cols-2 gap-3">
-          {/* Phone-only field tools */}
+          {/* Phone-only field tool. Log Mileage was taken off (Trae, 11/30/26: "we will never use that"). */}
           {canPostDailyUpdate({ id: profile?.id, role: profile?.role }) && <Tile href="/mobile/daily-update" icon={HardHat} label="Daily Update" />}
-          <Tile href="/mobile/mileage" icon={Gauge} label="Log Mileage" />
           {/* Shop screens, for the people whose work is the shop. Everyone else reaches them under Maintenance. */}
           {shopWork && <Tile href="/shop/my-tasks" icon={ClipboardList} label="My Tasks" count={myTaskCount ?? 0} />}
           {shopWork && <Tile href="/mobile/report-issue" icon={TriangleAlert} label="Report Issue" />}
