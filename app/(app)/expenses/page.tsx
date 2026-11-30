@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { Plus } from 'lucide-react'
-import { BarChart3, CreditCard, FileText, Fuel, ReceiptText, Search } from '@/components/icons/solar'
+import { BarChart3, CreditCard, FileText, ReceiptText, Search } from '@/components/icons/solar'
 import { ClickableRow } from '@/components/clickable-row'
 import { buttonVariants } from '@/components/ui/button'
 import { DataTable } from '@/components/ui/data-table'
@@ -71,7 +71,6 @@ export default async function ExpensesPage({
         title="Expenses & Receipts"
         description="Every receipt turned in by email or through the app: who sent it, what it was for and how it was paid."
         actions={<>
-          <Link href="/expenses/fuel" className={buttonVariants({ variant: 'outline' })}><Fuel />Fuel</Link>
           <Link href="/expenses/new" className={buttonVariants()}><Plus />Add Receipt</Link>
         </>}
       />
