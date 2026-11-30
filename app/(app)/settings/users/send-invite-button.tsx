@@ -5,11 +5,13 @@ import { useRouter } from 'next/navigation'
 import { sendUserInvite } from './actions'
 
 /**
- * One click: emails this person their invite with the company's Invite message. Someone who has never signed in also
- * gets a new temporary password in it; someone who has keeps theirs (the email tells them to use it).
+ * One click: emails this person their invite with the company's Invite message, always with a new temporary password
+ * and the steps to sign in with it. Someone who has signed in before is asked about first, because the new password
+ * replaces the one they use now.
  */
-export function SendInviteButton({ userId, signedIn, invitedBefore }: {
+export function SendInviteButton({ userId, name, signedIn, invitedBefore }: {
   userId: string
+  name: string
   signedIn: boolean
   invitedBefore: boolean
 }) {
@@ -18,9 +20,10 @@ export function SendInviteButton({ userId, signedIn, invitedBefore }: {
   const [isPending, startTransition] = useTransition()
 
   function handleClick() {
+    if (signedIn && !window.confirm(`${name} has signed in before. This invite replaces their password with a new temporary one, and they will pick their own again at their next sign-in. Send it?`)) return
     setState('idle')
     startTransition(async () => {
-      const r = await sendUserInvite(userId)
+      const r = await sendUserInvite(userId, { newPassword: true })
       if (r.ok) { setState('sent'); router.refresh() }
       else setState({ error: r.error ?? 'Something went wrong.' })
     })
@@ -41,8 +44,8 @@ export function SendInviteButton({ userId, signedIn, invitedBefore }: {
         onClick={handleClick}
         disabled={isPending}
         title={signedIn
-          ? 'Emails them the sign-in link and what\'s new. They keep the password they have.'
-          : 'Emails them the sign-in link, what\'s new and a new temporary password.'}
+          ? 'Emails them the sign-in link, what\'s new and a new temporary password with the steps to sign in. It replaces the password they use now.'
+          : 'Emails them the sign-in link, what\'s new and a new temporary password with the steps to sign in.'}
         className="text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 px-2.5 py-1 rounded-lg transition-colors disabled:opacity-60"
       >
         {isPending ? 'Sending…' : invitedBefore ? 'Resend invite' : 'Send invite'}

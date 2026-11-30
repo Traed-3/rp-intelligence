@@ -4,6 +4,8 @@
 // dialog builds its live preview with it, so what the admin sees is exactly what goes out.
 // ============================================================
 
+import { MIN_PASSWORD_LENGTH } from './password-rules'
+
 export const INVITE_LOGIN_URL_DEFAULT = 'https://rpintelligence.app/login'
 
 export const DEFAULT_INVITE_SUBJECT = 'RP Intelligence has new features: here is your login'
@@ -100,6 +102,13 @@ export function buildInviteEmail({ content, recipient, sender, loginUrl = INVITE
   const items = whatsNewLines(content.whatsNew)
   const signer = [sender.name.trim(), sender.title?.trim()].filter(Boolean).join(', ')
   const pw = recipient.password
+  // The steps that go with a temporary password. Same words in the text and HTML versions.
+  const steps = pw ? [
+    `Open ${displayUrl(loginUrl)} (or press the Sign in button in this email).`,
+    'Type your email address and the temporary password exactly as shown above. Capital and small letters matter.',
+    `The app then asks you to choose your own password (at least ${MIN_PASSWORD_LENGTH} characters). Type it twice and save.`,
+    'From then on, sign in with your email and the password you chose. The temporary one stops working.',
+  ] : []
 
   // ── Plain text ──
   const text = [
@@ -111,7 +120,7 @@ export function buildInviteEmail({ content, recipient, sender, loginUrl = INVITE
     `  Website:  ${loginUrl}`,
     `  Email:    ${recipient.email}`,
     pw ? `  Temporary password:  ${pw}` : '  Password: use the one you already have. Forgot it? Ask the office to reset it.',
-    ...(pw ? ['', 'The first time you sign in, you will be asked to choose your own password.'] : []),
+    ...(pw ? ['', 'HOW TO SIGN IN', ...steps.map((st, i) => `  ${i + 1}. ${st}`)] : []),
     '',
     'ON YOUR PHONE: open the link in Safari (iPhone) or Chrome (Android), then tap Share > Add to Home Screen. It opens like an app after that.',
     '',
@@ -147,7 +156,8 @@ export function buildInviteEmail({ content, recipient, sender, loginUrl = INVITE
         ${row('Email', esc(recipient.email))}
         ${pw ? row('Temporary password', esc(pw), true) : row('Password', '<span style="font-weight:400">Use the one you already have. Forgot it? Ask the office to reset it.</span>')}
       </table>
-      ${pw ? '<p style="margin:10px 0 0;font-size:13px;color:#4b5563">The first time you sign in, you will be asked to choose your own password.</p>' : ''}
+      ${pw ? `<p style="margin:16px 0 6px;font-size:12px;font-weight:700;color:#3730a3;letter-spacing:.08em;text-transform:uppercase">How to sign in</p>
+      <ol style="margin:0;padding:0 0 0 20px;font-size:14px;line-height:1.55;color:#374151">${steps.map(st => `<li style="margin:0 0 5px">${esc(st)}</li>`).join('')}</ol>` : ''}
     </div>`
 
   const button = `<a href="${esc(loginUrl)}" style="display:inline-block;padding:12px 22px;background:#1e3a5f;color:#ffffff;text-decoration:none;border-radius:8px;font-size:15px;font-weight:600">Sign in to RP Intelligence &rarr;</a>`

@@ -16,11 +16,16 @@ describe('invite email', () => {
       expect(body).toContain('jesse@example.com')
       expect(body).toContain('Abc23DefGhk')
       expect(body).toContain('choose your own password')
+      expect(body).toContain('temporary password exactly as shown')
+      expect(body).toContain('at least 10 characters')
       expect(body).toContain('Trae Dodson, Construction')
     }
+    expect(m.text).toContain('HOW TO SIGN IN')
+    expect(m.text).toContain('  1. Open rpintelligence.app/login')
+    expect(m.html.match(/<ol /g)?.length).toBe(1)
     expect(m.html).toContain('href="https://rpintelligence.app/login"')
     expect(m.html).toContain('rpintelligence.app/login<')   // shown without https://
-    expect(m.html.match(/<li /g)?.length).toBe(whatsNewLines(DEFAULT_WHATS_NEW).length)
+    expect(m.html.match(/<li /g)?.length).toBe(whatsNewLines(DEFAULT_WHATS_NEW).length + 4)   // what's new + the 4 sign-in steps
   })
 
   it('says to use their current password when the invite does not change it', () => {
@@ -28,6 +33,8 @@ describe('invite email', () => {
     expect(m.text).toContain('use the one you already have')
     expect(m.html).not.toContain('Temporary password')
     expect(m.text).not.toContain('choose your own password')
+    expect(m.text).not.toContain('HOW TO SIGN IN')
+    expect(m.html).not.toContain('<ol ')
   })
 
   it('escapes everything the admin types, and the name', () => {
