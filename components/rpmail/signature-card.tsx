@@ -12,7 +12,7 @@ const btn = (variant: 'outline' | 'ghost' = 'outline', size: 'sm' | 'xs' = 'sm')
 /** The card as it will look in the message. */
 export function CardFrame({ html, title = 'Your signature' }: { html: string; title?: string }) {
   const doc = `<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;padding:4px 2px;background:#fff;font-family:Arial,Helvetica,sans-serif}</style></head><body>${html}</body></html>`
-  return <iframe title={title} sandbox="" srcDoc={doc} className="block h-[150px] w-full rounded-md border border-hairline bg-white" />
+  return <iframe title={title} sandbox="" srcDoc={doc} className="block h-[180px] w-full rounded-md border border-hairline bg-white" />
 }
 
 /** Load the card kept for this mailbox (null while loading, '' when there is none). */
