@@ -184,7 +184,7 @@ LOGIN, SETTINGS AND FORMS (Trae, 2026-11-13):
   owner, manager, construction_manager, construction_admin. Everyone else is redirected home.
 - Forms section: /forms (menu "Forms") is the hub for field forms. Tiles: ICON Boot Surveys (/construction/surveys),
   Hydrostatic Test Report and Spill Bucket & Overfill Tests (/construction/surveys/tests), Pre-Trip Inspection
-  (/forms/pre-trip), Accident Report (/forms/accident), Site Surveys (/forms/site-survey), Twist-Lok Survey (/forms/twist-lok),
+  (/forms/pre-trip), Accident Report (/forms/accident), Site Surveys (/forms/site-survey), Twist-Lok Survey (/forms/twist-lok), JSA (/forms/jsa),
   Droptube Installation (/forms/droptube). Open to service_tech + construction_tech
   (SURVEY_TECH_ROLES) and the construction roles; not mechanics or shop employees. A Construction module block does
   not take Forms away. New forms: add the page, then a tile in app/(app)/forms/page.tsx.
@@ -1083,4 +1083,38 @@ time - maybe thru a manager", plus his own reminder at 7 PM Mon-Fri, plus two we
 - `/training/records` (TRAINING_OFFICE_ROLES) shows every active person against every video with the date and signature.
 - `review: true` on a video keeps it office-only until Trae approves it. Lockout / Tagout (slug `lockout-tagout`) shipped in review; take the flag off to release it to the techs. Replacing a video with new content: bump `version` so everyone signs again.
 - The LOTO video is built from `~/Developer/loto-training/build` (content.py = script, make_video.py; narration ElevenLabs). Source: RP's October 2026 Electrical Safety / LOTO presentation and the RP LOTO form.
+---
 
+## JSA: JOB SAFETY ANALYSIS FORM (added 2026-11-30)
+
+Trae: "set up a JSA Job Safety Analysis in forms; go through the JSA folder in Dropbox to see how they were done."
+The paper way: Tony Baker's 19 JSA sheets (2022, one per kind of work, PDFs in Dropbox `Construction Department/
+1-Master Schedule/1 - Schedule/Shared/Operating Folder/JSA Job Safety Analysis`), printed, gone over with the crew, and
+everyone signed the last page under "I have reviewed and understand the above Job Safety Analysis Plan"; a photo of the
+sign-in page went to `2024-Shared Folder/JSA : Sign in/<site>/JSA <site> <date>`. One per site per day.
+- **Library** lib/jsa-library.ts (`JSA_LIBRARY`, DATA ONLY): the 19 sheets word for word, pulled from the PDFs by text
+  position. Each = ref (the sheet's Ref. Number: 001-011, 014-020, 5033 = Service), title, tasks -> hazards (+ notes) ->
+  controls (+ notes), Required PPE, Required Training, Chemicals. Sheets 012/013 were not in the folder. Two rows the PDF
+  text ran together were fixed by hand against the paper (017 tasks 4-5, 018 tasks 8-9). 020's title is cut off on the
+  paper ("...Rebar/Concre"); it reads "...Rebar/Concrete" here. The hazard pictures on the paper are not carried over.
+- **Rules** lib/jsa.ts (pure): `sheetsFor(refs)`, `requiredPpe` (each sheet's own list PLUS every "PPE: ..." control in
+  its table and in site rows, because some sheets, e.g. Tank Installation, print an empty PPE list), `requiredTraining`,
+  `chemicalsFor` (one line per chemical), `cleanExtra`, `missingForFinish` (site, prepared by, at least one sheet or
+  site row, at least one crew signature), `jsaFileName` ("JSA 16335 2026-11-30.pdf", the name the crews used).
+- **Screens** `/forms/jsa` (list + start on a site) and `/forms/jsa/[id]`: Job block, "Today's work" (tap every sheet
+  that applies), the tasks / hazards / controls to go over (one fold per sheet), site-specific hazard rows (task, hazard,
+  control; hazard and control suggest the library's wording), Required today (PPE chips, training, chemicals), notes,
+  then **Crew sign-in**: each person types their name (suggests active employees) and signs on the screen; saved right
+  away with the time; "Remove" while open. Finished screen: PDF, email box (no default address), "Same job, new day"
+  (copies site, sheets, site rows, notes; today's date; nobody signed), Reopen (for someone who shows up late).
+  components/forms/jsa-form.tsx (`JsaForm`, `JsaSheetView`, `JsaCrewSignIn`), actions in app/(app)/forms/jsa/actions.ts.
+- **PDF** lib/jsa-pdf.tsx, GET /forms/jsa/[id]/pdf: the paper's order (# / Task / Hazard / Control per sheet, Required
+  PPE / Training, Chemicals, the sign-in table Name / Signature / Date). A draft prints with blank sign-in lines, so
+  "Preview / print PDF" also gives a paper sheet to sign by hand.
+- Table `jsa_forms` (migration supabase/migrations/jsa_forms.sql, APPLIED 2026-11-30 via Supabase MCP), service-role
+  only. `templates` = refs picked; `sheets` = those sheets copied onto the row at every save, so a finished JSA keeps the
+  wording that was signed even if the library changes; `crew` = [{name, signature (PNG data URL), signed_at}];
+  `crew_count` is a generated column so the list never reads the signature images.
+- Same access as the rest of Forms (`requireFieldSurveys`; techs see their own, construction office roles see all).
+- Not done: the JSA is not tied to a con_job or filed on a job's Documents; there is no "no JSA today" reminder; the
+  library is edited in code, not on a settings screen.
