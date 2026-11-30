@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { requireFieldSurveys } from '@/lib/construction-guard'
-import { type TestRow, type ItemRow, testTitle, stateInfo, overallResult, missingForFinish, ITEM_KINDS, STATES, METHOD_BY, REASONS, CERT_TYPES, DEFAULT_SEND_TO } from '@/lib/containment-test'
+import { type TestRow, type ItemRow, testTitle, stateInfo, overallResult, missingForFinish, ITEM_KINDS, FORMS, METHOD_BY, REASONS, CERT_TYPES, DEFAULT_SEND_TO } from '@/lib/containment-test'
 import { ContainmentItemCard } from '@/components/construction/containment-item-card'
 import { TestSignature, FinishBox } from '@/components/construction/containment-finish'
 import { saveTestHeader, addTestItem, saveTestItem, deleteTestItem, saveSignature, finishTest, reopenTest, deleteTest } from '../actions'
@@ -52,7 +52,7 @@ export default async function ContainmentTestPage({ params }: { params: Promise<
       <details className="rp-card" open={!locked && (!t.facility_id || (t.state === 'MD' && !t.tester_cert))}>
         <summary className="px-4 py-3 text-sm font-semibold text-gray-800 cursor-pointer">Facility, owner and tester</summary>
         <form action={saveTestHeader.bind(null, id)} className="p-4 pt-0 grid grid-cols-2 sm:grid-cols-3 gap-2">
-          <div><label className={lbl}>State form</label><select name="state" defaultValue={t.state} disabled={locked} className={inp}>{STATES.map(s => <option key={s.value} value={s.value}>{s.label} ({s.agency})</option>)}</select></div>
+          <div><label className={lbl}>Form (from the site&apos;s state{t.state !== 'XX' ? `: ${t.state}` : ''})</label><select name="state" defaultValue={t.state === 'MD' ? 'MD' : 'OTHER'} disabled={locked} className={inp}>{FORMS.map(s => <option key={s.value} value={s.value}>{s.label} — {s.agency} form</option>)}</select></div>
           <div className="sm:col-span-2"><label className={lbl}>Job</label><select name="job_id" defaultValue={t.job_id ?? ''} disabled={locked} className={inp}><option value="">— none —</option>{(jobs ?? []).map(j => <option key={j.id} value={j.id}>{j.site_number}{j.gas_brand ? ` · ${j.gas_brand}` : ''}</option>)}</select></div>
           <HF t={t} locked={locked} name="site_number" label="Site #" /><HF t={t} locked={locked} name="facility_name" label="Facility name" /><HF t={t} locked={locked} name="facility_id" label={t.state === 'MD' ? 'MDE facility ID #' : 'State facility ID #'} />
           <HF t={t} locked={locked} name="address" label="Street address" span /><HF t={t} locked={locked} name="city" label="City" /><HF t={t} locked={locked} name="zip" label="Zip" />

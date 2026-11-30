@@ -39,7 +39,7 @@ const s = StyleSheet.create({
 
 /* ---------- small building blocks ---------- */
 const fmtDate = (d: string | null | undefined) => { if (!d) return ''; const [y, m, dd] = d.split('-'); return y && m && dd ? `${m}/${dd}/${y}` : d }
-const cityLine = (t: TestRow) => [t.city, [t.state, t.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ')
+const cityLine = (t: TestRow) => [t.city, [t.state === 'XX' ? null : t.state, t.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ')
 const chunk = <T,>(arr: T[], n: number): T[][] => { const out: T[][] = []; for (let i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n)); return out.length ? out : [[]] }
 
 function SigBlock({ t, w = 160 }: { t: TestRow; w?: number }) {

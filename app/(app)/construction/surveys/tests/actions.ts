@@ -55,9 +55,11 @@ export async function createTest(formData: FormData): Promise<void> {
     const { data: site } = await admin.from('con_sites').select('id, address, city, state, zip, store_brand').eq('company_id', p.company_id).ilike('site_number', siteNumber).maybeSingle()
     if (site) { siteId = site.id; address = address ?? site.address; city = site.city; zip = site.zip; siteState = site.state; facilityName = facilityName ?? site.store_brand }
   }
-  const picked = oneOf(formData.get('state'), ['MD', 'VA', 'WV'] as const)
-  const state: TestState | null = picked ?? detectState({ state: siteState, address: [address, city, siteState, zip].filter(Boolean).join(', '), zip })
-  if (!state) throw new Error('Could not tell the state from the address. Pick Maryland, Virginia or West Virginia.')
+  // The site's address picks the form (Maryland → MDE, any other state → RPS hydro form); the tech can force either.
+  const picked = oneOf(formData.get('state'), ['MD', 'OTHER'] as const)
+  const detected = detectState({ state: siteState, address: [address, city, siteState, zip].filter(Boolean).join(', '), zip })
+  const state: TestState | null = picked === 'MD' ? 'MD' : picked === 'OTHER' ? (detected && detected !== 'MD' ? detected : 'XX') : detected
+  if (!state) throw new Error('Could not tell the state from the address. Pick the form: Maryland (MDE) or any other state (RPS hydro form).')
 
   // Carry the facility ID, owner and contact from the last test at this site.
   let prior: Partial<TestRow> = {}
@@ -99,7 +101,14 @@ export async function saveTestHeader(id: string, formData: FormData): Promise<vo
   await assertDraft(admin, id)
   const patch: Record<string, unknown> = { updated_at: new Date().toISOString() }
   for (const f of HEADER_TEXT_FIELDS) if (formData.has(f)) patch[f] = str(formData.get(f))
-  const st = oneOf(formData.get('state'), ['MD', 'VA', 'WV'] as const); if (st) patch.state = st
+  const form = oneOf(formData.get('state'), ['MD', 'OTHER'] as const)
+  if (form) {
+    const { data: cur } = await admin.from('con_containment_tests').select('state, address, city, zip').eq('id', id).single()
+    const address = formData.has('address') ? str(formData.get('address')) : cur?.address, city = formData.has('city') ? str(formData.get('city')) : cur?.city, zip = formData.has('zip') ? str(formData.get('zip')) : cur?.zip
+    const detected = detectState({ address: [address, city, zip].filter(Boolean).join(', '), zip })
+    if (form === 'MD') patch.state = 'MD'
+    else patch.state = detected && detected !== 'MD' ? detected : cur?.state && cur.state !== 'MD' ? cur.state : 'XX'
+  }
   const kind = oneOf(formData.get('sump_test_kind'), ['full', 'low_level'] as const); if (kind) patch.sump_test_kind = kind
   if (formData.has('job_id')) {
     const jobId = str(formData.get('job_id'))
