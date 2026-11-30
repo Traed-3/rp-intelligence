@@ -48,6 +48,8 @@ type View = { kind: 'dash' } | { kind: 'box'; id: string } | { kind: 'search' }
 /** The time zones a person can pick in Settings (the same list the server accepts). */
 export const ZONE_NAMES: Record<string, string> = { 'America/New_York': 'Eastern', 'America/Chicago': 'Central', 'America/Denver': 'Mountain', 'America/Phoenix': 'Arizona', 'America/Los_Angeles': 'Pacific', 'America/Anchorage': 'Alaska', 'Pacific/Honolulu': 'Hawaii' }
 /** Which list a set of rows belongs to, so a list for another mailbox or filter is never shown under the wrong heading. */
+/** A search still bringing in what Gmail found: rounds that get no further before it stops, and the wait after each (longer each time). */
+const STALLS = 4, STALL_WAIT = 15_000
 const keyOf = (v: View, f: Filter) => v.kind === 'box' ? [v.id, f.view, f.unread, f.att, !!f.starred, f.label ?? '', f.after ?? '', f.before ?? ''].join('|') : ''
 
 export async function api<T>(op: string, body?: Record<string, unknown>, query?: Record<string, string>): Promise<T> {
@@ -85,13 +87,16 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
   const [filter, setFilter] = useState<Filter>({ view: 'inbox', q: '', unread: false, att: false })
   // `q`, `left` and `searched` are set when the list is a search: what was searched, how many found messages are still
   // being brought in, and whether Gmail answered ('gmail') or only RPMail's saved mail could be searched ('saved').
-  const [listState, setList] = useState<{ key: string; items: Item[]; q?: string; left?: number; searched?: 'gmail' | 'saved' } | null>(null)
+  // `seq` counts the answers from the server, so a list changed here (a star, say) is not taken for a new answer;
+  // `paused` is set when Gmail keeps saying "slow down" and the rest could not be brought in yet.
+  const [listState, setList] = useState<{ key: string; items: Item[]; q?: string; left?: number; searched?: 'gmail' | 'saved'; seq?: number; paused?: boolean; slowed?: boolean } | null>(null)
+  const listSeq = useRef(0)
   const [sel, setSel] = useState<{ mailbox: string; id: string } | null>(null)
   const [msg, setMsg] = useState<Full | null>(null)
   const [msgErr, setMsgErr] = useState('')
   const [peek, setPeek] = useState<Item | null>(null)   // the list line of the message being opened, shown until the message arrives
   // Search every mailbox: what was asked, what came back (null while looking), and whether the mailboxes themselves were asked too.
-  const [found, setFound] = useState<{ q: string; items: Found[] | null; left?: number; missed?: string[] } | null>(null)
+  const [found, setFound] = useState<{ q: string; items: Found[] | null; left?: number; missed?: string[]; paused?: boolean } | null>(null)
   const searchRun = useRef('')   // the search every mailbox now running; a new search or Close stops the old one
   const [allQ, setAllQ] = useState('')
   const selNow = useRef(sel)                       // what is open right now, for work that finishes later (a send)
@@ -137,9 +142,9 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
     const tag = keyOf(v, f) + '|' + f.q.trim()
     if (f.q.trim() && searching.current === tag) return Promise.resolve()
     if (f.q.trim()) searching.current = tag
-    return api<{ messages: Item[]; left?: number; searched?: 'gmail' | 'saved' }>('messages', undefined, { mailbox: v.id, view: f.view, q: f.q, unread: f.unread ? '1' : '', att: f.att ? '1' : '', starred: f.starred ? '1' : '',
+    return api<{ messages: Item[]; left?: number; slowed?: boolean; searched?: 'gmail' | 'saved' }>('messages', undefined, { mailbox: v.id, view: f.view, q: f.q, unread: f.unread ? '1' : '', att: f.att ? '1' : '', starred: f.starred ? '1' : '',
       label: f.label ?? '', from: f.from ?? '', after: f.after ?? '', before: f.before ?? '' })
-      .then(r => setList({ key: keyOf(v, f), items: r.messages, q: r.searched ? f.q.trim() : undefined, left: r.left, searched: r.searched }))
+      .then(r => setList({ key: keyOf(v, f), items: r.messages, q: r.searched ? f.q.trim() : undefined, left: r.left, slowed: r.slowed, searched: r.searched, seq: ++listSeq.current }))
       .catch(e => setErr((e as Error).message))
       .finally(() => { if (searching.current === tag) searching.current = '' })
   }, [])
@@ -195,16 +200,20 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
 
   useEffect(() => { void loadList() }, [view, filter.view, filter.unread, filter.att, filter.starred, filter.label, filter.after, filter.before, loadList])   // typing in the search box waits for Enter
 
-  // A search in a mailbox that is still bringing in what Gmail found: ask again until it is all here. Each round brings
-  // in more; a round that gets no further stops the asking (the next check for mail picks up the rest).
-  const moreRound = useRef({ tag: '', left: Infinity })
+  // A search in a mailbox that is still bringing in what Gmail found: ask again until it is all here. When a round gets
+  // no further (Gmail said "slow down"), wait longer each time before asking again; after a few such rounds, stop and
+  // say how many are still to come (searching again later brings in the rest).
+  const moreRound = useRef({ tag: '', left: Infinity, stalls: 0, seq: 0 })
   useEffect(() => {
-    if (!listState?.left) return
+    if (!listState?.left || !listState.seq || listState.paused) return
     const tag = listState.key + '|' + listState.q
-    if (moreRound.current.tag !== tag) moreRound.current = { tag, left: Infinity }
-    if (listState.left >= moreRound.current.left) return
-    moreRound.current.left = listState.left
-    setTimeout(() => { if (moreRound.current.tag === tag) void loadList() }, 300)
+    if (moreRound.current.tag !== tag) moreRound.current = { tag, left: Infinity, stalls: 0, seq: 0 }
+    const m = moreRound.current
+    if (m.seq === listState.seq) return                       // the same answer, changed here (a star, a read mark)
+    m.seq = listState.seq
+    if (listState.left < m.left) { m.left = listState.left; m.stalls = 0 }
+    else if (++m.stalls > STALLS) { setList(l => l && l.seq === m.seq ? { ...l, paused: true } : l); return }
+    setTimeout(() => { if (moreRound.current.tag === tag) void loadList() }, m.stalls ? STALL_WAIT * m.stalls : listState.slowed ? STALL_WAIT : 300)
   }, [listState, loadList])
 
   // The labels of the mailbox on screen (Gmail's own labels, read fresh each time the mailbox is opened).
@@ -457,19 +466,23 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
   const ownWindow = () => { if (!openMailWindow()) say('Your browser stopped the new window. Allow pop-ups for rpintelligence.app, then press it again.') }
   // Every mailbox, each searched with Gmail's own search. What Gmail found that RPMail did not hold yet comes in over a
   // few rounds; the list fills in as it does.
+  // When a round gets no further (Gmail said "slow down"), it waits longer each time; after a few, it stops and says how
+  // many are still to come.
   const searchAll = async (q: string) => {
     searchRun.current = q
     setView({ kind: 'search' }); setSel(null); setMsg(null); setFound({ q, items: null })
-    let last = Infinity
+    let last = Infinity, stalls = 0
     for (;;) {
-      let r: { messages: Found[]; left: number; missed: string[] }
+      let r: { messages: Found[]; left: number; slowed?: boolean; missed: string[] }
       try { r = await api('search_all', undefined, { q }) }
       catch (e) { if (searchRun.current === q) { setFound(f => f && f.q === q ? { ...f, items: f.items ?? [], left: 0 } : f); say((e as Error).message) } return }
       if (searchRun.current !== q) return
-      const going = r.left > 0 && r.left < last
-      setFound({ q, items: r.messages, left: going ? r.left : 0, missed: r.missed })
-      if (!going) return
-      last = r.left
+      if (r.left < last) { last = r.left; stalls = 0 } else stalls++
+      const paused = r.left > 0 && stalls > STALLS
+      setFound({ q, items: r.messages, left: r.left, missed: r.missed, paused })
+      if (!r.left || paused) return
+      await new Promise(res => setTimeout(res, stalls ? STALL_WAIT * stalls : r.slowed ? STALL_WAIT : 0))   // Gmail said "slow down": a breather first
+      if (searchRun.current !== q) return
     }
   }
   const searchBox = (
@@ -514,7 +527,9 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
               {found.items?.map(m => <Row key={m.mailbox_id + m.id} m={m} boxLabel={boxName(m.mailbox_id) + ' · ' + m.where} {...rowProps} />)}
               {found.items && (found.left || found.missed?.length) ? (
                 <div className="flex flex-col gap-1 px-4 py-3 text-xs text-muted-foreground">
-                  {!!found.left && <span><RefreshCw className="mr-1 inline size-3 animate-spin" />Bringing in {found.left} more from Gmail...</span>}
+                  {!!found.left && (found.paused
+                    ? <span>{found.left} more that Gmail found could not be brought in yet: Gmail asked RPMail to slow down. Search again in a few minutes to get the rest.</span>
+                    : <span><RefreshCw className="mr-1 inline size-3 animate-spin" />Bringing in {found.left} more from Gmail...</span>)}
                   {!!found.missed?.length && <span>No answer from {found.missed.join(', ')}, so for {found.missed.length > 1 ? 'those' : 'that mailbox'} this shows only what RPMail has saved (the inbox, folders and the last 90 days).</span>}
                 </div>
               ) : null}
@@ -534,7 +549,7 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
             <BoxView box={cur} filter={filter} setFilter={setFilter} list={list} sel={sel} msg={msg} msgErr={msgErr} peek={peek && peek.id === sel?.id ? peek : null} rowProps={filter.view === 'drafts' ? draftRows : rowProps} reload={loadList} bulk={(ids, action, extra) => void bulk(cur.id, ids, action, extra)}
               labels={labelSet?.box === cur.id ? labelSet.labels : []} canEdit={labelSet?.box === cur.id && labelSet.can_edit} openOrganize={from => setOrganize({ from })} makeLabel={name => makeLabel(cur.id, name)} canSend={boxes.some(b => b.connected && b.can_send)}
               close={() => { setSel(null); setMsg(null) }}
-              searched={listState && listState.key === keyOf(view, filter) && listState.q ? { q: listState.q, left: listState.left ?? 0, by: listState.searched ?? 'gmail' } : null}
+              searched={listState && listState.key === keyOf(view, filter) && listState.q ? { q: listState.q, left: listState.left ?? 0, by: listState.searched ?? 'gmail', paused: !!listState.paused } : null}
               actions={{ fileTo, markRead, markDone, plateAdd, star: toggleStar, label: applyLabel, block: blockFrom, snooze, reply: (m, all, fwd) => setCompose({ mode: fwd ? 'forward' : 'reply', mailbox: m.mailbox_id, id: m.id, all }) }}
               editSig={() => setCompose({ mode: 'signature', mailbox: cur.id })}
               openDraft={draft => setCompose({ mode: 'draft', mailbox: cur.id, draft })} say={say}
@@ -1150,7 +1165,7 @@ function ScheduledList({ box, openDraft, say, stamp }: { box: BoxInfo; openDraft
 
 function BoxView({ box, filter, setFilter, list, sel, msg, msgErr, peek, rowProps, reload, bulk, close, searched, actions, editSig, disconnect, labels, canEdit, openOrganize, makeLabel, canSend, openDraft, say }: {
   box: BoxInfo; filter: Filter; setFilter: (f: Filter) => void; list: Item[] | null; sel: { mailbox: string; id: string } | null; msg: Full | null; msgErr: string; peek: Item | null
-  rowProps: RowProps; reload: () => void; bulk: (ids: string[], action: BulkAction, extra?: { label: string; move: boolean }) => void; close: () => void; searched: { q: string; left: number; by: 'gmail' | 'saved' } | null; actions: Actions; editSig: () => void; disconnect?: () => void
+  rowProps: RowProps; reload: () => void; bulk: (ids: string[], action: BulkAction, extra?: { label: string; move: boolean }) => void; close: () => void; searched: { q: string; left: number; by: 'gmail' | 'saved'; paused: boolean } | null; actions: Actions; editSig: () => void; disconnect?: () => void
   labels: Label[]; canEdit: boolean; openOrganize: (ruleFrom?: string) => void; makeLabel: (name: string) => Promise<Label | null>; canSend: boolean
   openDraft: (draftId: string) => void; say: (text: string) => void }) {
   const views: [Filter['view'], string][] = [['inbox', 'Inbox'], ['needs', 'Needs you'], ['sent', 'Sent'], ['drafts', 'Drafts'], ['scheduled', 'Scheduled'], ['filed', 'Filed'], ['snoozed', 'Snoozed'], ['all', 'All']]
@@ -1203,7 +1218,9 @@ function BoxView({ box, filter, setFilter, list, sel, msg, msgErr, peek, rowProp
             {searched.by === 'gmail'
               ? <>{list ? list.length : '...'} conversation{list?.length === 1 ? '' : 's'} found for &ldquo;{searched.q}&rdquo;, searched the same way Gmail does{filter.view !== 'all' || filter.unread || filter.att || filter.starred || filter.label || narrowed ? ', narrowed by the filters above' : ''}.</>
               : <>Gmail did not answer, so this searched only what RPMail has saved for &ldquo;{searched.q}&rdquo; (the inbox, folders and the last 90 days).</>}
-            {searched.left > 0 && <> <RefreshCw className="ml-1 mr-0.5 inline size-3 animate-spin" />Bringing in {searched.left} more from Gmail...</>}
+            {searched.left > 0 && (searched.paused
+              ? <> {searched.left} more that Gmail found could not be brought in yet: Gmail asked RPMail to slow down. Search again in a few minutes to get the rest.</>
+              : <> <RefreshCw className="ml-1 mr-0.5 inline size-3 animate-spin" />Bringing in {searched.left} more from Gmail...</>)}
           </span>
           <button className={btn('ghost', 'xs')} type="button" onClick={() => setFilter({ ...filter, q: '', view: 'inbox' })}><X />Clear search</button>
         </div>

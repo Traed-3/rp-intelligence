@@ -64,15 +64,15 @@ async function savedRows(boxId: string, text: string): Promise<Row[]> {
 export async function searchAll(who: Me, p: Record<string, string>) {
   const text = searchText(p.q)
   const boxes = (await myMailboxes(who)).filter(b => b.token_secret_id)   // a signed-out mailbox has nothing to search
-  if (!boxes.length) return { messages: [] as Found[], total: 0, left: 0, missed: [] as string[] }
+  if (!boxes.length) return { messages: [] as Found[], total: 0, left: 0, slowed: false, missed: [] as string[] }
   const until = Date.now() + 30_000
   const missed: string[] = []
   const parts = await pooled(boxes, 6, async b => {
     const hit = await gmailFind(b, text, until).catch(e => { if (e instanceof Busy) return null; throw e })   // Gmail said "slow down"
-    if (!hit) { missed.push(b.name); return { rows: await savedRows(b.id, text), left: 0 } }
-    return { rows: await rowsFor(b.id, hit.ids), left: hit.left }
+    if (!hit) { missed.push(b.name); return { rows: await savedRows(b.id, text), left: 0, slowed: false } }
+    return { rows: await rowsFor(b.id, hit.ids), left: hit.left, slowed: hit.slowed }
   })
   const rows = parts.flatMap(r => r.rows).sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
   const found = await placeAll(groupThreads(rows, MAX), boxes.filter(b => !missed.includes(b.name)))   // a mailbox that did not answer is not asked its folder names either
-  return { messages: found, total: found.length, left: parts.reduce((n, r) => n + r.left, 0), missed }
+  return { messages: found, total: found.length, left: parts.reduce((n, r) => n + r.left, 0), slowed: parts.some(r => r.slowed), missed }
 }
