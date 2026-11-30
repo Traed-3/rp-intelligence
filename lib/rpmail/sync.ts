@@ -185,12 +185,21 @@ async function loadFound(box: Mailbox, ids: string[], until: number): Promise<{ 
 export const STAR_KINDS = ['yellow-star', 'orange-star', 'red-star', 'purple-star', 'blue-star', 'green-star',
   'red-bang', 'orange-guillemet', 'yellow-bang', 'green-check', 'blue-info', 'purple-question'] as const
 export type StarKind = typeof STAR_KINDS[number]
+/**
+ * How another program asks Gmail's search for each one. Gmail's own search box takes the names (has:purple-question),
+ * but a program asking through Gmail's API gets nothing back for those; it has to use Gmail's inner codes instead
+ * (live, 11/30/26: has:… found no stars at all on the Construction mailbox).
+ */
+export const STAR_CODES: Record<StarKind, string> = {
+  'yellow-star': '^ss_sy', 'orange-star': '^ss_so', 'red-star': '^ss_sr', 'purple-star': '^ss_sp', 'blue-star': '^ss_sb', 'green-star': '^ss_sg',
+  'red-bang': '^ss_cr', 'orange-guillemet': '^ss_co', 'yellow-bang': '^ss_cy', 'green-check': '^ss_cg', 'blue-info': '^ss_cb', 'purple-question': '^ss_cp',
+}
 const STARS_EVERY = 3 * 60_000
 
 /**
  * Which of Gmail's stars or marks each starred message carries: the purple question mark, the red exclamation mark,
  * the green check and the rest (Trae, 11/30/26). Gmail does not hand this out with a message; only its search can tell
- * (has:purple-question …), so each kind is searched once and the answer kept on the message. Changing the kind in Gmail
+ * (l:^ss_cp is the purple question mark …), so each kind is searched once and the answer kept on the message. Changing the kind in Gmail
  * is not always reported as a change, so this runs every few minutes rather than only when mail changes.
  * Proton has only one kind of star. Returns false when Gmail did not answer (it is tried again next time).
  */
@@ -198,7 +207,7 @@ export async function readStarKinds(box: Mailbox): Promise<boolean> {
   if (await isRelayBox(box.id)) return true
   const kindOf = new Map<string, StarKind>()
   try {
-    for (const k of STAR_KINDS) for (const id of await listIds(box.id, 'has:' + k, 3000, 2)) if (!kindOf.has(id)) kindOf.set(id, k)   // one at a time: twelve small questions
+    for (const k of STAR_KINDS) for (const id of await listIds(box.id, 'l:' + STAR_CODES[k], 3000, 2)) if (!kindOf.has(id)) kindOf.set(id, k)   // one at a time: twelve small questions
   } catch { return false }
   const admin = createAdminClient()
   // The starred messages RPMail holds, and any message Gmail named that RPMail holds (its star may be newer than the list).
