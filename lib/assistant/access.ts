@@ -8,7 +8,7 @@
 // Settings → Users, or the DQF access list.
 // ============================================================
 
-import { roleMayVisit, noAccountingOrHr, isLockedRole, isFieldRole, canAssignPlate } from '@/lib/role-access'
+import { roleMayVisit, noAccountingOrHr, hidesPricing, isLockedRole, isFieldRole, canAssignPlate } from '@/lib/role-access'
 import { canReadConstruction } from '@/lib/construction'
 import { BILLING_READ_ROLES } from '@/lib/billing'
 import { canReadCompliance } from '@/lib/compliance'
@@ -79,7 +79,7 @@ export function canUseArea(who: AssistantWho, area: AssistantArea): boolean {
 export const canSeeSiteDetails = (who: AssistantWho) => canUseArea(who, 'construction')
 
 /** Sell prices and markups: never for techs, mechanics or shop employees (the parts page hides them the same way). */
-export const canSeeSellPrices = (who: AssistantWho) => !noAccountingOrHr(who.role)
+export const canSeeSellPrices = (who: AssistantWho) => !noAccountingOrHr(who.role) && !hidesPricing(who.role)
 
 /** May this person put a task on someone else's My Plate (same rule as the plate's "For:" dropdown). */
 export const canAssignOthers = (who: AssistantWho) => canAssignPlate(who.role)

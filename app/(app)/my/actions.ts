@@ -1,6 +1,6 @@
 'use server'
 
-import { canAssignPlate } from '@/lib/role-access'
+import { canAssignPlate, hidesPricing } from '@/lib/role-access'
 import { canReadConstruction } from '@/lib/construction'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
@@ -193,10 +193,10 @@ export async function completePartnerTask(id: string): Promise<void> {
 // ── resolvers: handle the need from the row itself ───────────────────────────
 
 async function myTask(id: string) {
-  const { admin, id: owner, company_id } = await me({ construction: true })
+  const { admin, id: owner, company_id, role } = await me({ construction: true })
   const { data } = await admin.from('con_tasks').select('*').eq('id', id).eq('owner_id', owner).maybeSingle()
   if (!data) throw new Error('Not your task')
-  return { admin, owner, company_id, task: data as { id: string; title: string; detail: string | null; action: Record<string, unknown> | null; quote_id: string | null; job_id: string | null; site_number: string | null } }
+  return { admin, owner, company_id, role, task: data as { id: string; title: string; detail: string | null; action: Record<string, unknown> | null; quote_id: string | null; job_id: string | null; site_number: string | null } }
 }
 
 /** Type the answer, close the row. The answer stays on the row and in the detail. */
@@ -210,7 +210,7 @@ export async function answerTask(id: string, formData: FormData): Promise<void> 
 
 /** Price a quote line from the row: writes the line, re-runs the REV19 math, optionally saves the rate to the catalog, closes the task. */
 export async function resolvePriceLine(id: string, formData: FormData): Promise<void> {
-  const { admin, company_id, task } = await myTask(id)
+  const { admin, company_id, task, role } = await myTask(id)
   const a = (task.action ?? {}) as { type?: string; quote_id?: string; line_id?: string }
   if (a.type !== 'quote_line_price' || !a.quote_id || !a.line_id) throw new Error('This row has no quote line to price')
   const unitCost = Number(String(formData.get('unit_cost') ?? '').replace(/[$,]/g, ''))
@@ -226,7 +226,7 @@ export async function resolvePriceLine(id: string, formData: FormData): Promise<
     companyId: company_id, quoteId: a.quote_id, lineId: a.line_id, unitCost, note,
     catalog: addToCatalog && partNumber ? { partNumber: partNumber.toUpperCase(), description: (catalogDesc ?? partNumber).toUpperCase(), category: [5, 9, 10, 11, 12].includes(category) ? category : 9, subcategory: `EQUIPMENT - PER ${unit.toUpperCase()}`, uom: 'EA', itemType: category === 10 ? 'disposables' : 'equipment' } : null,
   })
-  const answer = `$${unitCost.toFixed(2)} per ${unit}${addToCatalog && partNumber ? ` · saved to catalog as ${partNumber.toUpperCase()}` : ''} · quote now $${r.final_total.toLocaleString('en-US', { minimumFractionDigits: 2 })}`
+  const answer = `$${unitCost.toFixed(2)} per ${unit}${addToCatalog && partNumber ? ` · saved to catalog as ${partNumber.toUpperCase()}` : ''}${hidesPricing(role) ? '' : ` · quote now $${r.final_total.toLocaleString('en-US', { minimumFractionDigits: 2 })}`}`
   await admin.from('con_tasks').update({ answer, answered_at: new Date().toISOString(), status: 'done', done_at: new Date().toISOString(), detail: [task.detail, `Answer (${today()}): ${answer}`].filter(Boolean).join('\n'), updated_at: new Date().toISOString() }).eq('id', id)
   revalidatePath('/my'); revalidatePath(`/billing/quotes/${a.quote_id}`)
 }

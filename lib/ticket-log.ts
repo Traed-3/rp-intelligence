@@ -58,5 +58,5 @@ export const LINGO_CATEGORIES = [
 ] as const
 
 /** Office roles that may add to or change the list. Everyone who can open Service can read it. */
-export const LINGO_EDIT_ROLES: readonly string[] = ['owner', 'manager', 'construction_manager', 'construction_admin', 'shop_manager', 'office_staff']
+export const LINGO_EDIT_ROLES: readonly string[] = ['owner', 'manager', 'construction_manager', 'construction_superintendent', 'construction_admin', 'shop_manager', 'office_staff']
 export const canEditLingo = (role: string | null | undefined) => LINGO_EDIT_ROLES.includes(role ?? '')

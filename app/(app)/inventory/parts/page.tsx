@@ -3,7 +3,7 @@ import { Plus, Search } from 'lucide-react'
 import { ClickableRow } from '@/components/clickable-row'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { requireInventory } from '@/lib/inventory-guard'
-import { noAccountingOrHr } from '@/lib/role-access'
+import { noAccountingOrHr, hidesPricing } from '@/lib/role-access'
 import { PartForm } from '@/components/inventory/part-form'
 import { savePart } from '../actions'
 import { PART_CATEGORIES, PRICE_STATUS, SEED_TAG_LABEL, categoryLabel, money, fmtDate, priceAgeDays, PRICE_STALE_DAYS, type Part } from '@/lib/inventory'
@@ -18,7 +18,7 @@ export default async function PartsPage({
 }) {
   const { q = '', cat = '', status = '', source = '', page = '1' } = await searchParams
   const { company_id, canEditCatalog: canWrite, role } = await requireInventory()
-  const hideSell = noAccountingOrHr(role)   // techs, mechanics, shop: cost only, never what we charge
+  const hideSell = noAccountingOrHr(role) || hidesPricing(role)   // techs, mechanics, shop: cost only, never what we charge
   const admin = createAdminClient()
   const pageNo = Math.max(1, parseInt(page, 10) || 1)
 

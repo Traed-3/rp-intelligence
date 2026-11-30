@@ -1,5 +1,6 @@
 'use server'
 
+import { hidesPricing } from '@/lib/role-access'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { revalidatePath } from 'next/cache'
@@ -817,7 +818,7 @@ function escapeHtml(s: string) {
 
 export async function emailInvoice(id: string, _state: EmailState, formData: FormData): Promise<EmailState> {
   const profile = await getProfile()
-  if (!profile || !canWriteConstruction(profile)) return { error: 'You do not have permission to send invoices.' }
+  if (!profile || !canWriteConstruction(profile) || hidesPricing(profile.role)) return { error: 'You do not have permission to send invoices.' }
   if (!process.env.RESEND_API_KEY) return { error: 'Email sending is not configured yet. Add RESEND_API_KEY and RESEND_FROM_EMAIL in Vercel → Settings → Environment Variables, then redeploy.' }
 
   const to = splitEmails(str(formData.get('to')))

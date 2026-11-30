@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { requireConstruction } from '@/lib/construction-guard'
+import { hidesPricing } from '@/lib/role-access'
 import { CON_STAGES, money, fmtDate, projectNotificationStatus } from '@/lib/construction'
 import { loadPermitGraph, computeAlerts, loadHashEnteredAt } from '@/lib/permits-data'
 import { FOCUS_TILES, buildFocusTiles, tallyMaterials, daysSince, packingSlipSiteKey, type FocusJob, type PackingSlip } from '@/lib/construction-dashboard'
@@ -13,7 +14,8 @@ function iso(d: Date) {
 }
 
 export default async function ConstructionDashboard() {
-  const { company_id } = await requireConstruction()
+  const { company_id, role } = await requireConstruction()
+  const hidePricing = hidesPricing(role)
   const admin = createAdminClient()
   const today = new Date()
   const todayIso = iso(today)
@@ -99,7 +101,7 @@ export default async function ConstructionDashboard() {
     { href: '/construction/sites', label: 'Site Lookup', icon: Search },
     { href: '/construction/permits', label: 'Permits', icon: FileCheck2, value: permitGraph.enriched.filter(p => p.requirement_status === 'Required' && p.status !== 'Complete').length, sub: 'open' },
     { href: '/billing/quotes', label: 'Quotes', icon: FileText },
-    { href: '/billing/invoices', label: 'Invoices', icon: Receipt, value: money(invoicedThisYear), sub: `invoiced ${thisYear}` },
+    hidePricing ? { href: '/billing/invoices', label: 'Invoices', icon: Receipt } : { href: '/billing/invoices', label: 'Invoices', icon: Receipt, value: money(invoicedThisYear), sub: `invoiced ${thisYear}` },
     { href: '/construction/materials', label: 'Materials', icon: Package, value: neededMaterials?.length ?? 0, sub: 'to order/receive' },
     { href: '/construction/vendors', label: 'Vendors', icon: Truck },
     { href: '/construction/schedule', label: 'Schedule', icon: CalendarDays },

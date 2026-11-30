@@ -112,5 +112,5 @@ export function buildInvoiceLines(labor: TicketLabor[], parts: TicketPart[], car
  * call. Construction is many tickets per job with a closeout and a cost reconciliation, so construction crews post a
  * Daily Update on the job instead; mechanics work repair tickets.
  */
-export const SERVICE_TICKET_WRITE_ROLES = ['owner', 'manager', 'shop_manager', 'construction_manager', 'estimator', 'service_tech']
+export const SERVICE_TICKET_WRITE_ROLES = ['owner', 'manager', 'shop_manager', 'construction_manager', 'construction_superintendent', 'estimator', 'service_tech']
 export function canWriteServiceTickets(role: string | null | undefined) { return !!role && SERVICE_TICKET_WRITE_ROLES.includes(role) }

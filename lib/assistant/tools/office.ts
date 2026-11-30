@@ -7,6 +7,8 @@ import { type ToolDef, out, term, num, today, addDays, siteVariants } from '../t
 
 const iso = (v: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? String(v) : null)
 const money = (v: unknown) => (v == null ? null : Math.round(Number(v) * 100) / 100)
+/** Dollar fields for the quote / invoice look-ups: left out entirely for a login that does not see prices. */
+const priced = (who: Parameters<typeof canSeeSellPrices>[0], fields: Record<string, unknown>): Record<string, unknown> => (canSeeSellPrices(who) ? fields : {})
 
 export const officeTools: ToolDef[] = [
   // ── Quotes & Invoices ─────────────────────────────────────
@@ -25,7 +27,7 @@ export const officeTools: ToolDef[] = [
         : query.or(`project_description.ilike.%${q}%,store_label.ilike.%${q}%,facility_address.ilike.%${q}%`)
       if (['draft', 'sent', 'approved', 'rejected'].includes(String(input.status))) query = query.eq('status', String(input.status))
       const { data } = await query.order('proposal_date', { ascending: false, nullsFirst: false }).limit(15)
-      return out((data ?? []).map(d => ({ quote: d.quote_number, kind: d.kind, site: d.site_number, what: (d.project_description ?? '').slice(0, 140), status: d.status, department: d.department, total: money(d.final_total), nte: money(d.nte_amount), date: d.proposal_date, sent: d.sent_date, decided: d.decision_date, valid_until: d.valid_until, has_job: !!d.job_id, link: `/billing/quotes/${d.id}` })))
+      return out((data ?? []).map(d => ({ quote: d.quote_number, kind: d.kind, site: d.site_number, what: (d.project_description ?? '').slice(0, 140), status: d.status, department: d.department, ...priced(ctx, { total: money(d.final_total), nte: money(d.nte_amount) }), date: d.proposal_date, sent: d.sent_date, decided: d.decision_date, valid_until: d.valid_until, has_job: !!d.job_id, link: `/billing/quotes/${d.id}` })))
     },
   },
   {
@@ -43,7 +45,7 @@ export const officeTools: ToolDef[] = [
         : query.or(`project_description.ilike.%${q}%,store_label.ilike.%${q}%`)
       if (['draft', 'sent', 'paid', 'overdue', 'void'].includes(String(input.status))) query = query.eq('status', String(input.status))
       const { data } = await query.order('invoice_date', { ascending: false, nullsFirst: false }).limit(15)
-      return out((data ?? []).map(d => ({ invoice: d.invoice_number, site: d.site_number, what: (d.project_description ?? '').slice(0, 140), status: d.status, department: d.department, total: money(d.invoice_grand_total), date: d.invoice_date, sent: d.sent_date, due: d.due_date, paid: d.paid_date, po: d.po_number, wo: d.portal_wo_number, link: `/billing/invoices/${d.id}` })))
+      return out((data ?? []).map(d => ({ invoice: d.invoice_number, site: d.site_number, what: (d.project_description ?? '').slice(0, 140), status: d.status, department: d.department, ...priced(ctx, { total: money(d.invoice_grand_total) }), date: d.invoice_date, sent: d.sent_date, due: d.due_date, paid: d.paid_date, po: d.po_number, wo: d.portal_wo_number, link: `/billing/invoices/${d.id}` })))
     },
   },
   {
@@ -61,10 +63,10 @@ export const officeTools: ToolDef[] = [
       const q = quotes.data ?? [], inv = invoiced.data ?? []
       return out({
         quotes_draft: q.filter(x => x.status === 'draft').length,
-        quotes_sent_waiting: q.filter(x => x.status === 'sent').length, quotes_sent_value: sum(q.filter(x => x.status === 'sent'), 'final_total'),
+        quotes_sent_waiting: q.filter(x => x.status === 'sent').length, ...priced(ctx, { quotes_sent_value: sum(q.filter(x => x.status === 'sent'), 'final_total') }),
         invoices_draft: drafts.count ?? 0,
-        invoiced_this_year: inv.length, invoiced_this_year_value: sum(inv, 'invoice_grand_total'),
-        invoiced_this_year_service: sum(inv.filter(i => i.department === 'service'), 'invoice_grand_total'),
+        invoiced_this_year: inv.length,
+        ...priced(ctx, { invoiced_this_year_value: sum(inv, 'invoice_grand_total'), invoiced_this_year_service: sum(inv.filter(i => i.department === 'service'), 'invoice_grand_total') }),
         note: 'The app does not track which invoices have been paid (older imported invoices all show "sent"), so do not report an unpaid total.',
       })
     },

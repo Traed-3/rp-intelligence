@@ -6,8 +6,8 @@ import { noAccountingOrHr } from '@/lib/role-access'
  * hr_compliance_settings, hr_notice_log (supabase/migrations/hr_compliance_module.sql).
  */
 
-export const COMPLIANCE_READ_ROLES = ['owner', 'manager', 'construction_manager', 'construction_admin']
-export const COMPLIANCE_WRITE_ROLES = ['owner', 'manager', 'construction_manager', 'construction_admin']
+export const COMPLIANCE_READ_ROLES = ['owner', 'manager', 'construction_manager', 'construction_superintendent', 'construction_admin']
+export const COMPLIANCE_WRITE_ROLES = ['owner', 'manager', 'construction_manager', 'construction_superintendent', 'construction_admin']
 
 // Techs, mechanics and shop employees never get DQF & Certs, even if someone puts them on the access list (11/13/26).
 type GateProfile = { id?: string | null; role?: string | null } | null | undefined
