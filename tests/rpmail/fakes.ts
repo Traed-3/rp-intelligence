@@ -5,6 +5,7 @@
 //     every call with the account it was made as, which is how the tests show one mailbox's sign-in is never used
 //     for another mailbox.
 import { randomUUID } from 'node:crypto'
+import { STAR_CODES } from '@/lib/rpmail/sync'
 
 type Row = Record<string, unknown>
 type Filter = (r: Row) => boolean
@@ -252,8 +253,10 @@ export class FakeGmail {
       const q = query.get('q') ?? ''
       const vis = list.filter(x => !x.labelIds.some(l => l === 'TRASH' || l === 'SPAM'))
       // Like Gmail: every word must be somewhere in the message; -in:drafts leaves drafts out.
-      const words = q.split(/\s+/).filter(w => w && !/^-?in:|^newer_than:|^has:/.test(w)).map(w => w.toLowerCase())
-      const kind = q.match(/(?:^|\s)has:([a-z-]+)/)?.[1]
+      // Like Gmail's API: a star or mark is asked for by its inner code (l:^ss_cp); the names (has:purple-question) find nothing.
+      const words = q.split(/\s+/).filter(w => w && !/^-?in:|^newer_than:|^has:|^l:/.test(w)).map(w => w.toLowerCase())
+      const code = q.match(/(?:^|\s)l:(\^ss_[a-z]{2})/)?.[1]
+      const kind = code ? Object.entries(STAR_CODES).find(([, c]) => c === code)?.[0] ?? 'none' : /(?:^|\s)has:[a-z]+-[a-z]+/.test(q) ? 'none' : undefined
       const pool = (q.includes('-in:drafts') ? vis.filter(x => !x.labelIds.includes('DRAFT')) : vis)
         .filter(x => !kind || (x.labelIds.includes('STARRED') && (x.star ?? 'yellow-star') === kind))
       const hit = q.includes('in:inbox') && !q.includes('-in:inbox') ? pool.filter(x => x.labelIds.includes('INBOX')) : !words.length ? pool : pool.filter(x => words.every(w => (x.subject + ' ' + x.body + ' ' + x.from).toLowerCase().includes(w)))
