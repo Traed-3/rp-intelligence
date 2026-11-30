@@ -62,6 +62,34 @@ export function groupThreads(rows: Row[], max = 200): Item[] {
   return [...by.values()].slice(0, max)
 }
 
+/**
+ * Gmail stars a whole conversation when any message in it is starred, and that is often a reply that was sent, so not
+ * in the inbox (Trae, 11/30/26: "RED ROOSTERS FLOW PACKING SLIP" has a purple ? in Gmail and none in RPMail's inbox).
+ * So each listed conversation takes the star of its newest starred message, wherever that message is.
+ */
+export async function threadStars<T extends Item>(items: T[]): Promise<T[]> {
+  const want = items.filter(i => !i.starred || !i.star)
+  if (!want.length) return items
+  const admin = createAdminClient()
+  const byBox = new Map<string, string[]>()
+  for (const i of want) byBox.set(i.mailbox_id, [...(byBox.get(i.mailbox_id) ?? []), i.thread_id])
+  const found = new Map<string, string | null>()   // mailbox:thread -> star kind of its newest starred message
+  for (const [box, threads] of byBox) {
+    const list = [...new Set(threads)]
+    for (let i = 0; i < list.length; i += 150) {
+      const { data } = await admin.from('rpmail_messages').select('thread_id, star_kind, date').eq('mailbox_id', box).eq('starred', true)
+        .in('thread_id', list.slice(i, i + 150)).order('date', { ascending: false })
+      for (const r of data ?? []) { const k = box + ':' + r.thread_id; if (!found.has(k)) found.set(k, (r.star_kind as string | null) ?? null) }
+    }
+  }
+  return items.map(i => {
+    const k = found.get(i.mailbox_id + ':' + i.thread_id)
+    if (k === undefined) return i
+    const mark = i.star ?? (k && k !== PLAIN_STAR ? k : undefined)
+    return { ...i, starred: true, ...(mark ? { star: mark } : {}) }
+  })
+}
+
 export const likeSafe = (w: string) => w.replace(/[,()%_*\\"']/g, ' ').trim()
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -77,7 +105,7 @@ export async function listMessages(who: Me, p: Record<string, string>) {
   const tag = (items: Item[]) => items.map(i => { const z = snoozes.get(i.thread_id); return z ? { ...i, snooze: z } : i })
   if (view === 'needs') {
     const { data } = await admin.rpc('rpmail_needs', { p_profile: who.id, p_mailbox: box.id, p_limit: 200 })
-    return { messages: tag(((data ?? []) as Row[]).map(toItem)), total: (data ?? []).length }
+    return { messages: tag(await threadStars(((data ?? []) as Row[]).map(toItem))), total: (data ?? []).length }
   }
   if (view === 'snoozed' && !asleep.size) return { messages: [], total: 0 }
   if (p.label && !/^Label_[A-Za-z0-9_-]{1,40}$/.test(p.label)) throw new UserError('No such label.')
@@ -113,7 +141,7 @@ export async function listMessages(who: Me, p: Record<string, string>) {
         rows.push(...((data ?? []) as Row[]))
       }
       rows.sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
-      const groups = shown(rows, FIND_MAX)
+      const groups = await threadStars(shown(rows, FIND_MAX))
       return { messages: groups, total: groups.length, left: hit.left, slowed: hit.slowed, searched: 'gmail' as const }
     }
   }
@@ -124,7 +152,7 @@ export async function listMessages(who: Me, p: Record<string, string>) {
   }
   const { data, error } = await q.order('date', { ascending: false }).limit(800)
   if (error) throw new Error('Could not load the list.')
-  const groups = shown((data ?? []) as Row[])
+  const groups = await threadStars(shown((data ?? []) as Row[]))
   return { messages: groups, total: groups.length, ...(text.length > 1 ? { searched: 'saved' as const } : {}) }
 }
 
