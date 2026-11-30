@@ -1076,3 +1076,11 @@ time - maybe thru a manager", plus his own reminder at 7 PM Mon-Fri, plus two we
   person per day from the last EOD / EOW line (a later line in the thread is a correction); break = span minus typed hours;
   job = the job with a crew update that day, else the site's only open job; `site_log` holds every site with minutes on site.
   Donald Sutphin and Anthony Rowe log hours but have no login, so theirs are parsed (entries.json "skipped") and not loaded.
+
+## TRAINING: WATCH-THROUGH + SIGN-OFF (11/30/26)
+- `/training` videos are listed in `lib/training.ts` (pure). Every video must be watched all the way through and then signed; the record is `training_records` (migration training_records.sql, APPLIED; service role only), one row per person per video per `version`.
+- The player (components/training/training-player.tsx) blocks skipping ahead and speeding up until the video has been watched once, and reports progress every 10 s (`saveTrainingProgress`). The server is the real check: `nextFurthest` only lets the mark advance as fast as the clock, whatever the browser reports. `signTraining` refuses until `watched_at` is set; a signed row is never changed.
+- `/training/records` (TRAINING_OFFICE_ROLES) shows every active person against every video with the date and signature.
+- `review: true` on a video keeps it office-only until Trae approves it. Lockout / Tagout (slug `lockout-tagout`) shipped in review; take the flag off to release it to the techs. Replacing a video with new content: bump `version` so everyone signs again.
+- The LOTO video is built from `~/Developer/loto-training/build` (content.py = script, make_video.py; narration ElevenLabs). Source: RP's October 2026 Electrical Safety / LOTO presentation and the RP LOTO form.
+
