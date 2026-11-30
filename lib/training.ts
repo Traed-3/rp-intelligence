@@ -59,7 +59,6 @@ export const TRAINING_VIDEOS: TrainingVideo[] = [
       { at: 423, label: 'Your responsibility' },
     ],
     version: 1,
-    review: true,
   },
   {
     slug: 'pre-trip-inspection',
