@@ -26,7 +26,9 @@ export default async function ContactsPage({
   searchParams: Promise<{ kind?: string; q?: string }>
 }) {
   const sp = await searchParams
-  const { company_id } = await requireConstruction()
+  const { company_id, role } = await requireConstruction()
+  // Logins that nobody put in the contacts book on purpose are only listed for owners and managers.
+  const seesLogins = role === 'owner' || role === 'manager'
   const admin = createAdminClient()
 
   // Everyone with a number, in one list: the contacts book, the vendor list, subcontractors, and any login that has no contact card yet.
@@ -36,7 +38,9 @@ export default async function ContactsPage({
       .eq('company_id', company_id).eq('is_active', true).order('name').limit(2000),
     admin.from('con_vendors').select('id, name, category, contact_name, phone, email').eq('company_id', company_id).eq('is_active', true).limit(1000),
     admin.from('con_subcontractors').select('id, name, trade, contact_name, phone, email').eq('company_id', company_id).eq('is_active', true).limit(1000),
-    admin.from('profiles').select('id, full_name, email, phone, job_title').eq('company_id', company_id).eq('is_active', true).limit(1000),
+    seesLogins
+      ? admin.from('profiles').select('id, full_name, email, phone, job_title').eq('company_id', company_id).eq('is_active', true).limit(1000)
+      : Promise.resolve({ data: [] as { id: string; full_name: string; email: string; phone: string | null; job_title: string | null }[] }),
   ])
   type Row = { id: string; name: string; kind: string; title: string | null; email: string | null; phone: string | null; mobile: string | null; employer: string | null; notes?: string | null; con_customers?: { name?: string | null } | null }
   const digits = (v: string | null | undefined) => (v ?? '').replace(/\D/g, '')
@@ -57,7 +61,7 @@ export default async function ContactsPage({
     if (isKnown(v.name, v.email, v.phone)) continue
     all.push({ id: 's' + v.id, name: v.name, kind: 'vendor', title: [v.contact_name, v.trade].filter(Boolean).join(' · ') || 'Subcontractor', email: v.email, phone: v.phone, mobile: null, employer: null })
   }
-  for (const p of profRes.data ?? []) {
+  for (const p of seesLogins ? profRes.data ?? [] : []) {
     if (!p.phone || isKnown(p.full_name, p.email, p.phone)) continue
     all.push({ id: 'p' + p.id, name: p.full_name, kind: 'employee', title: p.job_title, email: p.email, phone: p.phone, mobile: null, employer: null })
   }
