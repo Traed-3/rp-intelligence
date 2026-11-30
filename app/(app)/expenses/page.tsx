@@ -11,7 +11,7 @@ import { SiteTag } from '@/components/ui/site-tag'
 import { StatTile } from '@/components/ui/stat-tile'
 import { StatusPill } from '@/components/ui/status-pill'
 import { canAuditCards } from '@/lib/card-audit'
-import { chargedTo, EXPENSE_TYPE_LABEL } from '@/lib/expense-display'
+import { chargedTo, EXPENSE_TYPE_LABEL, DISPOSABLES_STOCK, DISPOSABLES_CATEGORY } from '@/lib/expense-display'
 import { dollars, money, monthBounds, recentMonths, shortDate } from '@/lib/receipt-report'
 import { safeReceiptUrl } from '@/lib/receipt-url'
 import { submitterLabel } from '@/lib/receipt-submitter'
@@ -19,7 +19,9 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 
 const PAGE = 100
-const TYPES = ['asset', 'project', 'store', 'general'] as const
+// 'disposables' is not an expense_type: it is the Shop Stock (general) receipts filed under Disposables.
+const TYPES = ['asset', 'project', 'store', 'general', 'disposables'] as const
+const TYPE_LABEL: Record<string, string> = { ...EXPENSE_TYPE_LABEL, disposables: DISPOSABLES_STOCK }
 
 export default async function ExpensesPage({
   searchParams,
@@ -43,7 +45,9 @@ export default async function ExpensesPage({
     .order('expense_date', { ascending: false })
     .order('created_at', { ascending: false })
     .limit(PAGE)
-  if (type) query = query.eq('expense_type', type)
+  if (type === 'disposables') query = query.eq('expense_type', 'general').ilike('category_custom', `${DISPOSABLES_CATEGORY}%`)
+  else if (type === 'general') query = query.eq('expense_type', 'general').or(`category_custom.is.null,category_custom.not.ilike.${DISPOSABLES_CATEGORY}*`)
+  else if (type) query = query.eq('expense_type', type)
   if (q) query = query.or(`vendor.ilike.%${q}%,description.ilike.%${q}%,store_number.ilike.%${q}%,project_number.ilike.%${q}%,submitter_name.ilike.%${q}%`)
   const { data: expenses, count } = await query
 
@@ -103,7 +107,7 @@ export default async function ExpensesPage({
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <FilterChip href={href('')} active={!type}>All</FilterChip>
-        {TYPES.map(t => <FilterChip key={t} href={href(t)} active={type === t}>{EXPENSE_TYPE_LABEL[t]}</FilterChip>)}
+        {TYPES.map(t => <FilterChip key={t} href={href(t)} active={type === t}>{TYPE_LABEL[t]}</FilterChip>)}
         <form method="GET" className="ml-auto flex w-full sm:w-auto gap-2">
           {type && <input type="hidden" name="type" value={type} />}
           <div className="relative flex-1 sm:w-72">

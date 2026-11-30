@@ -1118,3 +1118,21 @@ sign-in page went to `2024-Shared Folder/JSA : Sign in/<site>/JSA <site> <date>`
 - Same access as the rest of Forms (`requireFieldSurveys`; techs see their own, construction office roles see all).
 - Not done: the JSA is not tied to a con_job or filed on a job's Documents; there is no "no JSA today" reminder; the
   library is edited in code, not on a settings screen.
+
+---
+
+## EXPENSES: DISPOSABLES - STOCK, CLICK-THROUGH REPORT, SOURCE EMAIL (added 2026-11-30)
+
+- **Disposables - Stock** (Trae, 11/30/26) is its own overhead bucket, apart from Shop Stock. Stored as `expenses.category_custom
+  = 'Disposables'` on a `general` expense; `bucket()` in lib/expense-display.ts shows it as "Disposables - Stock". The Expenses
+  list has a chip for it (`type=disposables`; the Shop Stock chip leaves them out), Add Receipt asks "Which stock?", and the
+  emailed-receipt importer checks disposables wording before shop-stock wording. Truck and job receipts stay on the truck / job.
+- **Spending report**: every line in all four lists is a link (`groupBy` in expenses/report/page.tsx). One receipt = that
+  receipt; several = Receipts by payment type filtered to them. That page takes `type=` (expense_type) and `charged=` (the exact
+  "charged to" label, lower case) for this. "By what it was charged to" lists each overhead bucket on its own line (`chargeGroupLabel`).
+- **Receipt page** shows "Email it came in with" (sender, time, subject, message, attachment names, replies) from
+  `billing_inbox_documents` through `expenses.source_document_id`.
+- **Paper never lands on a job that did not exist yet** (migration job_link_not_before_job_existed.sql): `con_pick_job_for_doc`
+  and the receipt importer skip a job received more than 45 days after the paper's date (jobs copied in before July 2026 are
+  exempt: their received date is the copy date). Found on SU-700-26A, which was showing February and March receipts that belonged
+  to WOT0063070 and WOT0073106 (added as SU-700-26B / 26C).

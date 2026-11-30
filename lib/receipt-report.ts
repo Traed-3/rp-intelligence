@@ -30,6 +30,8 @@ export type ReceiptFilters = {
   who: string    // '' = everyone, else a person key (email, or name when there is no email)
   show: Show
   q: string
+  type: string     // '' = everything, else an expense_type: asset, store, project, general
+  charged: string  // '' = everything, else exactly what it was charged to, lower case ("q17", "disposables - stock")
 }
 
 export type ReceiptRow = {
@@ -44,6 +46,7 @@ export type ReceiptRow = {
   description: string
   chargedTo: string
   chargedKind: ChargeKind
+  type: string          // expense_type
   cardLast4: string | null
   receiptUrl: string | null
   receiptIsImage: boolean
@@ -95,6 +98,8 @@ export function parseFilters(sp: Params, today = new Date()): ReceiptFilters {
     who: one(sp.who).trim().toLowerCase().slice(0, 120),
     show: show === 'open' || show === 'checked' ? show : 'all',
     q: one(sp.q).trim().slice(0, 80),
+    type: ['asset', 'store', 'project', 'general'].includes(one(sp.type)) ? one(sp.type) : '',
+    charged: one(sp.charged).trim().toLowerCase().slice(0, 120),
   }
 }
 
@@ -106,6 +111,8 @@ export function receiptsHref(f: ReceiptFilters, over: Partial<ReceiptFilters> = 
   if (n.who) q.set('who', n.who)
   if (n.show !== 'all') q.set('show', n.show)
   if (n.q) q.set('q', n.q)
+  if (n.type) q.set('type', n.type)
+  if (n.charged) q.set('charged', n.charged)
   return `${path}?${q}`
 }
 
@@ -160,6 +167,7 @@ function toRow(e: Raw): ReceiptRow {
     description: e.description ?? '',
     chargedTo: to.label,
     chargedKind: to.kind,
+    type: e.expense_type ?? 'general',
     cardLast4: e.card_last4,
     receiptUrl: url,
     receiptIsImage: !!url && /\.(jpe?g|png|gif|webp)(\?|$)/i.test(url),
@@ -222,6 +230,8 @@ export async function loadReceiptReport(companyId: string, f: ReceiptFilters) {
   const needle = f.q.toLowerCase()
   const rows = inPay.filter(r =>
     (!f.who || r.whoKey === f.who) &&
+    (!f.type || r.type === f.type) &&
+    (!f.charged || r.chargedTo.toLowerCase() === f.charged) &&
     (f.show === 'all' || (f.show === 'checked') === r.checked) &&
     (!needle || `${r.vendor} ${r.description} ${r.chargedTo} ${r.who} ${r.amount.toFixed(2)}`.toLowerCase().includes(needle)))
 

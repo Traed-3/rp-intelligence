@@ -3,12 +3,16 @@
 //   project            → the site it is for         (SU-7100)
 //   store              → the store number           (40013)
 //   everything else    → its overhead bucket, or "Shop Stock" (never "general")
+//                        disposables (gloves, rags, shop towels…) get their own bucket: "Disposables - Stock"
 // One place, so the expense list, the detail page, the receipts report and the CSV all agree.
 
 export type ChargeKind = 'asset' | 'site' | 'overhead'
 export type ChargedTo = { label: string; kind: ChargeKind }
 
 export const SHOP_STOCK = 'Shop Stock'
+export const DISPOSABLES_STOCK = 'Disposables - Stock'
+/** What `expenses.category_custom` holds for a disposables receipt. */
+export const DISPOSABLES_CATEGORY = 'Disposables'
 
 /** Name for each `expenses.expense_type`, for filters and headings. */
 export const EXPENSE_TYPE_LABEL: Record<string, string> = {
@@ -31,7 +35,13 @@ type Row = {
 
 const clean = (s: string | null | undefined) => (s ?? '').trim()
 /** "shop stock" / "Shop stock" → "Shop Stock"; other buckets keep their own wording. */
-const bucket = (s: string) => (/^shop\s*stock$/i.test(s) ? SHOP_STOCK : s)
+const bucket = (s: string) =>
+  /^shop\s*stock$/i.test(s) ? SHOP_STOCK : /^disposables?(\s*-\s*stock)?$/i.test(s) ? DISPOSABLES_STOCK : s
+
+/** Heading for the spending report: trucks, stores and projects by type; overhead by its own bucket. */
+export function chargeGroupLabel(e: Row): string {
+  return e.expense_type === 'general' || !EXPENSE_TYPE_LABEL[e.expense_type ?? ''] ? chargedTo(e).label : EXPENSE_TYPE_LABEL[e.expense_type!]
+}
 
 export function chargedTo(e: Row): ChargedTo {
   if (e.expense_type === 'asset') {
