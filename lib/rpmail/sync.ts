@@ -126,7 +126,7 @@ const FRESH = 120_000, STALE = 15 * 60_000
  * null when the mailbox did not answer (signed out, or the Mac Studio is off for Proton). Gmail saying "slow down" is
  * passed on (Busy), unless it answered the same search in the last few minutes.
  */
-export async function gmailFind(box: Mailbox, text: string, until: number): Promise<{ ids: string[]; left: number } | null> {
+export async function gmailFind(box: Mailbox, text: string, until: number): Promise<{ ids: string[]; left: number; slowed: boolean } | null> {
   const key = box.id + '\n' + text
   let hit = found.get(key)
   if (!hit || Date.now() - hit.at > FRESH) {
@@ -146,37 +146,37 @@ export async function gmailFind(box: Mailbox, text: string, until: number): Prom
     for (const r of data ?? []) have.add(r.gmail_id as string)
   }
   const missing = ids.filter(id => !have.has(id))
-  const tried = missing.length ? await loadFound(box, missing, until) : 0
-  return { ids, left: missing.length - tried }
+  const got = missing.length ? await loadFound(box, missing, until) : { tried: 0, slowed: false }
+  return { ids, left: missing.length - got.tried, slowed: got.slowed }
 }
 
 /**
  * Found mail RPMail does not hold yet: the short list line only (who, to, subject, date, folder), read from the headers.
  * That is one small question per message, so a few hundred come in quickly; the message itself is read from Gmail
- * when it is opened, as always. Gentle on Gmail: about 10 a second, and it stops at Gmail's first "slow down".
- * Returns how many it got to (the rest are still to come).
+ * when it is opened, as always. Gentle on Gmail: about 8 a second, and it stops at Gmail's first "slow down".
+ * Returns how many it got to (the rest are still to come), and whether Gmail said "slow down".
  */
-async function loadFound(box: Mailbox, ids: string[], until: number): Promise<number> {
+async function loadFound(box: Mailbox, ids: string[], until: number): Promise<{ tried: number; slowed: boolean }> {
   const sites = await knownSites(box.company_id)
   const rows: IndexRow[] = []
-  let tried = 0, stop = false
-  await pooled(ids, 4, async id => {
+  let tried = 0, stop = false, slowed = false
+  await pooled(ids, 3, async id => {
     if (stop || Date.now() >= until) return
     tried++
     try {
-      await pace(box.id, 10)
+      await pace(box.id, 8)
       const m = await gmail<GMessage>(box.id, 'messages/' + id, { params: { format: 'metadata', metadataHeaders: META_HEADERS }, tries: 2 })
       if (!m || isHidden(m.labelIds)) return
       const row = toRow(box, m, sites)
       row.has_att = /multipart\/mixed/i.test(headerMap(m.payload)['content-type'] ?? '')   // the headers say whether files are attached
       rows.push(row)
-    } catch (e) { if (e instanceof Busy || e instanceof NotConnected) stop = true }
+    } catch (e) { if (e instanceof Busy) slowed = stop = true; else if (e instanceof NotConnected) stop = true }
   })
   for (let i = 0; i < rows.length; i += 200) {
     const { error } = await createAdminClient().from('rpmail_messages').upsert(rows.slice(i, i + 200), { onConflict: 'mailbox_id,gmail_id' })
     if (error) throw new Error('Could not save the mail index: ' + error.message)
   }
-  return tried
+  return { tried, slowed }
 }
 
 /** Fetch these messages from Gmail and write them to the index; ones that are gone or hidden are removed. */

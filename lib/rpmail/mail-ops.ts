@@ -110,7 +110,7 @@ export async function listMessages(who: Me, p: Record<string, string>) {
       }
       rows.sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
       const groups = shown(rows, FIND_MAX)
-      return { messages: groups, total: groups.length, left: hit.left, searched: 'gmail' as const }
+      return { messages: groups, total: groups.length, left: hit.left, slowed: hit.slowed, searched: 'gmail' as const }
     }
   }
   // No search, or the mailbox did not answer it: RPMail's own list (the inbox, its folders and the last 90 days).
