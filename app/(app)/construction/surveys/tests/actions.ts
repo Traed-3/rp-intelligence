@@ -200,9 +200,9 @@ export async function finishTest(id: string, _prev: FinishResult | null, formDat
     let emailed: string[] = [], emailError: string | undefined
     if (to.length) {
       const t = bundle.test, info = stateInfo(t.state), result = overallResult(bundle.items)
-      const subject = `${t.site_number ?? testTitle(t)} ${info.agency} Containment Test - ${bundle.items.map(itemTitle).join(', ').slice(0, 120)} - ${t.test_date}`
+      const subject = `${t.site_number ?? testTitle(t)} ${t.state === 'MD' ? `${info.agency} Containment Test` : 'Hydro Test Report'} - ${bundle.items.map(itemTitle).join(', ').slice(0, 120)} - ${t.test_date}`
       const body = [
-        `Attached is the ${info.agency} test report for ${testTitle(t)}${t.address ? `, ${t.address}` : ''}.`,
+        `Attached is the ${t.state === 'MD' ? `${info.agency} test report` : 'hydro test report'} for ${testTitle(t)}${t.address ? `, ${t.address}` : ''}.`,
         '',
         ...bundle.items.map(i => `${itemTitle(i)}: ${i.result === 'pass' ? 'PASS' : i.result === 'fail' ? 'FAIL' : '—'}${i.level_change ? ` (change ${i.level_change})` : ''}`),
         '',

@@ -49,37 +49,31 @@ export default async function ContainmentTestPage({ params }: { params: Promise<
         </div>
       </div>
 
-      <details className="rp-card" open={!locked && (!t.facility_id || !t.tester_cert)}>
+      <details className="rp-card" open={!locked && (!t.facility_id || (t.state === 'MD' && !t.tester_cert))}>
         <summary className="px-4 py-3 text-sm font-semibold text-gray-800 cursor-pointer">Facility, owner and tester</summary>
         <form action={saveTestHeader.bind(null, id)} className="p-4 pt-0 grid grid-cols-2 sm:grid-cols-3 gap-2">
           <div><label className={lbl}>State form</label><select name="state" defaultValue={t.state} disabled={locked} className={inp}>{STATES.map(s => <option key={s.value} value={s.value}>{s.label} ({s.agency})</option>)}</select></div>
           <div className="sm:col-span-2"><label className={lbl}>Job</label><select name="job_id" defaultValue={t.job_id ?? ''} disabled={locked} className={inp}><option value="">— none —</option>{(jobs ?? []).map(j => <option key={j.id} value={j.id}>{j.site_number}{j.gas_brand ? ` · ${j.gas_brand}` : ''}</option>)}</select></div>
-          <HF t={t} locked={locked} name="site_number" label="Site #" /><HF t={t} locked={locked} name="facility_name" label="Facility name" /><HF t={t} locked={locked} name="facility_id" label={`${info.agency} facility ID #`} />
+          <HF t={t} locked={locked} name="site_number" label="Site #" /><HF t={t} locked={locked} name="facility_name" label="Facility name" /><HF t={t} locked={locked} name="facility_id" label={t.state === 'MD' ? 'MDE facility ID #' : 'State facility ID #'} />
           <HF t={t} locked={locked} name="address" label="Street address" span /><HF t={t} locked={locked} name="city" label="City" /><HF t={t} locked={locked} name="zip" label="Zip" />
-          {t.state === 'VA' && <HF t={t} locked={locked} name="county" label="County" />}
           <HF t={t} locked={locked} name="test_date" label="Test date" type="date" />
           {t.state === 'MD' && <><HF t={t} locked={locked} name="weather" label="Weather" ph="Overcast" /><HF t={t} locked={locked} name="temperature" label="Temperature" ph="63 F" /></>}
-          {t.state === 'WV' && <><HF t={t} locked={locked} name="facility_contact" label="Facility contact" /><HF t={t} locked={locked} name="contact_phone" label="Contact phone" /></>}
-          {t.state !== 'WV' && <>
-            <div className="col-span-2 sm:col-span-3 pt-2 text-xs font-semibold uppercase tracking-wide text-gray-500">{t.state === 'MD' ? 'UST owner' : 'Owner / operator'}</div>
+          {t.state !== 'MD' && <><HF t={t} locked={locked} name="facility_contact" label="Facility contact" /><HF t={t} locked={locked} name="contact_phone" label="Contact phone" /></>}
+          {t.state === 'MD' && <>
+            <div className="col-span-2 sm:col-span-3 pt-2 text-xs font-semibold uppercase tracking-wide text-gray-500">UST owner</div>
             <HF t={t} locked={locked} name="owner_name" label="Owner name" />
             {t.state === 'MD' && <><HF t={t} locked={locked} name="owner_address" label="Owner address" /><HF t={t} locked={locked} name="owner_city" label="Owner city" /><HF t={t} locked={locked} name="owner_state" label="Owner state" /><HF t={t} locked={locked} name="owner_zip" label="Owner zip" /><HF t={t} locked={locked} name="owner_phone" label="Owner phone" /></>}
           </>}
           <div className="col-span-2 sm:col-span-3 pt-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Tester</div>
           <HF t={t} locked={locked} name="tester_name" label="Tester name" /><HF t={t} locked={locked} name="tester_phone" label="Phone" /><HF t={t} locked={locked} name="tester_email" label="Email" />
           {t.state === 'MD' && <div><label className={lbl}>Certification</label><select name="tester_cert_type" defaultValue={t.tester_cert_type ?? 'mde_tech'} disabled={locked} className={inp}>{CERT_TYPES.MD.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}</select></div>}
-          {t.state !== 'VA' && <HF t={t} locked={locked} name="tester_cert" label={t.state === 'MD' ? 'MDE cert # (MDIC-YYYY-####-T)' : 'WVDEP certification #'} />}
-          {t.state === 'WV' && <>
+          {t.state === 'MD' && <HF t={t} locked={locked} name="tester_cert" label="MDE cert # (MDIC-YYYY-####-T)" />}
+          {t.state !== 'MD' && <>
             <div><label className={lbl}>Test method developed by</label><select name="method_by" defaultValue={t.method_by ?? 'industry'} disabled={locked} className={inp}>{METHOD_BY.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}</select></div>
             <HF t={t} locked={locked} name="method_other" label="Other method (specify)" />
             <HF t={t} locked={locked} name="test_equipment" label="Test equipment used" ph="Ruler / sight gauge" /><HF t={t} locked={locked} name="equipment_precision" label="Equipment precision" ph='1/16"' />
-            <div><label className={lbl}>Reason for test (sumps)</label><select name="reason" defaultValue={t.reason ?? 'routine'} disabled={locked} className={inp}>{REASONS.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}</select></div>
+            <div><label className={lbl}>Reason for test</label><select name="reason" defaultValue={t.reason ?? 'routine'} disabled={locked} className={inp}>{REASONS.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}</select></div>
             <HF t={t} locked={locked} name="reason_other" label="Other reason" />
-          </>}
-          {t.state === 'VA' && <>
-            <div><label className={lbl}>Sump test type</label><select name="sump_test_kind" defaultValue={t.sump_test_kind} disabled={locked} className={inp}><option value="full">Full-height hydrostatic / vacuum</option><option value="low_level">Low liquid level (DEQ procedure)</option></select></div>
-            <HF t={t} locked={locked} name="gauge_range" label="Vacuum gauge range (DW buckets)" />
-            <HF t={t} locked={locked} name="next_due" label="Next test due" type="date" />
           </>}
           <div className="col-span-2 sm:col-span-3"><label className={lbl}>Comments (prints in the form&apos;s comments box)</label><textarea name="comments" rows={2} defaultValue={t.comments ?? ''} disabled={locked} className={inp} /></div>
           {!locked && <div className="col-span-2 sm:col-span-3"><button className="rounded-lg bg-foreground text-background px-4 py-2 text-sm font-semibold">Save facility and tester</button></div>}
@@ -87,7 +81,7 @@ export default async function ContainmentTestPage({ params }: { params: Promise<
       </details>
 
       {items.map(it => (
-        <ContainmentItemCard key={it.id} item={it} state={t.state} lowLevel={t.sump_test_kind === 'low_level'} locked={locked}
+        <ContainmentItemCard key={it.id} item={it} state={t.state} locked={locked}
           saveAction={saveTestItem.bind(null, id, it.id)} deleteAction={deleteTestItem.bind(null, id, it.id)} />
       ))}
 
