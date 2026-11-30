@@ -11,7 +11,8 @@ import {
 } from '@/lib/permits'
 import { PermitStatusSelect } from '@/components/construction/permit-status-select'
 import { PermitRequirementSelect } from '@/components/construction/permit-requirement-select'
-import { updatePermitStatus, setPermitRequirement } from './actions'
+import { updatePermitStatus, setPermitRequirement, closePermit } from './actions'
+import { ClosePermitButton } from '@/components/construction/close-permit-button'
 import { FileCheck2, MapPin, LayoutList, Hourglass, ClipboardCheck, CheckCircle2, AlertTriangle } from 'lucide-react'
 
 const th = 'text-left px-3 py-3 font-medium text-gray-500 whitespace-nowrap'
@@ -51,7 +52,7 @@ function daysBadge(d: number | null) {
 
 export default async function PermitBoardPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams
-  const { company_id } = await requireConstruction()
+  const { company_id, canWrite } = await requireConstruction()
   const admin = createAdminClient()
   const graph = await loadPermitGraph(admin, company_id)
 
@@ -132,6 +133,12 @@ export default async function PermitBoardPage({ searchParams }: { searchParams: 
         : <PermitStatusSelect id={p.id} status={p.status} action={updatePermitStatus} />}
     </td>
   )
+  const closeCell = (p: EnrichedPermit) => canWrite ? (
+    <td className="px-3 py-2.5 text-right whitespace-nowrap">
+      <ClosePermitButton compact label={`${p.site?.site_number ?? ''} ${p.permit_type}`.trim()} action={closePermit.bind(null, p.id)} />
+    </td>
+  ) : null
+  const closeTh = canWrite ? <th className={th}><span className="sr-only">Close</span></th> : null
   const href = (p: EnrichedPermit) => p.site ? `/construction/permits/sites/${p.site.id}` : '/construction/permits'
   const td = 'px-3 py-2.5 text-gray-600'
 
@@ -240,6 +247,7 @@ export default async function PermitBoardPage({ searchParams }: { searchParams: 
               <th className={`${th} hidden xl:table-cell`}>Where it stands</th>
               <th className={`${th} hidden lg:table-cell`}>Work Date</th>
               <th className={th}>Due In</th>
+              {closeTh}
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-50">
@@ -253,6 +261,7 @@ export default async function PermitBoardPage({ searchParams }: { searchParams: 
                 <td className={`${td} hidden xl:table-cell max-w-xs`}><span className="line-clamp-2 text-xs" title={latestNote(p.notes)}>{latestNote(p.notes) || '—'}</span></td>
                 <td className={`${td} hidden lg:table-cell whitespace-nowrap`}>{fmtDate(p.project?.scheduled_work_date)}</td>
                 <td className="px-3 py-2.5 whitespace-nowrap">{daysBadge(p.daysUntilDue)}</td>
+                {closeCell(p)}
               </ClickableRow>
             ))}
           </tbody>
@@ -272,6 +281,7 @@ export default async function PermitBoardPage({ searchParams }: { searchParams: 
               <th className={th}>Status</th>
               <th className={`${th} hidden md:table-cell`}>Inspection</th>
               <th className={`${th} hidden xl:table-cell`}>Where it stands</th>
+              {closeTh}
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-50">
@@ -285,6 +295,7 @@ export default async function PermitBoardPage({ searchParams }: { searchParams: 
                 {statusCell(p)}
                 <td className={`${td} hidden md:table-cell whitespace-nowrap`}>{p.inspection_date ? fmtDate(p.inspection_date as string) : <span className="text-amber-600 font-semibold">Not scheduled</span>}</td>
                 <td className={`${td} hidden xl:table-cell max-w-xs`}><span className="line-clamp-2 text-xs" title={latestNote(p.notes)}>{latestNote(p.notes) || '—'}</span></td>
+                {closeCell(p)}
               </ClickableRow>
             ))}
           </tbody>
@@ -322,7 +333,7 @@ export default async function PermitBoardPage({ searchParams }: { searchParams: 
       )}
 
       <p className="text-xs text-gray-400 mt-3">
-        Due Date is always the scheduled work date minus 28 days. Changing a status writes a dated entry to the permit’s history. Completed permits drop out of every alert.
+        Due Date is always the scheduled work date minus 28 days. Changing a status writes a dated entry to the permit’s history. Completed permits drop out of every alert. Use Close on any row to mark a permit Complete by hand.
       </p>
     </div>
   )
