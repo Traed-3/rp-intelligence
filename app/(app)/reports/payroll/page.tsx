@@ -39,8 +39,19 @@ const longDay = (day: string, year = false) => new Date(day + 'T12:00:00Z').toLo
 
 type Row = {
   id: string; profile_id: string; clock_in: string; clock_out: string | null; total_minutes: number | null; break_minutes: number | null
-  is_approved: boolean; manually_adjusted: boolean; needs_review: boolean; auto_clocked_out_at: string | null; source: string
+  is_approved: boolean; manually_adjusted: boolean; needs_review: boolean; review_reason: string | null; fix_request_note: string | null; notes: string | null; auto_clocked_out_at: string | null; source: string
   store_number: string | null; fix_requested_at: string | null; con_jobs: { site_number: string | null } | null
+}
+
+/** Plain-words reason a shift is held for fixing, for the payroll report. */
+function whyFix(e: Row): string {
+  if (e.needs_review) {
+    const r = (e.review_reason ?? '').trim()
+    if (!r) return 'Flagged for a manager to check; no reason was recorded.'
+    return r.charAt(0).toUpperCase() + r.slice(1) + (/[.!?]$/.test(r) ? '' : '.')
+  }
+  const n = (e.fix_request_note ?? '').trim()
+  return n ? `Correction requested: ${n}` : 'The employee asked for a correction.'
 }
 
 // ── Page ──────────────────────────────────────────────────────────────────────
@@ -72,7 +83,7 @@ export default async function PayrollPage({
   for (let page = 0; page < 10; page++) {
     let q = admin
       .from('time_clock_entries')
-      .select('id, profile_id, clock_in, clock_out, total_minutes, break_minutes, is_approved, manually_adjusted, needs_review, auto_clocked_out_at, source, store_number, fix_requested_at, con_jobs(site_number)')
+      .select('id, profile_id, clock_in, clock_out, total_minutes, break_minutes, is_approved, manually_adjusted, needs_review, review_reason, fix_request_note, notes, auto_clocked_out_at, source, store_number, fix_requested_at, con_jobs(site_number)')
       .eq('company_id', profile.company_id)
       .gte('clock_in', from)
       .lt('clock_in', before)
@@ -173,6 +184,23 @@ export default async function PayrollPage({
             {stillOpen.length > 0 && <>{stillOpen.length} still on the clock ({[...new Set(stillOpen.map(e => nameOf.get(e.profile_id) ?? 'Unknown'))].join(', ')}); open shifts count as 0 hours. </>}
             <Link href="/time/approvals" className="font-semibold text-brand hover:underline">Fix them</Link>
           </p>
+          {needFix.length > 0 && (
+            <ul className="mt-2 space-y-1.5 border-t border-danger/20 pt-2">
+              {needFix.map(e => {
+                const typed = e.source === 'truck_log' ? (e.notes ?? '').split(' | ')[0].replace(/^Truck log\s*/, '').trim() : ''
+                return (
+                  <li key={e.id} className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="font-semibold whitespace-nowrap">{nameOf.get(e.profile_id) ?? 'Unknown'} · {nyDateLabel(e.clock_in)}</span>
+                    <span className="min-w-0">
+                      {whyFix(e)}
+                      {typed && <span className="text-muted-foreground"> Truck log line: “{typed}”</span>}
+                    </span>
+                    <Link href={`/time/approvals?edit=${e.id}`} className="text-xs font-semibold text-brand hover:underline">Fix</Link>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
         </div>
       )}
 
@@ -299,6 +327,7 @@ export default async function PayrollPage({
                       : e.clock_out ? <StatusPill tone="warning">Waiting</StatusPill>
                       : <StatusPill tone="neutral">Open</StatusPill>}
                     {!e.is_approved && e.clock_out && <Link href={`/time/approvals?edit=${e.id}`} className="ml-2 text-xs font-semibold text-brand hover:underline">Fix</Link>}
+                    {(e.needs_review || e.fix_requested_at) && <p className="mt-1 max-w-xs whitespace-normal text-xs text-danger">{whyFix(e)}</p>}
                   </td>
                 </tr>
               ))}
