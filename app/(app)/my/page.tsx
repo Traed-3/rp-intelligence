@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { hidesPricing } from '@/lib/role-access'
+import { mayPriceQuoteLine } from '@/lib/role-access'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
@@ -78,7 +78,7 @@ export default async function MyPlatePage({ searchParams }: { searchParams: Prom
 
   const [{ data: rows }, { data: needed }, { data: bids }, { data: stale }, { data: quoting }, { data: quoted }, { data: slips }] = await Promise.all([
     admin.from('con_tasks').select('*').eq('owner_id', profile.id).neq('status', 'dropped').or(`status.neq.done,done_at.gte.${today}T00:00:00`).order('created_at'),
-    admin.from('con_quote_line_items').select('id, description, quote_id, con_quotes!inner(quote_number, site_number, status, company_id)').eq('price_flag', 'price_needed').eq('con_quotes.status', 'draft').eq('con_quotes.company_id', profile.company_id),
+    admin.from('con_quote_line_items').select('id, description, category, quote_id, con_quotes!inner(quote_number, site_number, status, company_id)').eq('price_flag', 'price_needed').eq('con_quotes.status', 'draft').eq('con_quotes.company_id', profile.company_id),
     admin.from('con_quotes').select('id, quote_number, site_number, bid_due').eq('company_id', profile.company_id).eq('status', 'draft').not('bid_due', 'is', null).lte('bid_due', new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10)),
     admin.from('con_job_materials').select('description, ordered_date, created_at, job_id, con_jobs!inner(site_number, company_id)').eq('status', 'ordered').eq('con_jobs.company_id', profile.company_id).lt('created_at', new Date(Date.now() - 10 * 86_400_000).toISOString()),
     admin.from('con_jobs').select('id, site_number, work_order_number, status_detail').eq('company_id', profile.company_id).eq('stage', 'quoting').not('status_detail', 'ilike', '%waiting%').not('status_detail', 'ilike', '%sent to%'),
@@ -109,7 +109,7 @@ export default async function MyPlatePage({ searchParams }: { searchParams: Prom
     return !s.note && !stock && !packingSlipSiteKey(s.subject ?? '', s.body_preview, replies)
   }).length
   const signals = buildSignals({
-    neededLines: (hidesPricing(profile.role) ? [] : needed ?? []).map(l => { const q = l.con_quotes as unknown as { quote_number: string; site_number: string | null }; return { quote_number: q.quote_number, quote_id: l.quote_id, line_id: l.id, site_number: q.site_number, description: l.description } }),
+    neededLines: (needed ?? []).filter(l => mayPriceQuoteLine(profile.role, l.category)).map(l => { const q = l.con_quotes as unknown as { quote_number: string; site_number: string | null }; return { quote_number: q.quote_number, quote_id: l.quote_id, line_id: l.id, site_number: q.site_number, description: l.description } }),
     bidsDue: (bids ?? []).map(b => ({ quote_number: b.quote_number, quote_id: b.id, site_number: b.site_number, bid_due: b.bid_due as string })),
     staleOrders: (stale ?? []).map(m => ({ site_number: (m.con_jobs as unknown as { site_number: string }).site_number, description: m.description ?? '', ordered_date: m.ordered_date, job_id: m.job_id })),
     quotingNoQuote: (quoting ?? []).filter(j => !quotedJobs.has(j.id) && /^\d{5}$|^(SU|IP)-/i.test(j.site_number ?? '')).slice(0, 12),

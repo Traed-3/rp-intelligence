@@ -31,6 +31,15 @@ export const noAccountingOrHr = (role: R) => isLockedRole(role)
  */
 export const NO_PRICING_ROLES: readonly string[] = ['construction_superintendent']
 export const hidesPricing = (role: R) => NO_PRICING_ROLES.includes(role ?? '')
+/**
+ * The one thing a no-pricing role may put on a quote (Trae, 11/30/26: the superintendent gets the quotes from concrete
+ * finishers and rental companies): the vendor's number on a line that is waiting for a price, in these REV19 categories
+ * only. 5 = concrete, 9 = equipment (rentals), 11 = subcontractor. He types what the vendor quoted; he is never shown
+ * what it does to the quote.
+ */
+export const VENDOR_QUOTE_CATEGORIES: readonly number[] = [5, 9, 11]
+export const mayPriceQuoteLine = (role: R, category: number | null | undefined) =>
+  !hidesPricing(role) || VENDOR_QUOTE_CATEGORIES.includes(Number(category))
 
 /** Settings (every page under it, Personalize and Alerts included) is for owners, managers and admins only. */
 export const SETTINGS_ROLES: readonly string[] = ['owner', 'manager', 'construction_manager', 'construction_superintendent', 'construction_admin']

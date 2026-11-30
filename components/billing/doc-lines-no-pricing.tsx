@@ -27,7 +27,7 @@ export function DocLinesNoPricing({ items, inputs }: { items: Rev19LineInput[]; 
                 <tr key={i} className="align-top">
                   {c.kind === 'labor' || c.kind === 'trip'
                     ? <><td className="px-3 py-2 whitespace-nowrap text-gray-600">{l.day_label}</td><td className="px-3 py-2 text-gray-900">{l.crew === 'service' ? 'SERVICE TECH — ' : ''}{l.description}</td><td className="px-3 py-2 text-right tabular-nums">{c.kind === 'labor' ? l.men : l.techs}</td><td className="px-3 py-2 text-right tabular-nums">{c.kind === 'labor' ? l.hrs_each : l.travel_days}</td><td className="px-3 py-2 text-right tabular-nums font-medium">{c.kind === 'labor' ? l.labor_hours : l.quantity_effective}</td></>
-                    : <><td className="px-3 py-2 font-mono text-xs whitespace-nowrap text-gray-600">{l.part_number}</td><td className="px-3 py-2 text-gray-900">{l.description}</td><td className="px-3 py-2 text-right tabular-nums">{l.quantity_effective}</td></>}
+                    : <><td className="px-3 py-2 font-mono text-xs whitespace-nowrap text-gray-600">{l.part_number}</td><td className="px-3 py-2 text-gray-900">{l.description}{l.price_flag === 'price_needed' && <span className="ml-2 rounded-full border border-pink-200 bg-pink-50 px-2 py-0.5 text-[11px] font-medium text-pink-800 whitespace-nowrap">vendor quote needed</span>}</td><td className="px-3 py-2 text-right tabular-nums">{l.quantity_effective}</td></>}
                 </tr>
               ))}
             </tbody>

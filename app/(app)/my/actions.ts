@@ -1,6 +1,6 @@
 'use server'
 
-import { canAssignPlate, hidesPricing } from '@/lib/role-access'
+import { canAssignPlate, hidesPricing, mayPriceQuoteLine, VENDOR_QUOTE_CATEGORIES } from '@/lib/role-access'
 import { canReadConstruction } from '@/lib/construction'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
@@ -193,10 +193,10 @@ export async function completePartnerTask(id: string): Promise<void> {
 // ── resolvers: handle the need from the row itself ───────────────────────────
 
 async function myTask(id: string) {
-  const { admin, id: owner, company_id, role } = await me({ construction: true })
+  const { admin, id: owner, company_id, role, name } = await me({ construction: true })
   const { data } = await admin.from('con_tasks').select('*').eq('id', id).eq('owner_id', owner).maybeSingle()
   if (!data) throw new Error('Not your task')
-  return { admin, owner, company_id, role, task: data as { id: string; title: string; detail: string | null; action: Record<string, unknown> | null; quote_id: string | null; job_id: string | null; site_number: string | null } }
+  return { admin, owner, company_id, role, name, task: data as { id: string; title: string; detail: string | null; action: Record<string, unknown> | null; quote_id: string | null; job_id: string | null; site_number: string | null } }
 }
 
 /** Type the answer, close the row. The answer stays on the row and in the detail. */
@@ -210,20 +210,27 @@ export async function answerTask(id: string, formData: FormData): Promise<void> 
 
 /** Price a quote line from the row: writes the line, re-runs the REV19 math, optionally saves the rate to the catalog, closes the task. */
 export async function resolvePriceLine(id: string, formData: FormData): Promise<void> {
-  const { admin, company_id, task, role } = await myTask(id)
-  // Pricing a quote line changes a quote. A role that does not see or write prices cannot do it from the plate either.
-  if (hidesPricing(role)) throw new Error('Pricing a quote line is not part of your login')
+  const { admin, company_id, task, role, name } = await myTask(id)
   const a = (task.action ?? {}) as { type?: string; quote_id?: string; line_id?: string }
   if (a.type !== 'quote_line_price' || !a.quote_id || !a.line_id) throw new Error('This row has no quote line to price')
+  // The line must be on one of the company's own quotes. A role that does not see prices may only put a vendor's number
+  // on a concrete, equipment or subcontractor line that is still waiting for one, on a quote that is still a draft.
+  const { data: line } = await admin.from('con_quote_line_items').select('id, category, price_flag, con_quotes!inner(company_id, status)').eq('id', a.line_id).eq('quote_id', a.quote_id).eq('con_quotes.company_id', company_id).maybeSingle()
+  if (!line) throw new Error('That quote line is not there any more')
+  const limited = hidesPricing(role)
+  if (limited) {
+    const q = line.con_quotes as unknown as { status: string }
+    if (!mayPriceQuoteLine(role, line.category) || line.price_flag !== 'price_needed' || q.status !== 'draft') throw new Error('Pricing this quote line is not part of your login')
+  }
   const unitCost = Number(String(formData.get('unit_cost') ?? '').replace(/[$,]/g, ''))
   if (!isFinite(unitCost) || unitCost <= 0) return
   const unit = str(formData.get('unit')) ?? 'each'
-  const who = str(formData.get('who')) ?? 'Trae'
+  const who = limited ? name : str(formData.get('who')) ?? 'Trae'
   const note = `${who} ${today()}: $${unitCost.toFixed(2)} per ${unit}${str(formData.get('note')) ? ` · ${str(formData.get('note'))}` : ''}`
   const addToCatalog = formData.get('add_to_catalog') === 'on'
   const partNumber = str(formData.get('part_number'))
   const catalogDesc = str(formData.get('catalog_description'))
-  const category = Number(formData.get('category') ?? 9)
+  const category = limited ? Number(line.category) : Number(formData.get('category') ?? 9)
   const r = await applyQuoteLinePrice(admin, {
     companyId: company_id, quoteId: a.quote_id, lineId: a.line_id, unitCost, note,
     catalog: addToCatalog && partNumber ? { partNumber: partNumber.toUpperCase(), description: (catalogDesc ?? partNumber).toUpperCase(), category: [5, 9, 10, 11, 12].includes(category) ? category : 9, subcategory: `EQUIPMENT - PER ${unit.toUpperCase()}`, uom: 'EA', itemType: category === 10 ? 'disposables' : 'equipment' } : null,
