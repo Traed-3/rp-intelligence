@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { hidesPricing } from '@/lib/role-access'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
@@ -108,7 +109,7 @@ export default async function MyPlatePage({ searchParams }: { searchParams: Prom
     return !s.note && !stock && !packingSlipSiteKey(s.subject ?? '', s.body_preview, replies)
   }).length
   const signals = buildSignals({
-    neededLines: (needed ?? []).map(l => { const q = l.con_quotes as unknown as { quote_number: string; site_number: string | null }; return { quote_number: q.quote_number, quote_id: l.quote_id, line_id: l.id, site_number: q.site_number, description: l.description } }),
+    neededLines: (hidesPricing(profile.role) ? [] : needed ?? []).map(l => { const q = l.con_quotes as unknown as { quote_number: string; site_number: string | null }; return { quote_number: q.quote_number, quote_id: l.quote_id, line_id: l.id, site_number: q.site_number, description: l.description } }),
     bidsDue: (bids ?? []).map(b => ({ quote_number: b.quote_number, quote_id: b.id, site_number: b.site_number, bid_due: b.bid_due as string })),
     staleOrders: (stale ?? []).map(m => ({ site_number: (m.con_jobs as unknown as { site_number: string }).site_number, description: m.description ?? '', ordered_date: m.ordered_date, job_id: m.job_id })),
     quotingNoQuote: (quoting ?? []).filter(j => !quotedJobs.has(j.id) && /^\d{5}$|^(SU|IP)-/i.test(j.site_number ?? '')).slice(0, 12),

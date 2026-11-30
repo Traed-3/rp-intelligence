@@ -180,7 +180,8 @@ LOGIN, SETTINGS AND FORMS (Trae, 2026-11-13):
   owner, manager, construction_manager, construction_admin. Everyone else is redirected home.
 - Forms section: /forms (menu "Forms") is the hub for field forms. Tiles: ICON Boot Surveys (/construction/surveys),
   Hydrostatic Test Report and Spill Bucket & Overfill Tests (/construction/surveys/tests), Pre-Trip Inspection
-  (/forms/pre-trip), Accident Report (/forms/accident), Site Surveys (/forms/site-survey). Open to service_tech + construction_tech
+  (/forms/pre-trip), Accident Report (/forms/accident), Site Surveys (/forms/site-survey), Twist-Lok Survey (/forms/twist-lok),
+  Droptube Installation (/forms/droptube). Open to service_tech + construction_tech
   (SURVEY_TECH_ROLES) and the construction roles; not mechanics or shop employees. A Construction module block does
   not take Forms away. New forms: add the page, then a tile in app/(app)/forms/page.tsx.
 
@@ -594,6 +595,43 @@ used Aug 2024). Same questions, plus injuries, witnesses, the other driver's pho
   (rpscentral@gmail.com, sdodson.rp@gmail.com) via Resend; a re-submit after a reopen sends again marked "(updated)".
   A failed email never blocks the submit: `emailed_at` stays empty and the submitted screen says in red that it did not
   go, with the "Email PDF" box pre-filled with the list. The same box sends it to anyone else (insurance agent).
+
+---
+
+## TWIST-LOK SURVEY + DROPTUBE INSTALLATION FORMS (added 2026-11-30)
+
+Two paper sheets Trae sent as scans, rebuilt as Forms in the app's navy and gold. Originals: docs/reference/
+PCI_Twist-Lok_Pre-Installation_Survey.pdf and RPS_Droptube_Installation_Procedure.pdf (the scan repeated the
+Instructions / Step 1 page three times; the copy kept has it once).
+- DRAWINGS ARE REDRAWN, NOT SCANNED: lib/form-diagram.ts holds each picture as a flat list of shapes with named colors
+  (navy outline, gold measurement arrows with the letter in a gold dot). components/forms/diagram.tsx draws it on screen
+  with the theme variables (follows dark mode; the measurement being typed goes bold, the others fade);
+  lib/form-diagram-pdf.tsx draws the same list in the PDF. A new form drawing goes there, not in an image file.
+- Shared pieces: components/forms/form-bits.tsx (`inp`, `box`, `DimDot`, `FormSignature`, `StartOnSite`),
+  app/(app)/forms/site-search.ts (`findFormSites`, the Site # search for any form) and lib/form-sites.ts (`siteByNumber`).
+  The email box is `PretripEmail` from the pre-trip form.
+- **Twist-Lok Survey** (`/forms/twist-lok`, `/forms/twist-lok/[id]`): Petroleum Containment, Inc. "Twist-Lok Retrofit Kit
+  Pre-Installation Survey" (REV 02-19). ONE SURVEY PER SUMP; "Add another sump at this site" copies the store, sump type
+  and contact block. lib/twistlok.ts: `DIMS` (A manhole opening I.D., B cover to top of riser, C cover to top of canopy,
+  D / E sump opening I.D. at two positions), `inches()` (36, 36.5, 36 1/2), `dimWarnings` (A under 36", C not larger than
+  B, D and E more than 1/2" apart; warnings never block), `missingForFinish` (all five, survey by, store, sump id, sump
+  type, contact name + phone, signature). The contact block starts as the tech's name / email over the office address,
+  then follows that person's last survey. PDF lib/twistlok-pdf.tsx: one page in the paper's order. PCI takes it by FAX
+  with the purchase order ((904) 358-1702, printed on the PDF and the finished screen); there is no PCI email on file.
+- **Droptube Installation** (`/forms/droptube`, `/forms/droptube/[id]`): the "Droptube Installation Procedure" (June 2023).
+  ONE PER TANK. lib/droptube.ts: `STEPS` (the five steps, RPS's own wording), `CHECKS` (step 5's three checks, all must be
+  ticked), `PHOTO_SLOTS` (the five required photos; the paper's sixth, "picture of the completed results sheet", is the
+  form itself and is not asked for), `ullageGallons` (max gallons x .93 rounded DOWN, as the paper's 12,044 -> 11,200
+  example; the tech can type over it), `OPW_FIELDS` / `opwCalc` (optional OPW 71SO complete shut-off worksheet from the
+  packet's last page: X = B - D + 1.5", shut-off % = X capacity / Y capacity, flagged above 95%). Photos: up to 4 per
+  slot in `construction-docs/<company>/droptube-installs/<id>/`, listed in `photos` jsonb [{slot, path}], thumbnails at
+  GET /forms/droptube/[id]/photo/[n]. PDF lib/droptube-pdf.tsx: results page (+ OPW worksheet when filled), then the
+  photos two to a page under the procedure's caption. No signature on this one (the paper has none).
+- Tables `twistlok_surveys`, `droptube_installs` (migration supabase/migrations/twistlok_droptube_forms.sql, APPLIED
+  2026-11-30 via Supabase MCP), service-role only like the other Forms tables. Measurements are text so "36 1/2" stays as typed.
+- Same access as the rest of Forms (`requireFieldSurveys`; techs see their own, construction office roles see all).
+  Email: the finished screen's box, no default address, nothing sends unless someone types one.
+- Not done: neither PDF is filed on a job's Documents; the OPW worksheet has no drawing (OPW's own figure was not redrawn).
 
 ---
 

@@ -115,7 +115,7 @@ export const FIND_MAX = 1500
 // What Gmail answered for a search, kept a couple of minutes: the rounds that bring the found mail in ask again every
 // few seconds, and Gmail must not be asked the same search each time (it says "slow down" when it is).
 const found = new Map<string, { at: number; ids: string[] }>()
-const FRESH = 120_000, STALE = 15 * 60_000
+const FRESH = 120_000, STALE = 15 * 60_000, FIRST_ROUND = 5_000
 
 /**
  * Search one mailbox with Gmail's own search (for Proton, the Mac helper's), so it finds exactly what searching in Gmail
@@ -129,6 +129,8 @@ const FRESH = 120_000, STALE = 15 * 60_000
 export async function gmailFind(box: Mailbox, text: string, until: number): Promise<{ ids: string[]; left: number; slowed: boolean } | null> {
   const key = box.id + '\n' + text
   let hit = found.get(key)
+  // A new search: show what is already here within seconds, and bring the rest in over the next rounds.
+  if (!hit) until = Math.min(until, Date.now() + FIRST_ROUND)
   if (!hit || Date.now() - hit.at > FRESH) {
     try { hit = { at: Date.now(), ids: await listIds(box.id, text + ' -in:drafts', FIND_MAX, 3) } }
     catch (e) {
