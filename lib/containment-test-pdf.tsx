@@ -1,14 +1,15 @@
 /**
  * The finished containment test as the state's own form: same title, same sections, same row labels and column counts
  * as the agency PDF, with the tech's entries typed in and checkboxes ticked.
- *   MD → MDE Catchment Basin and Containment Sump Test Report (3 items per page; certification + comments at the end)
+ *   MD → MDE's own Catchment Basin and Containment Sump Test Report PDF, filled in (lib/mde-form-pdf.ts)
  *   every other state → the RPS "Hydro Testing Report Form" (Trae's own sheet, landscape, 6 buckets/sumps per page)
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { ReactNode } from 'react'
 import { Document, Page, Text, View, Image, StyleSheet, renderToBuffer } from '@react-pdf/renderer'
-import { type TestRow, type ItemRow, type ItemKind, isBucket, itemTitle, RPS_COMPANY, CERT_TYPES } from '@/lib/containment-test'
+import { type TestRow, type ItemRow, isBucket, itemTitle, RPS_COMPANY } from '@/lib/containment-test'
 import { RPS_HYDRO_LOGO } from '@/lib/rps-hydro-logo'
+import { renderMdePdf } from '@/lib/mde-form-pdf'
 
 export type TestBundle = { test: TestRow; items: ItemRow[] }
 
@@ -19,7 +20,7 @@ export async function loadTestBundle(admin: SupabaseClient, id: string, companyI
   return { test: test as TestRow, items: (items ?? []) as ItemRow[] }
 }
 
-const INK = '#000', SHADE = '#d9d9d9', LIGHT = '#efefef'
+const INK = '#000', SHADE = '#d9d9d9'
 const s = StyleSheet.create({
   page: { paddingTop: 22, paddingBottom: 26, paddingHorizontal: 22, fontSize: 7.5, fontFamily: 'Helvetica', color: INK },
   title: { fontSize: 13, fontFamily: 'Helvetica-Bold', textAlign: 'center' },
@@ -37,100 +38,13 @@ const s = StyleSheet.create({
 })
 
 /* ---------- small building blocks ---------- */
-const V = ({ children }: { children?: ReactNode }) => <Text style={s.val}>{children ?? ' '}</Text>
-const Box = ({ on, label, mr = 6 }: { on: boolean; label: string; mr?: number }) => (
-  <View style={[s.row, { alignItems: 'flex-start', marginRight: mr, marginBottom: 1 }]}><View style={[s.box, { marginTop: 0.5 }]}>{on ? <View style={s.tick} /> : null}</View><Text style={label.length > 40 ? { flex: 1 } : undefined}>{label}</Text></View>
-)
-function Field({ label, value, w, flex }: { label: string; value?: string | null; w?: number; flex?: number }) {
-  return <View style={[s.cell, w ? { width: w } : { flex: flex ?? 1 }]}><Text style={s.lbl}>{label}</Text><V>{value || ' '}</V></View>
-}
-const FieldRow = ({ children }: { children: ReactNode }) => <View style={[s.row, { marginLeft: 0.6 }]}>{children}</View>
 const fmtDate = (d: string | null | undefined) => { if (!d) return ''; const [y, m, dd] = d.split('-'); return y && m && dd ? `${m}/${dd}/${y}` : d }
-const withUnit = (v: string | null | undefined) => (v ?? '').trim()
 const cityLine = (t: TestRow) => [t.city, [t.state, t.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ')
 const chunk = <T,>(arr: T[], n: number): T[][] => { const out: T[][] = []; for (let i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n)); return out.length ? out : [[]] }
 
-/** A form grid: a label column then N equal item columns, each row a label + a renderer per item (blank columns past the last item). */
-type GridRow = { label: string; render?: (i: ItemRow) => ReactNode; fixed?: string; shade?: boolean; minH?: number; span?: ReactNode }
-function Grid({ rows, items, cols, labelW = 118 }: { rows: GridRow[]; items: ItemRow[]; cols: number; labelW?: number }) {
-  const slots: (ItemRow | null)[] = Array.from({ length: cols }, (_, k) => items[k] ?? null)
-  return (
-    <View style={{ marginLeft: 0.6, marginTop: 0.6 }}>
-      {rows.map((r, ri) => (
-        <View key={ri} style={s.row} wrap={false}>
-          <View style={[s.cell, { width: labelW, minHeight: r.minH ?? 13, backgroundColor: r.shade ? LIGHT : undefined, justifyContent: 'center' }]}><Text style={{ fontSize: 6.8, fontFamily: r.shade ? 'Helvetica-Bold' : 'Helvetica' }}>{r.label}</Text></View>
-          {r.span ? <View style={[s.cell, { flex: 1, minHeight: r.minH ?? 13, backgroundColor: r.shade ? LIGHT : undefined, justifyContent: 'center' }]}>{r.span}</View>
-            : slots.map((it, k) => (
-              <View key={k} style={[s.cell, { flex: 1, minHeight: r.minH ?? 13, justifyContent: 'center' }]}>
-                {r.fixed ? <Text style={{ fontSize: 7 }}>{r.fixed}</Text> : it && r.render ? r.render(it) : <Text> </Text>}
-              </View>
-            ))}
-        </View>
-      ))}
-    </View>
-  )
-}
-const PF = (i: ItemRow, P = 'Pass', F = 'Fail') => <View style={s.row}><Box on={i.result === 'pass'} label={P} /><Box on={i.result === 'fail'} label={F} /></View>
-const Txt = (v: string | null | undefined) => <V>{v || ' '}</V>
 function SigBlock({ t, w = 160 }: { t: TestRow; w?: number }) {
   // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt prop
   return t.signature ? <Image src={t.signature} style={[s.sig, { width: w }]} /> : <Text> </Text>
-}
-
-/* ---------- MARYLAND (MDE) ---------- */
-const MD_KINDS: { k: ItemKind; label: string }[] = [
-  { k: 'spill_bucket', label: 'Spill Bucket' }, { k: 'stage1_bucket', label: 'Stage I Bucket' }, { k: 'udc', label: 'Dispenser Sump' },
-  { k: 'stp', label: 'STP Sump' }, { k: 'tank_top', label: 'Tank Top Sump' }, { k: 'transition', label: 'Transition Sump' }, { k: 'vent_riser', label: 'Vent Riser Sump' }, { k: 'other', label: 'Other (Describe):' },
-]
-function MdPage({ t, items, page, pages, last }: { t: TestRow; items: ItemRow[]; page: number; pages: number; last: boolean }) {
-  const rows: GridRow[] = [
-    { label: 'Product:', render: i => Txt(i.product ? `${itemTitle(i)} · ${i.product}` : itemTitle(i)) },
-    { label: 'Testing:', minH: 96, render: i => (
-      <View><Text style={{ fontSize: 6.5, marginBottom: 1 }}>√ Check One</Text>
-        {MD_KINDS.map(o => <View key={o.k}><Box on={i.kind === o.k} label={o.label} />{o.k === 'udc' ? <Text style={{ marginLeft: 9, fontSize: 7 }}>#{i.kind === 'udc' ? <Text style={s.val}> {i.label}</Text> : '______'}</Text> : null}{o.k === 'other' && i.kind === 'other' ? <Text style={[s.val, { marginLeft: 9 }]}>{i.kind_other || i.label}</Text> : null}</View>)}
-      </View>) },
-    { label: 'Construction:', minH: 50, render: i => (<View><Box on={i.construction === 'sw'} label="Single-walled" /><Box on={i.construction === 'dw'} label="Double-walled (vacuum test method must be performed in accordance with manufacturer or PEI/RP1200)" /></View>) },
-    { label: 'Start Level:', render: i => Txt(withUnit(i.start_reading)) },
-    { label: 'Start Time:', render: i => Txt(i.start_time) },
-    { label: 'End Level:', render: i => Txt(withUnit(i.end_reading)) },
-    { label: 'End Time:', render: i => Txt(i.end_time) },
-    { label: 'Level Change:', render: i => Txt(i.level_change) },
-    { label: 'Test Results:', render: i => PF(i) },
-    { label: 'Test Failure:', render: i => <View style={s.row}><Box on={!!i.failure_reported_at} label="Reported to MDE" /><Text style={s.val}>{i.failure_reported_at ?? ''}</Text></View> },
-  ]
-  return (
-    <Page size="LETTER" style={s.page}>
-      <Text style={[s.title, { marginBottom: 6 }]}>Maryland Catchment Basin and Containment Sump Test Report</Text>
-      {page === 1 && (<>
-        <FieldRow><Field label="MDE Facility I.D. #:" value={t.facility_id} flex={1} /><Field label="UST Owner:" value={t.owner_name} flex={1} /></FieldRow>
-        <FieldRow><Field label="Facility Name:" value={t.facility_name || t.site_number} /><Field label="Owner Address:" value={t.owner_address} /></FieldRow>
-        <FieldRow><Field label="Facility Address:" value={t.address} /><Field label="City / State / Zip:" value={[t.owner_city, t.owner_state, t.owner_zip].filter(Boolean).join(', ')} /></FieldRow>
-        <FieldRow><Field label="City / State / Zip:" value={cityLine(t)} /><Field label="Owner Telephone Number:" value={t.owner_phone} /></FieldRow>
-        <FieldRow><Field label="Testing Company:" value={RPS_COMPANY.name} /><Field label="Company Telephone Number:" value={RPS_COMPANY.phone} /></FieldRow>
-        <View style={{ height: 6 }} />
-        <FieldRow><Field label="Test Date:" value={fmtDate(t.test_date)} /><Field label="Weather Condition:" value={t.weather} /><Field label="Temperature:" value={t.temperature} /></FieldRow>
-        <View style={{ height: 6 }} />
-      </>)}
-      {page > 1 && <FieldRow><Field label="MDE Facility I.D. #:" value={t.facility_id} /><Field label="Facility Name:" value={t.facility_name || t.site_number} /><Field label="Test Date:" value={fmtDate(t.test_date)} /></FieldRow>}
-      <Grid rows={rows} items={items} cols={3} labelW={80} />
-      <Text style={[s.note, { fontFamily: 'Helvetica-Bold', marginTop: 4 }]}>- Hydrostatic and vacuum test failures must be reported to MDE immediately and within 2 hours of the test.</Text>
-      <Text style={[s.note, { fontFamily: 'Helvetica-Bold' }]}>- A liquid level drop of 1/8 inch or greater in 1 hour is considered a test failure.</Text>
-      {last && (
-        <View style={{ marginTop: 8 }}>
-          <Text style={{ fontFamily: 'Helvetica-Bold', fontSize: 8, marginBottom: 2 }}>Tester Certification (check one):</Text>
-          {CERT_TYPES.MD.map(c => <View key={c.value} style={[s.row, { alignItems: 'center' }]}><Box on={(t.tester_cert_type ?? 'mde_tech') === c.value} label={c.label} />{(t.tester_cert_type ?? 'mde_tech') === c.value ? <Text style={s.val}>{t.tester_cert ?? ''}</Text> : <Text style={{ color: '#666' }}>{c.value === 'precision' ? 'Test Method ______  Certification Expiration Date: ______' : 'MDIC-____-____-__'}</Text>}</View>)}
-          <View style={[s.row, { marginTop: 6, alignItems: 'flex-end' }]}>
-            <Text>Tester&apos;s Name (print): </Text><Text style={[s.val, { width: 170, borderBottomWidth: 0.6 }]}>{t.tester_name ?? ''}</Text>
-            <Text style={{ marginLeft: 12 }}>Tester&apos;s Signature: </Text><View style={{ width: 170, borderBottomWidth: 0.6 }}><SigBlock t={t} w={160} /></View>
-          </View>
-          <Text style={{ marginTop: 6, fontFamily: 'Helvetica-Bold' }}>Comments:</Text>
-          <View style={[s.cell, { marginLeft: 0, marginTop: 1, minHeight: 60 }]}><Text style={s.val}>{commentText(t, items)}</Text></View>
-          <Text style={[s.note, { fontFamily: 'Helvetica-Bold', marginTop: 6 }]}>Copy of the test report must be maintained by the owner/operator for a period of 5 years and made available to the Department upon request and during UST inspections.</Text>
-        </View>
-      )}
-      <View style={s.foot} fixed><Text>March 2017</Text><Text>Page {page} of {pages}</Text></View>
-    </Page>
-  )
 }
 
 /* ---------- EVERY STATE BUT MARYLAND: the RPS "Hydro Testing Report Form" ---------- */
@@ -248,15 +162,12 @@ function commentText(t: TestRow, items: ItemRow[]): string {
 
 export function TestPdfDoc({ test, items }: TestBundle) {
   const title = `${test.site_number ?? ''} containment test ${test.test_date}`
-  if (test.state === 'MD') {
-    const groups = chunk(items, 3)
-    return <Document title={title} author={RPS_COMPANY.name}>{groups.map((g, k) => <MdPage key={k} t={test} items={g} page={k + 1} pages={groups.length} last={k === groups.length - 1} />)}</Document>
-  }
   const groups = chunk(items, HYDRO_COLS)
   return <Document title={title} author={RPS_COMPANY.name}>{groups.map((g, k) => <HydroPage key={k} t={test} items={g} page={k + 1} pages={groups.length} />)}</Document>
 }
 
 export async function renderTestPdf(bundle: TestBundle): Promise<Buffer> {
+  if (bundle.test.state === 'MD') return renderMdePdf(bundle.test, bundle.items)
   return renderToBuffer(<TestPdfDoc {...bundle} />)
 }
 export function testPdfFileName(t: TestRow): string {
