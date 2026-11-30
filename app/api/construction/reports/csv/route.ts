@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { canReadConstruction, stageMeta } from '@/lib/construction'
 import { toCsv } from '@/lib/csv'
+import { hidesPricing } from '@/lib/role-access'
 import { jobCostRows } from '@/lib/construction-reports'
 
 
@@ -16,6 +17,8 @@ export async function GET(request: NextRequest) {
   if (!profile || !canReadConstruction(profile)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   const report = new URL(request.url).searchParams.get('report') ?? 'job_cost'
+  // Every report but the pipeline one is quoted / invoiced / margin dollars.
+  if (hidesPricing(profile.role) && report !== 'pipeline') return NextResponse.json({ error: 'Prices are not part of your login.' }, { status: 403 })
   let rows: (string | number | null)[][] = []
   let filename = 'construction_report.csv'
   const today = new Date()

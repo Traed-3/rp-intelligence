@@ -6,9 +6,9 @@ import type { ActionState } from '@/app/(app)/construction/actions'
 const inp = 'w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500'
 const lbl = 'block text-xs font-medium text-gray-600 mb-1'
 
-export function JobLaborForm({
-  action,
-}: {
+export function JobLaborForm({ action, hideRate }: {
+  /** No rate box for a role that does not see labor rates. */
+  hideRate?: boolean
   action: (state: ActionState, formData: FormData) => Promise<ActionState>
 }) {
   const [state, formAction, isPending] = useActionState(action, null)
@@ -26,10 +26,10 @@ export function JobLaborForm({
         <label className={lbl}>Hours <span className="text-red-500">*</span></label>
         <input name="hours" type="number" step="any" className={inp} required />
       </div>
-      <div>
+      {!hideRate && <div>
         <label className={lbl}>Rate $/hr</label>
         <input name="labor_rate" type="number" step="any" className={inp} />
-      </div>
+      </div>}
       <button type="submit" disabled={isPending} className="px-3 py-2 text-sm font-medium bg-gray-100 hover:bg-gray-200 rounded-lg disabled:opacity-60">
         {isPending ? '…' : 'Log'}
       </button>

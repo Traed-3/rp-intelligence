@@ -16,7 +16,7 @@ import { safeReceiptUrl } from '@/lib/receipt-url'
 import { chargedTo, type ChargeKind } from '@/lib/expense-display'
 
 /** Who may tick receipts off against a bill. Everyone else who can open Expenses can still read the report. */
-export const RECEIPT_CHECK_ROLES: readonly string[] = ['owner', 'manager', 'office_staff', 'construction_manager', 'construction_admin']
+export const RECEIPT_CHECK_ROLES: readonly string[] = ['owner', 'manager', 'office_staff', 'construction_manager', 'construction_superintendent', 'construction_admin']
 export const canCheckReceipts = (role: string | null | undefined) => RECEIPT_CHECK_ROLES.includes(role ?? '')
 
 /** `pay` value for receipts that came in without a payment code. */

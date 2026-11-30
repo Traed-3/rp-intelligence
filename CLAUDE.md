@@ -156,6 +156,18 @@ TECH ACCESS FIXES (Trae, 2026-11-25):
 - "Create invoice" on a field ticket is closed to techs and mechanics (`noAccountingOrHr`), on the page and in
   `convertTicketToInvoice`. They still write, sign and finish tickets; the office builds the invoice.
 
+CONSTRUCTION SUPERINTENDENT (Trae, 2026-11-30; Ernie Lewis): role `construction_superintendent` = everything a construction
+manager has, EXCEPT manager access in Settings (owner / manager pages, as for every non-manager) and the money on quotes and
+invoices. `NO_PRICING_ROLES` / `hidesPricing(role)` in lib/role-access.ts is the one switch:
+- Quotes & Invoices: read-only (`canWriteBilling` false), no Total column, no priced PDFs (403), and the detail page draws
+  components/billing/doc-lines-no-pricing.tsx (lines, quantities, hours) instead of the face and breakdown.
+- The same dollars elsewhere: job Quotes / Invoices tabs, Cost Summary (no Invoice preview, "Bills at" or labor rates; vendor
+  cost stays), Construction reports (pipeline aging only) + CSV, dashboard and hub "Invoiced" figures, sell price / markup on
+  parts and field tickets, "Create invoice" on a ticket, emailing an invoice, and Ask RPS (`canSeeSellPrices`).
+- Database: restrictive policy `deny_no_pricing_roles` on the quote / invoice / rate card tables
+  (supabase/migrations/construction_superintendent_role.sql, APPLIED 2026-11-30 via Supabase MCP).
+- A NEW screen that shows a quote / invoice amount or a labor rate must check `hidesPricing`. Test: tests/construction-superintendent.test.ts.
+
 LOGIN, SETTINGS AND FORMS (Trae, 2026-11-13):
 - NO GOOGLE SIGN-IN. Email + password only. /api/auth/google and /auth/callback just redirect to /login?google=off, and
   proxy.ts signs out any session whose token says it was started by an outside provider (`amr` method `oauth`).

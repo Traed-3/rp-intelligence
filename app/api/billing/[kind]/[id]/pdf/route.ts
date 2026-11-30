@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { canReadBilling } from '@/lib/billing-guard'
+import { hidesPricing } from '@/lib/role-access'
 import { renderBillingPdf, docFromRow } from '@/lib/billing-pdf'
 
 export const runtime = 'nodejs'
@@ -16,6 +17,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const admin = createAdminClient()
   const { data: profile } = await admin.from('profiles').select('id, company_id, role').eq('id', user.id).single()
   if (!profile || !canReadBilling(profile)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  // The PDF is the priced document. A role that does not see money reads the quote or invoice on its page instead.
+  if (hidesPricing(profile.role)) return NextResponse.json({ error: 'Prices are not part of your login.' }, { status: 403 })
 
   const table = kind === 'quotes' ? 'con_quotes' : 'con_invoices'
   const lineTable = kind === 'quotes' ? 'con_quote_line_items' : 'con_invoice_line_items'

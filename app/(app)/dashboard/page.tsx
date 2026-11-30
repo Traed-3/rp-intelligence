@@ -1,4 +1,4 @@
-import { canUseSettings } from '@/lib/role-access'
+import { canUseSettings, hidesPricing } from '@/lib/role-access'
 import Link from 'next/link'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
@@ -150,7 +150,7 @@ export default async function CompanyDashboardPage({
         figures={[
           { label: 'Active Jobs', value: conJobsActive },
           { label: 'Docs to Review', value: conReviewCount, alert: !!conReviewCount },
-          { label: `Invoiced ${thisYear}`, value: money(conInvoicedThisYear) },
+          ...(hidesPricing(profile?.role) ? [] : [{ label: `Invoiced ${thisYear}`, value: money(conInvoicedThisYear) }]),
         ]} />
     ),
     my_plate: (
@@ -166,7 +166,7 @@ export default async function CompanyDashboardPage({
         figures={[
           { label: 'Open Quotes', value: billingStats?.[0].count ?? 0 },
           { label: 'Draft Invoices', value: billingStats?.[1].count ?? 0 },
-          { label: `Invoiced ${thisYear}`, value: money(billedThisYear) },
+          ...(hidesPricing(profile?.role) ? [] : [{ label: `Invoiced ${thisYear}`, value: money(billedThisYear) }]),
         ]} />
     ),
     inventory: (

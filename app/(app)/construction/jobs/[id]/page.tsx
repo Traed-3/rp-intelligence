@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { requireConstruction } from '@/lib/construction-guard'
+import { hidesPricing } from '@/lib/role-access'
 import { money, fmtDate, projectNotificationStatus, CON_DOC_CATEGORIES, docTypeLabel, stageMeta } from '@/lib/construction'
 import { permitStatusMeta } from '@/lib/permits'
 import { NotificationCard } from '@/components/construction/notification-card'
@@ -54,7 +55,8 @@ export default async function JobDetailPage({
 }) {
   const { id } = await params
   const { tab = 'overview' } = await searchParams
-  const { company_id, canWrite } = await requireConstruction()
+  const { company_id, canWrite, role } = await requireConstruction()
+  const hidePricing = hidesPricing(role)   // Construction Superintendent: the job, never what we charge for it
   const admin = createAdminClient()
 
   const { data: job } = await admin
@@ -256,7 +258,7 @@ export default async function JobDetailPage({
           rows={(quotes ?? []).map(q => ({
             id: q.id, href: `/billing/quotes/${q.id}`,
             left: (q.kind === 'change_order' ? 'CO · ' : '') + (q.quote_number ?? 'Draft'), sub: fmtDate(q.proposal_date),
-            badge: <QuoteStatusBadge status={q.status} />, amount: money(q.final_total),
+            badge: <QuoteStatusBadge status={q.status} />, amount: hidePricing ? '' : money(q.final_total),
           }))}
         />
       )}
@@ -271,7 +273,7 @@ export default async function JobDetailPage({
           rows={(invoices ?? []).map(inv => ({
             id: inv.id, href: `/billing/invoices/${inv.id}`,
             left: inv.invoice_number ?? 'Draft', sub: fmtDate(inv.invoice_date),
-            badge: <InvoiceStatusBadge status={inv.status} />, amount: money(inv.invoice_grand_total),
+            badge: <InvoiceStatusBadge status={inv.status} />, amount: hidePricing ? '' : money(inv.invoice_grand_total),
           }))}
         />
       )}
@@ -718,7 +720,7 @@ export default async function JobDetailPage({
 
       {/* ── COST SUMMARY ───────────────────────────────────── */}
       {tab === 'cost' && (
-        <CostSummary jobId={id} companyId={company_id} canWrite={canWrite} labor={labor ?? []} costs={costs!} siblings={siblingPurchases} />
+        <CostSummary jobId={id} companyId={company_id} canWrite={canWrite} hidePricing={hidePricing} labor={labor ?? []} costs={costs!} siblings={siblingPurchases} />
       )}
     </div>
   )
@@ -763,8 +765,8 @@ function DocList({ title, newHref, canWrite, empty, rows }: { title: string; new
   )
 }
 
-async function CostSummary({ jobId, companyId, canWrite, labor, costs, siblings }: {
-  jobId: string; companyId: string; canWrite: boolean; labor: any[]
+async function CostSummary({ jobId, companyId, canWrite, hidePricing, labor, costs, siblings }: {
+  jobId: string; companyId: string; canWrite: boolean; hidePricing: boolean; labor: any[]
   costs: JobCosts & { billedLabor: number }; siblings: SiblingPurchases
 }) {
   const admin = createAdminClient()
@@ -781,15 +783,18 @@ async function CostSummary({ jobId, companyId, canWrite, labor, costs, siblings 
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {!hidePricing && <>
         <Stat label="Invoice preview" value={money(inv.total)} sub="What it would bill for so far" />
         <Stat label="Quoted" value={money(quotedTotal)} />
         <Stat label="Invoiced" value={money(invoicedTotal)} sub={invoicedTotal > 0 ? `${money(invoicedTotal - inv.total)} against the preview` : 'Not invoiced yet'} />
+        </>}
         <Stat label="Spent so far" value={money(spent)} sub={`${costs.materials.length + costs.others.length} purchase${costs.materials.length + costs.others.length === 1 ? '' : 's'}, at cost`} />
       </div>
 
-      <InvoicePreviewCard costs={costs} />
+      {!hidePricing && <InvoicePreviewCard costs={costs} />}
 
       <JobCostBreakdown
+        hidePricing={hidePricing}
         costs={costs}
         siblings={siblings}
         laborAction={
@@ -800,7 +805,7 @@ async function CostSummary({ jobId, companyId, canWrite, labor, costs, siblings 
                 <ul className="space-y-1 text-sm">
                   {labor.map(l => (
                     <li key={l.id} className="flex items-center justify-between gap-3">
-                      <span className="text-gray-700">{fmtDate(l.work_date)} · {l.crew_member ?? '—'} · {l.hours} hr{l.labor_rate ? ` @ ${money(l.labor_rate)}` : ''}{l.task_note ? ` · ${l.task_note}` : ''}</span>
+                      <span className="text-gray-700">{fmtDate(l.work_date)} · {l.crew_member ?? '—'} · {l.hours} hr{l.labor_rate && !hidePricing ? ` @ ${money(l.labor_rate)}` : ''}{l.task_note ? ` · ${l.task_note}` : ''}</span>
                       {canWrite && <DeleteButton action={deleteJobLabor.bind(null, l.id)} confirm="Remove this labor entry?" iconOnly />}
                     </li>
                   ))}
@@ -810,7 +815,7 @@ async function CostSummary({ jobId, companyId, canWrite, labor, costs, siblings 
             {canWrite && (
               <div className="px-5 py-4 border-t border-gray-100 bg-gray-50">
                 <p className="text-xs font-medium text-gray-500 mb-2">Add labor that is not on a ticket</p>
-                <JobLaborForm action={addJobLabor.bind(null, jobId)} />
+                <JobLaborForm action={addJobLabor.bind(null, jobId)} hideRate={hidePricing} />
               </div>
             )}
           </>

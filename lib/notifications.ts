@@ -265,7 +265,7 @@ export async function notifyRepeatToolPurchase(
     .from('profiles')
     .select('id')
     .eq('company_id', companyId)
-    .in('role', ['owner', 'manager', 'shop_manager', 'construction_manager'])
+    .in('role', ['owner', 'manager', 'shop_manager', 'construction_manager', 'construction_superintendent'])
     .eq('is_active', true)
   const recipientIds = mgrs?.map((p: { id: string }) => p.id) ?? []
   if (recipientIds.length === 0) return

@@ -19,13 +19,23 @@ export const isLockedRole = (role: R) => isFieldRole(role) || isShopOnly(role)
 /** Accounting and HR are closed to these roles no matter what else is granted (the DQF access list included). */
 export const noAccountingOrHr = (role: R) => isLockedRole(role)
 
+/**
+ * Roles that see quotes and invoices WITHOUT money (Trae, 11/30/26: Construction Superintendent). They open every quote
+ * and invoice read-only: scope, lines, quantities and hours, but no unit prices, labor rates, markups or totals, and no
+ * priced PDFs. The same goes for the places those dollars are repeated: job Quotes / Invoices / Cost Summary tabs,
+ * Construction reports, the dashboard and hub "Invoiced" figures, sell prices on parts and field tickets, and Ask RPS.
+ * The database backs it up: policy deny_no_pricing_roles (migration construction_superintendent_role.sql).
+ */
+export const NO_PRICING_ROLES: readonly string[] = ['construction_superintendent']
+export const hidesPricing = (role: R) => NO_PRICING_ROLES.includes(role ?? '')
+
 /** Settings (every page under it, Personalize and Alerts included) is for owners, managers and admins only. */
-export const SETTINGS_ROLES: readonly string[] = ['owner', 'manager', 'construction_manager', 'construction_admin']
+export const SETTINGS_ROLES: readonly string[] = ['owner', 'manager', 'construction_manager', 'construction_superintendent', 'construction_admin']
 export const canUseSettings = (role: R) => SETTINGS_ROLES.includes(role ?? '')
 const under = (pathname: string, p: string) => pathname === p || pathname.startsWith(p + '/')
 
 /** Who may put a task on someone else's My Plate. Everyone can add to their own. */
-export const PLATE_ASSIGN_ROLES: readonly string[] = ['owner', 'manager', 'construction_manager', 'construction_admin', 'shop_manager']
+export const PLATE_ASSIGN_ROLES: readonly string[] = ['owner', 'manager', 'construction_manager', 'construction_superintendent', 'construction_admin', 'shop_manager']
 export const canAssignPlate = (role: R) => PLATE_ASSIGN_ROLES.includes(role ?? '')
 
 /** Forms section (surveys, test reports): service techs and construction techs, never mechanics or shop employees. */

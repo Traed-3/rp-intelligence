@@ -159,7 +159,9 @@ export function InvoicePreviewCard({ costs }: { costs: JobCosts }) {
 }
 
 /** Cost Summary: where the money went, line by line. */
-export function JobCostBreakdown({ costs, siblings, laborAction }: {
+export function JobCostBreakdown({ costs, siblings, laborAction, hidePricing }: {
+  /** The viewer does not see what we charge (lib/role-access.ts): cost stays, "Bills at" and labor rates go. */
+  hidePricing?: boolean
   costs: JobCosts
   siblings: SiblingPurchases
   /** rendered under the labor table (the manual labor form) */
@@ -173,7 +175,7 @@ export function JobCostBreakdown({ costs, siblings, laborAction }: {
         ) : (
           <div className="rp-table-wrap">
             <table className="rp-table">
-              <thead><tr><th className="px-5 py-2 text-left">Date</th><th className="px-3 py-2 text-left">Vendor</th><th className="px-3 py-2 text-left">What</th><th className="px-3 py-2 text-left">Paper</th><th className="px-3 py-2 text-right">Cost</th><th className="px-5 py-2 text-right">Bills at</th></tr></thead>
+              <thead><tr><th className="px-5 py-2 text-left">Date</th><th className="px-3 py-2 text-left">Vendor</th><th className="px-3 py-2 text-left">What</th><th className="px-3 py-2 text-left">Paper</th><th className="px-3 py-2 text-right">Cost</th>{!hidePricing && <th className="px-5 py-2 text-right">Bills at</th>}</tr></thead>
               <tbody>
                 {costs.materials.map((p) => {
                   const href = purchaseHref(p)
@@ -187,7 +189,7 @@ export function JobCostBreakdown({ costs, siblings, laborAction }: {
                       </td>
                       <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground">{SOURCE_LABEL[p.source]}{p.reference ? ` #${p.reference}` : ''}</td>
                       <td className="px-3 py-2.5 text-right tabular-nums text-muted-foreground">{p.amount == null ? '—' : money(p.amount)}</td>
-                      <td className="px-5 py-2.5 text-right tabular-nums text-foreground whitespace-nowrap">{p.billed == null ? '—' : <>{money(p.billed)} <span className="text-xs text-muted-foreground">+{Math.round(p.markupPct * 100)}%</span></>}</td>
+                      {!hidePricing && <td className="px-5 py-2.5 text-right tabular-nums text-foreground whitespace-nowrap">{p.billed == null ? '—' : <>{money(p.billed)} <span className="text-xs text-muted-foreground">+{Math.round(p.markupPct * 100)}%</span></>}</td>}
                     </tr>
                   )
                 })}
@@ -208,7 +210,7 @@ export function JobCostBreakdown({ costs, siblings, laborAction }: {
         ) : (
           <div className="rp-table-wrap">
             <table className="rp-table">
-              <thead><tr><th className="px-5 py-2 text-left">Date</th><th className="px-3 py-2 text-left">Kind</th><th className="px-3 py-2 text-left">Vendor</th><th className="px-3 py-2 text-left">What</th><th className="px-3 py-2 text-right">Cost</th><th className="px-5 py-2 text-right">Bills at</th></tr></thead>
+              <thead><tr><th className="px-5 py-2 text-left">Date</th><th className="px-3 py-2 text-left">Kind</th><th className="px-3 py-2 text-left">Vendor</th><th className="px-3 py-2 text-left">What</th><th className="px-3 py-2 text-right">Cost</th>{!hidePricing && <th className="px-5 py-2 text-right">Bills at</th>}</tr></thead>
               <tbody>
                 {costs.others.map((p) => {
                   const href = purchaseHref(p)
@@ -222,7 +224,7 @@ export function JobCostBreakdown({ costs, siblings, laborAction }: {
                         {p.notes.map((n) => <div key={n} className="text-xs text-warning">{n}</div>)}
                       </td>
                       <td className="px-3 py-2.5 text-right tabular-nums text-muted-foreground">{p.amount == null ? '—' : money(p.amount)}</td>
-                      <td className="px-5 py-2.5 text-right tabular-nums text-foreground whitespace-nowrap">{p.billed == null ? '—' : <>{money(p.billed)} <span className="text-xs text-muted-foreground">+{Math.round(p.markupPct * 100)}%</span></>}</td>
+                      {!hidePricing && <td className="px-5 py-2.5 text-right tabular-nums text-foreground whitespace-nowrap">{p.billed == null ? '—' : <>{money(p.billed)} <span className="text-xs text-muted-foreground">+{Math.round(p.markupPct * 100)}%</span></>}</td>}
                     </tr>
                   )
                 })}
@@ -236,14 +238,14 @@ export function JobCostBreakdown({ costs, siblings, laborAction }: {
         flush
         title={`Labor (${costs.laborHours} man-hours)`}
         hint="On-site hours from the crew's field tickets and daily updates, plus anything logged below."
-        action={<span className="text-sm font-semibold text-foreground tabular-nums">{money(costs.laborCost)}</span>}
+        action={hidePricing ? undefined : <span className="text-sm font-semibold text-foreground tabular-nums">{money(costs.laborCost)}</span>}
       >
         {costs.labor.length === 0 ? (
           <p className="px-5 py-6 text-sm text-muted-foreground">No field ticket, daily update or labor entry with hours on this job yet.</p>
         ) : (
           <div className="rp-table-wrap">
             <table className="rp-table">
-              <thead><tr><th className="px-5 py-2 text-left">Date</th><th className="px-3 py-2 text-left">Who</th><th className="px-3 py-2 text-left">From</th><th className="px-3 py-2 text-right">Man-hours</th><th className="px-3 py-2 text-right">Rate</th><th className="px-5 py-2 text-right">Bills at</th></tr></thead>
+              <thead><tr><th className="px-5 py-2 text-left">Date</th><th className="px-3 py-2 text-left">Who</th><th className="px-3 py-2 text-left">From</th><th className="px-3 py-2 text-right">Man-hours</th>{!hidePricing && <><th className="px-3 py-2 text-right">Rate</th><th className="px-5 py-2 text-right">Bills at</th></>}</tr></thead>
               <tbody>
                 {costs.labor.map((l, i) => (
                   <tr key={`${l.date}-${i}`}>
@@ -251,8 +253,8 @@ export function JobCostBreakdown({ costs, siblings, laborAction }: {
                     <td className="px-3 py-2.5 text-foreground">{l.who}{l.note && <div className="text-xs text-muted-foreground">{l.note}</div>}</td>
                     <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground">{l.source}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums text-foreground">{l.manHours}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums text-muted-foreground">{l.rate ? money(l.rate) : '—'}</td>
-                    <td className="px-5 py-2.5 text-right tabular-nums text-foreground">{money(l.cost)}</td>
+                    {!hidePricing && <><td className="px-3 py-2.5 text-right tabular-nums text-muted-foreground">{l.rate ? money(l.rate) : '—'}</td>
+                    <td className="px-5 py-2.5 text-right tabular-nums text-foreground">{money(l.cost)}</td></>}
                   </tr>
                 ))}
               </tbody>

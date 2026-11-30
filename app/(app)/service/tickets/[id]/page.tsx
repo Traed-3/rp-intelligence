@@ -4,7 +4,7 @@ import { FileText, Receipt } from 'lucide-react'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { canWriteServiceTickets } from '@/lib/service-tickets'
-import { noAccountingOrHr } from '@/lib/role-access'
+import { noAccountingOrHr, hidesPricing } from '@/lib/role-access'
 import { loadTicket } from '@/lib/service-ticket-data'
 import { TicketForm } from '@/components/svc/ticket-form'
 import { Button } from '@/components/ui/button'
@@ -16,11 +16,11 @@ export default async function ServiceTicketDetailPage({ params }: { params: Prom
   const { data: { user } } = await supabase.auth.getUser()
   const admin = createAdminClient()
   const { data: profile } = await admin.from('profiles').select('id, company_id, role').eq('id', user!.id).single()
-  const data = await loadTicket(id, profile!.company_id, { hideSell: noAccountingOrHr(profile?.role) })
+  const data = await loadTicket(id, profile!.company_id, { hideSell: noAccountingOrHr(profile?.role) || hidesPricing(profile?.role) })
   if (!data) notFound()
   const canWrite = canWriteServiceTickets(profile?.role)
   const t = data.ticket
-  const canInvoice = canWrite && !noAccountingOrHr(profile?.role)   // techs and mechanics fill out tickets; the office turns them into invoices
+  const canInvoice = canWrite && !noAccountingOrHr(profile?.role) && !hidesPricing(profile?.role)   // techs and mechanics fill out tickets; the office turns them into invoices
   const readyToInvoice = canInvoice && !data.invoice && ['complete', 'signed'].includes(t.status)
 
   return (

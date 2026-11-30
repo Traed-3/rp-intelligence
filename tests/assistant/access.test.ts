@@ -11,7 +11,7 @@ import type { AssistantCtx } from '@/lib/assistant/types'
 // for every role in Settings → Users, so a change to the role rules can never quietly open a back door here.
 
 const ROLES = ['owner', 'manager', 'shop_manager', 'shop_employee', 'mechanic', 'service_tech', 'construction_tech',
-  'construction_manager', 'construction_admin', 'parts_manager', 'office_staff', 'viewer']
+  'construction_manager', 'construction_superintendent', 'construction_admin', 'parts_manager', 'office_staff', 'viewer']
 
 const who = (role: string, extra: Partial<AssistantWho> = {}): AssistantWho =>
   ({ userId: '00000000-0000-0000-0000-000000000001', role, blockedModules: [], complianceGranted: false, ...extra })
