@@ -258,7 +258,7 @@ export class FakeGmail {
       const code = q.match(/(?:^|\s)l:(\^ss_[a-z]{2})/)?.[1]
       const kind = code ? Object.entries(STAR_CODES).find(([, c]) => c === code)?.[0] ?? 'none' : /(?:^|\s)has:[a-z]+-[a-z]+/.test(q) ? 'none' : undefined
       const pool = (q.includes('-in:drafts') ? vis.filter(x => !x.labelIds.includes('DRAFT')) : vis)
-        .filter(x => !kind || (x.labelIds.includes('STARRED') && (x.star ?? 'yellow-star') === kind))
+        .filter(x => !kind || (x.labelIds.includes('STARRED') && (x.star ?? 'blue-star') === kind))   // Gmail's plain star is the blue one
       const hit = q.includes('in:inbox') && !q.includes('-in:inbox') ? pool.filter(x => x.labelIds.includes('INBOX')) : !words.length ? pool : pool.filter(x => words.every(w => (x.subject + ' ' + x.body + ' ' + x.from).toLowerCase().includes(w)))
       return ok({ messages: hit.map(x => ({ id: x.id })) })
     }

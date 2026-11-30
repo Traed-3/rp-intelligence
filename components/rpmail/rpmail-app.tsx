@@ -49,11 +49,11 @@ type View = { kind: 'dash' } | { kind: 'box'; id: string } | { kind: 'search' }
 export const ZONE_NAMES: Record<string, string> = { 'America/New_York': 'Eastern', 'America/Chicago': 'Central', 'America/Denver': 'Mountain', 'America/Phoenix': 'Arizona', 'America/Los_Angeles': 'Pacific', 'America/Anchorage': 'Alaska', 'Pacific/Honolulu': 'Hawaii' }
 /** Which list a set of rows belongs to, so a list for another mailbox or filter is never shown under the wrong heading. */
 // Gmail's stars and marks, drawn the way Gmail draws them (Trae, 11/30/26). `mark` is the sign on a coloured square;
-// without one it is a star in that colour. A plain star is the yellow one.
+// without one it is a star in that colour. Gmail's plain star is now the blue one (Settings → Stars puts it first).
 const STAR_LOOK: Record<string, { name: string; bg: string; fg?: string; mark?: string }> = {
-  'yellow-star': { name: 'Yellow star', bg: '#f4b400' }, 'orange-star': { name: 'Orange star', bg: '#e8710a' },
-  'red-star': { name: 'Red star', bg: '#d93025' }, 'purple-star': { name: 'Purple star', bg: '#a142f4' },
-  'blue-star': { name: 'Blue star', bg: '#4c6ef5' }, 'green-star': { name: 'Green star', bg: '#1e8e3e' },
+  'yellow-star': { name: 'Yellow star', bg: '#f4b400' }, 'orange-star': { name: 'Orange star', bg: '#f6a31b' },
+  'red-star': { name: 'Red star', bg: '#e1592f' }, 'purple-star': { name: 'Purple star', bg: '#a142f4' },
+  'blue-star': { name: 'Blue star', bg: '#4285f4' }, 'green-star': { name: 'Green star', bg: '#1e8e3e' },
   'red-bang': { name: 'Red exclamation mark', bg: '#f28b82', fg: '#a50e0e', mark: '!' },
   'orange-guillemet': { name: 'Orange double arrow', bg: '#fbbc04', fg: '#7a4100', mark: '»' },
   'yellow-bang': { name: 'Yellow exclamation mark', bg: '#fdd663', fg: '#5c4400', mark: '!' },
@@ -61,11 +61,11 @@ const STAR_LOOK: Record<string, { name: string; bg: string; fg?: string; mark?: 
   'blue-info': { name: 'Blue information mark', bg: '#4285f4', fg: '#ffffff', mark: 'i' },
   'purple-question': { name: 'Purple question mark', bg: '#b07cf0', fg: '#3b0a6e', mark: '?' },
 }
-const starName = (m: { starred: boolean; star?: string }) => !m.starred ? 'No star' : STAR_LOOK[m.star ?? 'yellow-star']?.name ?? 'Star'
+const starName = (m: { starred: boolean; star?: string }) => !m.starred ? 'No star' : STAR_LOOK[m.star ?? 'blue-star']?.name ?? 'Star'
 /** The star or mark a message carries in Gmail, or an empty star. */
 function StarMark({ m, className }: { m: { starred: boolean; star?: string }; className?: string }) {
   if (!m.starred) return <Star className={cn('size-4', className)} />
-  const k = STAR_LOOK[m.star ?? 'yellow-star'] ?? STAR_LOOK['yellow-star']
+  const k = STAR_LOOK[m.star ?? 'blue-star'] ?? STAR_LOOK['blue-star']
   if (!k.mark) return <Star className={cn('size-4', className)} style={{ color: k.bg, fill: k.bg }} />
   return <span aria-hidden className={cn('inline-flex size-4 shrink-0 items-center justify-center rounded-[3px] text-[11px] font-bold leading-none', className)} style={{ background: k.bg, color: k.fg }}>{k.mark}</span>
 }

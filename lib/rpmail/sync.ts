@@ -181,17 +181,21 @@ async function loadFound(box: Mailbox, ids: string[], until: number): Promise<{ 
   return { tried, slowed }
 }
 
-/** Gmail's twelve stars and marks, in Gmail's own order (Settings → Stars). A plain star is the yellow one. */
-export const STAR_KINDS = ['yellow-star', 'orange-star', 'red-star', 'purple-star', 'blue-star', 'green-star',
+/** Gmail's twelve stars and marks, in Gmail's own order (Settings → Stars). Gmail's plain star is now the blue one. */
+export const STAR_KINDS = ['blue-star', 'orange-star', 'red-star', 'purple-star', 'yellow-star', 'green-star',
   'red-bang', 'orange-guillemet', 'yellow-bang', 'green-check', 'blue-info', 'purple-question'] as const
+/** What RPMail shows for a starred message with no other star or mark: Gmail's plain star. */
+export const PLAIN_STAR: StarKind = 'blue-star'
 export type StarKind = typeof STAR_KINDS[number]
 /**
  * How another program asks Gmail's search for each one. Gmail's own search box takes the names (has:purple-question),
  * but a program asking through Gmail's API gets nothing back for those; it has to use Gmail's inner codes instead
- * (live, 11/30/26: has:… found no stars at all on the Construction mailbox).
+ * (live, 11/30/26: has:… found no stars at all on the Construction mailbox). Checked one by one against Gmail on the
+ * Construction mailbox: Gmail now puts the blue star first and the yellow one fifth, and the codes follow that order,
+ * so ^ss_sy is the blue star and ^ss_sb the yellow one (the other ten match their names).
  */
 export const STAR_CODES: Record<StarKind, string> = {
-  'yellow-star': '^ss_sy', 'orange-star': '^ss_so', 'red-star': '^ss_sr', 'purple-star': '^ss_sp', 'blue-star': '^ss_sb', 'green-star': '^ss_sg',
+  'blue-star': '^ss_sy', 'orange-star': '^ss_so', 'red-star': '^ss_sr', 'purple-star': '^ss_sp', 'yellow-star': '^ss_sb', 'green-star': '^ss_sg',
   'red-bang': '^ss_cr', 'orange-guillemet': '^ss_co', 'yellow-bang': '^ss_cy', 'green-check': '^ss_cg', 'blue-info': '^ss_cb', 'purple-question': '^ss_cp',
 }
 const STARS_EVERY = 3 * 60_000
