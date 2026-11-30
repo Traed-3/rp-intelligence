@@ -11,7 +11,8 @@ import {
 } from '@/lib/permits'
 import { PermitStatusSelect } from '@/components/construction/permit-status-select'
 import { PermitRequirementSelect } from '@/components/construction/permit-requirement-select'
-import { updatePermitStatus, setPermitRequirement, closePermit } from './actions'
+import { updatePermitStatus, setPermitRequirement, closePermit, savePermitNotes } from './actions'
+import { PermitNotesButton } from '@/components/construction/permit-notes-button'
 import { ClosePermitButton } from '@/components/construction/close-permit-button'
 import { FileCheck2, MapPin, LayoutList, Hourglass, ClipboardCheck, CheckCircle2, AlertTriangle } from 'lucide-react'
 
@@ -152,7 +153,12 @@ export default async function PermitBoardPage({ searchParams }: { searchParams: 
   )
   const closeCell = (p: EnrichedPermit) => canWrite ? (
     <td className="px-3 py-2.5 text-right whitespace-nowrap">
-      <ClosePermitButton compact label={`${p.site?.site_number ?? ''} ${p.permit_type}`.trim()} action={closePermit.bind(null, p.id)} />
+      <span className="inline-flex items-center gap-1.5">
+        <PermitNotesButton compact label={`${p.site?.site_number ?? ''} ${p.permit_type}`.trim()} notes={p.notes} action={savePermitNotes.bind(null, p.id)} />
+        {p.status !== 'Complete' && (
+          <ClosePermitButton compact label={`${p.site?.site_number ?? ''} ${p.permit_type}`.trim()} action={closePermit.bind(null, p.id)} />
+        )}
+      </span>
     </td>
   ) : null
   const closeTh = canWrite ? <th className={th}><span className="sr-only">Close</span></th> : null
@@ -341,6 +347,7 @@ export default async function PermitBoardPage({ searchParams }: { searchParams: 
               <th className={`${th} hidden lg:table-cell`}>Pulled By</th>
               <th className={th}>Completed</th>
               <th className={th}>Status</th>
+              {closeTh}
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-50">
@@ -353,6 +360,7 @@ export default async function PermitBoardPage({ searchParams }: { searchParams: 
                 <td className={`${td} hidden lg:table-cell`}>{p.pulled_by}</td>
                 <td className={`${td} whitespace-nowrap`}>{fmtDate(p.date_completed as string | null)}</td>
                 {statusCell(p)}
+                {closeCell(p)}
               </ClickableRow>
             ))}
           </tbody>
@@ -360,7 +368,7 @@ export default async function PermitBoardPage({ searchParams }: { searchParams: 
       )}
 
       <p className="text-xs text-gray-400 mt-3">
-        Due Date is always the scheduled work date minus 28 days. Changing a status writes a dated entry to the permit’s history. Completed permits drop out of every alert. Use Close on any row to mark a permit Complete by hand.
+        Due Date is always the scheduled work date minus 28 days. Changing a status writes a dated entry to the permit’s history. Completed permits drop out of every alert. Use Notes on any row to add or fix a permit’s notes, and Close to mark it Complete by hand.
       </p>
     </div>
   )
