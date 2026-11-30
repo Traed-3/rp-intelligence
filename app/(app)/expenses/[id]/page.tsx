@@ -75,6 +75,7 @@ export default async function ExpenseDetailPage({ params }: { params: Promise<{ 
             <Row label="What it was">{expense.description}</Row>
             <Row label="Vendor">{expense.vendor}</Row>
             <Row label="Paid with">{[expense.payment_method_code, expense.card_last4 ? `card …${expense.card_last4}` : null].filter(Boolean).join(' · ')}</Row>
+            {expense.is_fuel && <Row label="Fuel">{[expense.gallons != null ? `${Number(expense.gallons).toFixed(2)} gal` : null, expense.odometer != null ? `${Number(expense.odometer).toLocaleString()} miles` : null, expense.oil_level != null ? `oil level ${expense.oil_level}` : null].filter(Boolean).join(' · ') || 'Fuel receipt'}</Row>}
             <Row label="Notes">{expense.notes}</Row>
             {expense.repair_tickets && (
               <Row label="Repair ticket">
