@@ -367,3 +367,46 @@ export async function closePermit(permitId: string, _state: ActionState, formDat
   revalidatePath('/construction')
   return null
 }
+
+// ── Update a permit's notes ──
+// `add` appends one dated line ("11/30/26 Trae Dodson: …"); `notes` is the full
+// text as edited in the box (so old lines can be fixed or removed). Either or
+// both may change. Every save writes a history entry.
+export async function savePermitNotes(permitId: string, _state: ActionState, formData: FormData): Promise<ActionState> {
+  const profile = await getProfile()
+  if (!profile) return { error: 'Not authenticated.' }
+  if (!canWriteConstruction(profile)) return { error: 'No permission.' }
+
+  const admin = createAdminClient()
+  const { data: permit } = await admin.from('con_permits')
+    .select('id, project_id, status, notes')
+    .eq('id', permitId).eq('company_id', profile.company_id).single()
+  if (!permit) return { error: 'Permit not found.' }
+
+  const edited = ((formData.get('notes') as string | null) ?? '').replace(/\r\n/g, '\n').replace(/\s+$/, '')
+  const add = str(formData.get('add'))
+  const before = (permit.notes ?? '').replace(/\s+$/, '')
+
+  let next = edited
+  if (add) {
+    const t = new Date()
+    const stamp = `${t.getMonth() + 1}/${t.getDate()}/${String(t.getFullYear()).slice(2)}`
+    const line = `${stamp} ${profile.full_name || 'staff'}: ${add.replace(/\s+/g, ' ')}`
+    next = next ? `${next}\n${line}` : line
+  }
+  if (next === before) return null // nothing changed
+
+  const { error } = await admin.from('con_permits')
+    .update({ notes: next || null })
+    .eq('id', permitId).eq('company_id', profile.company_id)
+  if (error) return { error: error.message }
+
+  const editedOld = edited !== before
+  await logEvent(admin, profile, permitId, permit.status, permit.status,
+    add ? `note added: ${add}${editedOld ? ' (and notes edited)' : ''}` : 'notes edited')
+
+  const { data: proj } = await admin.from('con_permit_projects').select('site_id').eq('id', permit.project_id).single()
+  if (proj?.site_id) revalidatePath(`/construction/permits/sites/${proj.site_id}`)
+  revalidatePath('/construction/permits')
+  return null
+}
