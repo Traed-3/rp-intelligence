@@ -1,4 +1,6 @@
 import Link from 'next/link'
+import { TriangleAlert, Hourglass } from '@/components/icons/solar'
+import { TitleIcon } from '@/components/ui/title-icon'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { GeneralTimeForm } from './general-time-form'
@@ -62,13 +64,13 @@ export default async function GeneralTimePage() {
     <div className="min-h-screen p-6">
       <div className="max-w-sm mx-auto">
         <div className="mb-6 flex items-center justify-between">
-          <h1 className="rp-title">Log Shop Time</h1>
+          <h1 className="rp-title"><TitleIcon icon={Hourglass} tone="info" />Log Shop Time</h1>
           <Link href="/shop" className="text-sm text-blue-600">← Shop</Link>
         </div>
 
         {!isClockedIn && (
-          <div className="mb-4 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800">
-            ⚠️ You are not clocked in. Clock in first.
+          <div className="mb-4 flex items-start gap-2 rounded-xl bg-warning-soft border border-warning/25 px-4 py-3 text-sm text-warning">
+            <TriangleAlert className="size-5 shrink-0" aria-hidden />You are not clocked in. Clock in first.
           </div>
         )}
 

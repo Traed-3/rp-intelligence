@@ -1,21 +1,23 @@
 import { createAdminClient } from '@/lib/supabase/admin'
+import { TriangleAlert, SlidersHorizontal } from '@/components/icons/solar'
+import { TitleIcon } from '@/components/ui/title-icon'
 import { createClient } from '@/lib/supabase/server'
 import { StatusSelector } from './status-selector'
 import { updateStatus } from '../actions'
 
 const STATUS_OPTIONS = [
-  { value: 'at_shop',             label: 'At Shop',             icon: '🏭' },
-  { value: 'working_on_ticket',   label: 'Working on Ticket',   icon: '🔧' },
-  { value: 'waiting_parts',       label: 'Waiting on Parts',    icon: '⏳' },
-  { value: 'parts_run',           label: 'Parts Run',           icon: '🚗' },
-  { value: 'cleaning_shop',       label: 'Cleaning Shop',       icon: '🧹' },
-  { value: 'helping_employee',    label: 'Helping Employee',    icon: '👥' },
-  { value: 'general_maintenance', label: 'General Maintenance', icon: '⚙️' },
-  { value: 'break',               label: 'Break',               icon: '☕' },
-  { value: 'lunch',               label: 'Lunch',               icon: '🍽️' },
-  { value: 'meeting',             label: 'Meeting',             icon: '📋' },
-  { value: 'off_site',            label: 'Off Site',            icon: '📍' },
-  { value: 'other',               label: 'Other',               icon: '•' },
+  { value: 'at_shop',             label: 'At Shop' },
+  { value: 'working_on_ticket',   label: 'Working on Ticket' },
+  { value: 'waiting_parts',       label: 'Waiting on Parts' },
+  { value: 'parts_run',           label: 'Parts Run' },
+  { value: 'cleaning_shop',       label: 'Cleaning Shop' },
+  { value: 'helping_employee',    label: 'Helping Employee' },
+  { value: 'general_maintenance', label: 'General Maintenance' },
+  { value: 'break',               label: 'Break' },
+  { value: 'lunch',               label: 'Lunch' },
+  { value: 'meeting',             label: 'Meeting' },
+  { value: 'off_site',            label: 'Off Site' },
+  { value: 'other',               label: 'Other' },
 ]
 
 export default async function StatusPage() {
@@ -47,13 +49,13 @@ export default async function StatusPage() {
     <div className="min-h-screen p-6">
       <div className="max-w-sm mx-auto">
         <div className="mb-6 flex items-center justify-between">
-          <h1 className="rp-title">Set Status</h1>
+          <h1 className="rp-title"><TitleIcon icon={SlidersHorizontal} tone="info" />Set Status</h1>
           <a href="/shop/clock" className="text-sm text-blue-600">← Clock</a>
         </div>
 
         {!isClockedIn && (
-          <div className="mb-4 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800">
-            ⚠️ You are not clocked in. Clock in first to set your status.
+          <div className="mb-4 flex items-start gap-2 rounded-xl bg-warning-soft border border-warning/25 px-4 py-3 text-sm text-warning">
+            <TriangleAlert className="size-5 shrink-0" aria-hidden />You are not clocked in. Clock in first to set your status.
           </div>
         )}
 

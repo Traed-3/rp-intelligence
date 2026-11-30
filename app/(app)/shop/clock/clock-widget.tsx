@@ -123,13 +123,9 @@ export function ClockWidget({
       <button
         onClick={handleAction}
         disabled={isPending}
-        className={`mt-8 w-full py-5 rounded-2xl text-xl font-bold transition-all disabled:opacity-60 ${
-          isClockedIn
-            ? 'bg-red-500 hover:bg-red-600 text-white'
-            : 'bg-green-500 hover:bg-green-600 text-white'
-        }`}
+        className={`rp-round-button mt-8 w-full py-5 rounded-2xl text-xl font-bold disabled:opacity-60 ${isClockedIn ? 'rp-round-red' : 'rp-round-green'}`}
       >
-        {isPending ? '…' : isClockedIn ? '🔴  Clock Out' : '🟢  Clock In'}
+        {isPending ? '…' : isClockedIn ? 'Clock Out' : 'Clock In'}
       </button>
 
       <p className="text-xs text-gray-400 mt-3">

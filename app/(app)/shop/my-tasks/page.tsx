@@ -1,4 +1,6 @@
 import Link from 'next/link'
+import { TriangleAlert, ClipboardList } from '@/components/icons/solar'
+import { TitleIcon } from '@/components/ui/title-icon'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { TicketStatusBadge, PriorityBadge } from '@/components/tickets/ticket-badges'
@@ -61,13 +63,13 @@ export default async function MyTasksPage() {
     <div className="min-h-screen p-6">
       <div className="max-w-sm mx-auto">
         <div className="mb-6 flex items-center justify-between">
-          <h1 className="rp-title">My Tasks</h1>
+          <h1 className="rp-title"><TitleIcon icon={ClipboardList} tone="info" />My Tasks</h1>
           <Link href="/shop/clock" className="text-sm text-blue-600">← Clock</Link>
         </div>
 
         {!isClockedIn && (
-          <div className="mb-4 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800">
-            ⚠️ Clock in for your shift first before clocking in to a ticket.
+          <div className="mb-4 flex items-start gap-2 rounded-xl bg-warning-soft border border-warning/25 px-4 py-3 text-sm text-warning">
+            <TriangleAlert className="size-5 shrink-0" aria-hidden />Clock in for your shift first before clocking in to a ticket.
           </div>
         )}
 
@@ -112,8 +114,8 @@ export default async function MyTasksPage() {
                   </div>
 
                   {isActiveOnThis && (
-                    <p className="text-xs text-green-700 font-semibold mt-2">
-                      🟢 You are clocked in to this ticket
+                    <p className="text-xs text-success font-semibold mt-2 flex items-center gap-1.5">
+                      <span aria-hidden className="size-2 rounded-full bg-[var(--status-ok)]" />You are clocked in to this ticket
                     </p>
                   )}
                 </div>
