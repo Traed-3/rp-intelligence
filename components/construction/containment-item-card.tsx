@@ -69,7 +69,7 @@ export function ContainmentItemCard({ item, state, locked, saveAction, deleteAct
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div><label className={lbl}>Test method</label><Choice name="method" value={method} set={d((v: string) => { setMethod(v as typeof method); setThreshold(thresholdFor(state, kind, v)) })} opts={METHODS.filter(m => state !== 'MD' || m.value !== 'pressure').map(m => ({ value: m.value, label: m.label }))} locked={locked} /></div>
-          <div><label className={lbl}>Construction</label><Choice name="construction" value={construction} set={d(setConstruction)} opts={[{ value: 'sw', label: 'Single-wall' }, { value: 'dw', label: 'Double-wall' }]} locked={locked} /></div>
+          {state === 'MD' && <div><label className={lbl}>Construction</label><Choice name="construction" value={construction} set={d(setConstruction)} opts={[{ value: 'sw', label: 'Single-wall' }, { value: 'dw', label: 'Double-wall' }]} locked={locked} /></div>}
         </div>
 
         {/* What each state's form asks about the item itself */}
@@ -100,7 +100,7 @@ export function ContainmentItemCard({ item, state, locked, saveAction, deleteAct
             <div><label className={lbl}>End time</label><div className="flex gap-1"><input name="end_time" defaultValue={item.end_time ?? ''} disabled={locked} onChange={() => setDirty(true)} placeholder="11:00 AM" className={inp} id={`et-${item.id}`} />{!locked && <button type="button" onClick={() => { const el = document.getElementById(`et-${item.id}`) as HTMLInputElement; el.value = nowTime(); setDirty(true) }} className="px-2 rounded-lg border border-gray-300 text-xs">Now</button>}</div></div>
             <div><label className={lbl}>End reading</label><input name="end_reading" value={endReading} disabled={locked} onChange={e => d(setEndReading)(e.target.value)} placeholder={method === 'vacuum' ? '30" WC' : '22"'} className={inp} /></div>
             <div><label className={lbl}>Change {autoChange && !change ? <span className="text-gray-400">(auto: {autoChange})</span> : null}</label><input name="level_change" value={change} disabled={locked} onChange={e => d(setChange)(e.target.value)} placeholder={autoChange ?? '0'} className={inp} /></div>
-            {state !== 'MD' && <div><label className={lbl}>Pass/fail threshold</label><input name="threshold" value={threshold} disabled={locked} onChange={e => d(setThreshold)(e.target.value)} className={inp} /></div>}
+            <input type="hidden" name="threshold" value={threshold} />
           </div>
         </div>
 

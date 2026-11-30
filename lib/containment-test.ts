@@ -6,16 +6,18 @@
  * PURE module: option lists, labels, state detection and the shapes the form, the PDF and the actions share.
  */
 
-export type TestState = 'MD' | 'VA' | 'WV'
+/** A site's two-letter state. Maryland prints on the MDE form; every other state prints on the RPS hydro form. */
+export type TestState = string
 export type ItemKind = 'spill_bucket' | 'stage1_bucket' | 'udc' | 'stp' | 'tank_top' | 'transition' | 'vent_riser' | 'other'
 export type YNA = 'yes' | 'no' | 'na'
 
-export const STATES: { value: TestState; label: string; agency: string; form: string }[] = [
+/** The two forms. `state` on a test is the site's real two-letter state ('XX' when it could not be told and the tech picked the RPS form). */
+export const FORMS: { value: 'MD' | 'OTHER'; label: string; agency: string; form: string }[] = [
   { value: 'MD', label: 'Maryland', agency: 'MDE', form: 'MDE Catchment Basin and Containment Sump Test Report' },
-  { value: 'VA', label: 'Virginia', agency: 'RPS hydro', form: 'RPS Hydro Testing Report Form' },
-  { value: 'WV', label: 'West Virginia', agency: 'RPS hydro', form: 'RPS Hydro Testing Report Form' },
+  { value: 'OTHER', label: 'Any other state', agency: 'RPS hydro', form: 'RPS Hydro Testing Report Form' },
 ]
-export const stateInfo = (s: string | null | undefined) => STATES.find(x => x.value === s) ?? STATES[1]
+export const isMd = (s: string | null | undefined) => s === 'MD'
+export const stateInfo = (s: string | null | undefined) => (isMd(s) ? FORMS[0] : FORMS[1])
 
 /** Every bucket/sump kind the three forms name (MDE lists them all; VA/WV group them into bucket vs sump). */
 export const ITEM_KINDS: { value: ItemKind; label: string; group: 'bucket' | 'sump'; numbers: string[] }[] = [
@@ -34,7 +36,7 @@ export const isBucket = (k: string | null | undefined) => kindInfo(k).group === 
 export const METHODS = [{ value: 'hydrostatic', label: 'Hydrostatic' }, { value: 'vacuum', label: 'Vacuum' }, { value: 'pressure', label: 'Pressure' }, { value: 'other', label: 'Other' }] as const
 export const METHOD_BY = [{ value: 'manufacturer', label: 'Manufacturer' }, { value: 'industry', label: 'Industry standard (PEI RP1200)' }, { value: 'other', label: 'Other' }] as const
 export const REASONS = [{ value: 'routine', label: 'Required routine test' }, { value: 'suspected', label: 'Suspected release' }, { value: 'install', label: 'Installation / repair' }, { value: 'other', label: 'Other' }] as const
-export const CERT_TYPES: Record<TestState, { value: string; label: string }[]> = {
+export const CERT_TYPES: Record<'MD' | 'VA' | 'WV', { value: string; label: string }[]> = {
   MD: [{ value: 'mde_tech', label: 'MDE Technician' }, { value: 'mde_inspector', label: 'MDE Inspector' }, { value: 'precision', label: 'Precision Tester' }],
   VA: [{ value: 'tester', label: 'Tester' }],
   WV: [{ value: 'wvdep', label: 'WVDEP Certified Worker' }],
@@ -73,8 +75,7 @@ export const HEADER_TEXT_FIELDS = ['site_number', 'facility_name', 'facility_id'
 
 /** The state-specific pass/fail rule printed next to the readings (and used to suggest a result). */
 export function thresholdFor(state: TestState, kind: ItemKind, method: string | null): string {
-  if (method === 'vacuum' || method === 'pressure') return state === 'WV' ? 'No loss' : (state === 'VA' && isBucket(kind) ? 'Hold 26" WC 1 min (SW) / 12" WC (DW)' : 'No change')
-  return '1/8"'
+  return method === 'vacuum' || method === 'pressure' ? 'No change' : '1/8"'
 }
 /** What the tech is told on screen for the fill level before the clock starts. */
 export function fillRule(state: TestState, kind: ItemKind): string {
@@ -93,23 +94,32 @@ export function computeChange(start: string | null | undefined, end: string | nu
   return `${d}${unit ? (unit === '"' ? '"' : ' ' + unit) : ''}`
 }
 
-const STATE_NAMES: [RegExp, TestState][] = [[/\bwest\s+virginia\b/i, 'WV'], [/\bmaryland\b/i, 'MD'], [/\bvirginia\b/i, 'VA']]
-/** Picks MD / VA / WV from a site's state column, its address text, or its ZIP. Null when nothing says. */
+const STATE_NAMES: [RegExp, TestState][] = [[/\bwest\s+virginia\b/i, 'WV'], [/\bmaryland\b/i, 'MD'], [/\bvirginia\b/i, 'VA'], [/\bpennsylvania\b/i, 'PA'], [/\bdelaware\b/i, 'DE'], [/\bnew\s+jersey\b/i, 'NJ'], [/\bnew\s+york\b/i, 'NY'], [/\bnorth\s+carolina\b/i, 'NC'], [/\b(district\s+of\s+columbia|washington,?\s+d\.?c\.?)\b/i, 'DC']]
+const US = new Set('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' '))
+/** The site's two-letter state from its state column, its address text, or its ZIP. Null when nothing says. */
 export function detectState(input: { state?: string | null; address?: string | null; zip?: string | null }): TestState | null {
   const st = (input.state ?? '').trim().toUpperCase()
-  if (st === 'MD' || st === 'VA' || st === 'WV') return st
+  if (US.has(st)) return st
   if (st) { for (const [re, v] of STATE_NAMES) if (re.test(st)) return v }
   const addr = input.address ?? ''
-  const abbr = addr.match(/(?:,|\s)\s*(MD|VA|WV)\.?\s*(?:\d{5}(?:-\d{4})?)?\s*$/i) ?? addr.match(/[,\s](MD|VA|WV)[,\s]+\d{5}/i)
-  if (abbr) return abbr[1].toUpperCase() as TestState
-  for (const [re, v] of STATE_NAMES) if (re.test(addr)) return v
+  // A ZIP settles it first, so a street type in front of it ("5 Oak Ct, 21701") is never read as a state.
   const zip = (input.zip ?? addr.match(/\b(\d{5})(?:-\d{4})?\s*$/)?.[1] ?? '').slice(0, 3)
   const z = Number(zip)
   if (zip.length === 3 && !Number.isNaN(z)) {
+    if (z === 200 || (z >= 202 && z <= 205)) return 'DC'
     if (z >= 206 && z <= 219) return 'MD'
     if (z === 201 || (z >= 220 && z <= 246)) return 'VA'
     if (z >= 247 && z <= 268) return 'WV'
+    if (z >= 150 && z <= 196) return 'PA'
+    if (z >= 197 && z <= 199) return 'DE'
+    if (z >= 70 && z <= 89) return 'NJ'
+    if (z >= 270 && z <= 289) return 'NC'
   }
+  // "…, MD 21225" or "… MD, 21225", then "…, MD" at the end, then a bare trailing MD/VA/WV/DC. Any other bare two letters
+  // at the end are left alone: "Ct" and "La" are street types, not Connecticut and Louisiana.
+  const abbr = addr.match(/[,\s]([A-Za-z]{2})\.?[,\s]+\d{5}(?:-\d{4})?\s*$/) ?? addr.match(/,\s*([A-Za-z]{2})\.?\s*$/) ?? addr.match(/\s(MD|VA|WV|DC)\.?\s*$/i)
+  if (abbr && US.has(abbr[1].toUpperCase())) return abbr[1].toUpperCase()
+  for (const [re, v] of STATE_NAMES) if (re.test(addr)) return v
   return null
 }
 
