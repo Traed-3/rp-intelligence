@@ -336,15 +336,20 @@ export async function undoMove(who: Me, p: { move?: unknown }) {
   if (!mv) throw new UserError('That move is not on your list.')
   if (mv.undone) throw new UserError('That one was already put back.')
   const box = await mailboxFor(who, mv.mailbox_id)
-  const t = `threads/${mv.thread_id}`
+  const t = `threads/${mv.thread_id}`, one = `messages/${mv.gmail_id}`
   const back = mv.from_place === 'Inbox' ? ['INBOX'] : []
-  if (mv.to_place === 'Trash') {
-    await gmail(box.id, `${t}/untrash`, { method: 'POST' })
-    if (back.length) await gmail(box.id, `${t}/modify`, { method: 'POST', body: { addLabelIds: back } })
-  } else if (mv.to_place === 'Spam') await gmail(box.id, `${t}/modify`, { method: 'POST', body: { removeLabelIds: ['SPAM'], addLabelIds: back } })
-  else if (mv.to_place === 'Archive') await gmail(box.id, `${t}/modify`, { method: 'POST', body: { addLabelIds: ['INBOX'] } })
-  else if (mv.label_id) await gmail(box.id, `${t}/modify`, { method: 'POST', body: { removeLabelIds: [mv.label_id], addLabelIds: back } })   // "moved to a label"
-  else await gmail(box.id, `${t}/modify`, { method: 'POST', body: { removeLabelIds: ['INBOX'] } })
+  // Each step must find the mail. "Not found" used to pass silently, so Undo said "Back in the inbox" while the mail
+  // stayed in Trash (live on Work Proton, 11/30/26). The conversation is tried first, then the one message that was moved.
+  const step = async (path: string, body?: unknown) =>
+    (await gmail(box.id, `${t}/${path}`, { method: 'POST', ...(body ? { body } : {}) })) ?? (await gmail(box.id, `${one}/${path}`, { method: 'POST', ...(body ? { body } : {}) }))
+  const where = mv.to_place === 'Trash' || mv.to_place === 'Spam' ? mv.to_place : 'its new place'
+  const done = mv.to_place === 'Trash'
+    ? (await step('untrash')) && (!back.length || await step('modify', { addLabelIds: back }))
+    : mv.to_place === 'Spam' ? await step('modify', { removeLabelIds: ['SPAM'], addLabelIds: back })
+    : mv.to_place === 'Archive' ? await step('modify', { addLabelIds: ['INBOX'] })
+    : mv.label_id ? await step('modify', { removeLabelIds: [mv.label_id], addLabelIds: back })   // "moved to a label"
+    : await step('modify', { removeLabelIds: ['INBOX'] })
+  if (!done) throw new UserError(`It could not be put back from here: ${box.name} did not find it. It is still in ${where} there; open ${where} in ${box.name} to move it back.`)
   await reindexThread(box, mv.thread_id)
   await admin.from('rpmail_moves').update({ undone: true }).eq('id', mv.id)
   return { ok: true, back_to: mv.from_place === 'Inbox' ? 'the inbox' : mv.to_place === 'Inbox' ? 'where it was' : 'All Mail' }

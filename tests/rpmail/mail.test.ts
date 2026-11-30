@@ -105,6 +105,13 @@ describe('filing, with Undo', () => {
     await expect(undoMove(me, { move: r.move_id })).rejects.toThrow(/already/)
   })
 
+  it('Undo says so when the mailbox cannot find the mail any more, instead of saying it is back', async () => {
+    const r = await fileMessage(me, { mailbox: box, id: m1, dest: 'Trash' })
+    world.gmail.boxes.set('ann@gmail.com', (world.gmail.boxes.get('ann@gmail.com') ?? []).filter(x => x.id !== m1))   // gone (as when Proton loses track of it)
+    await expect(undoMove(me, { move: r.move_id })).rejects.toThrow(/could not be put back[\s\S]*still in Trash/)
+    expect(world.db.t('rpmail_moves').find(x => x.id === r.move_id)).toMatchObject({ undone: false })
+  })
+
   it('delete goes to Gmail Trash (never a permanent delete) and can be undone', async () => {
     const r = await fileMessage(me, { mailbox: box, id: m1, dest: 'Trash' })
     expect(G(m1).labelIds).toContain('TRASH')
