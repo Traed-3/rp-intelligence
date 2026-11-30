@@ -1,7 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { pooled, Busy, UserError } from './gmail'
 import { myMailboxes, type Me, type Mailbox } from './access'
-import { LIST_COLS, groupThreads, likeSafe, type Item, type Row } from './mail-ops'
+import { LIST_COLS, groupThreads, likeSafe, threadStars, type Item, type Row } from './mail-ops'
 import { userLabels } from './organize'
 import { gmailFind, FIND_MAX } from './sync'
 
@@ -73,6 +73,6 @@ export async function searchAll(who: Me, p: Record<string, string>) {
     return { rows: await rowsFor(b.id, hit.ids), left: hit.left, slowed: hit.slowed }
   })
   const rows = parts.flatMap(r => r.rows).sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
-  const found = await placeAll(groupThreads(rows, MAX), boxes.filter(b => !missed.includes(b.name)))   // a mailbox that did not answer is not asked its folder names either
+  const found = await placeAll(await threadStars(groupThreads(rows, MAX)), boxes.filter(b => !missed.includes(b.name)))   // a mailbox that did not answer is not asked its folder names either
   return { messages: found, total: found.length, left: parts.reduce((n, r) => n + r.left, 0), slowed: parts.some(r => r.slowed), missed }
 }

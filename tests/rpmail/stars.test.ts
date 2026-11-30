@@ -37,6 +37,15 @@ describe('Gmail stars and marks', () => {
     expect((await readMessage(me, { mailbox: box, id: question })).star).toBe('purple-question')
   })
 
+  it('stars the conversation when the starred message is a reply that was sent (not in the inbox)', async () => {
+    const asked = world.gmail.add('econ@gmail.com', { from: 'cbaker@rp.com', subject: 'Flow packing slip', labelIds: ['INBOX'] })
+    world.gmail.add('econ@gmail.com', { from: 'econ@gmail.com', subject: 'Fwd: Flow packing slip', threadId: asked.threadId, labelIds: ['SENT', 'STARRED'], star: 'purple-question', date: asked.date + 60_000 })
+    const b = await mailboxFor(me, box)
+    await syncMailbox(b)
+    await readStarKinds(b)
+    expect(await star(asked.id)).toMatchObject({ starred: true, star: 'purple-question' })
+  })
+
   it('follows a mark changed in Gmail', async () => {
     world.gmail.get('econ@gmail.com', question)!.star = 'green-check'
     expect(await readStarKinds(await mailboxFor(me, box))).toBe(true)
