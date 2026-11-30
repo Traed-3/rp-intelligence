@@ -41,10 +41,10 @@ export function CardSettings({ box, has, onChange, say, fail }: { box: { id: str
   const preview = fresh ?? loaded
   const paste = (e: React.ClipboardEvent<HTMLDivElement>) => {
     e.preventDefault()
-    const html = e.clipboardData.getData('text/html'), text = e.clipboardData.getData('text/plain')
+    const html = e.clipboardData.getData('text/html')
     if (!html.trim()) { fail('That paste had no formatting in it. Copy the signature from Proton or Gmail settings (select it all, then copy) and paste it here.'); return }
     setBusy(true)
-    void api<{ preview: string }>('signature_card', { mailbox: box.id, html, text })
+    void api<{ preview: string }>('signature_card', { mailbox: box.id, html })
       .then(r => { setFresh(r.preview); onChange(true); say(`Designed signature for ${box.name} saved. It is added under what you write from this mailbox.`) })
       .catch(x => fail((x as Error).message)).finally(() => setBusy(false))
   }

@@ -507,7 +507,7 @@ export async function sendMail(who: Me, p: { mailbox?: unknown; mode?: unknown; 
 
   // The built-in pricing rule, then any rules the company wrote for itself. A refused send is written to the activity log.
   try {
-    const crewReads = await noPricingAddresses(box.company_id), text = [subject, full, ...files.map(f => f.name), ...pictures.map(f => f.name)].join('\n')
+    const crewReads = await noPricingAddresses(box.company_id), text = [subject, full, cardOut?.text ?? '', ...files.map(f => f.name), ...pictures.map(f => f.name)].join('\n')   // the card's words are read too
     pricingGuard(box.address, [...to, ...cc], text, crewReads)
     contentGuard(await contentRules(box.company_id), box.address, [...to, ...cc], text, crewReads)
   } catch (e) {

@@ -66,7 +66,7 @@ describe('the designed signature is rebuilt safely', () => {
 
 describe('sending with the designed signature', () => {
   it('adds the card under what was written, with its logo inside the message, only when asked', async () => {
-    await saveCard(me, { mailbox: box, html: PROTON(), text: 'Best Regards,\nTrae Dodson' })
+    await saveCard(me, { mailbox: box, html: PROTON() })
     await sendMail(me, { mailbox: box, mode: 'new', to: 'pat@vendor.com', subject: 'Hi', body: 'Hello there', card: true, confirmed: true })
     const raw = world.gmail.sent.at(-1)!.raw
     const html = partOf(raw, 'text/html')
@@ -74,7 +74,7 @@ describe('sending with the designed signature', () => {
     const cid = /src="cid:([^"]+)"/.exec(html)![1]
     expect(raw).toContain(`Content-ID: <${cid}>`)
     expect(raw).toContain('multipart/related')
-    expect(partOf(raw, 'text/plain')).toBe('Hello there\n\nBest Regards,\nTrae Dodson')
+    expect(partOf(raw, 'text/plain')).toMatch(/^Hello there\n\n[\s\S]*Trae Dodson[\s\S]*tdodson\.rp@proton\.me/)
     await sendMail(me, { mailbox: box, mode: 'new', to: 'pat@vendor.com', subject: 'Hi', body: 'No card', confirmed: true })
     expect(world.gmail.sent.at(-1)!.raw).not.toContain('rpmail-card')
   })
@@ -96,6 +96,23 @@ describe('sending with the designed signature', () => {
     expect(r.html).not.toContain('Trae Dodson')
     expect(r.html).toContain('See you')
     expect(r.attachments).toEqual([])
+  })
+})
+
+describe('the checks a message gets still read the card', () => {
+  it('pricing in a card cannot reach a mailbox the crew reads', async () => {
+    const crew = addBox(A, 'econstruction.rp@gmail.com', 'shared', [ann], { crew_reads: true })
+    await saveCard(me, { mailbox: box, html: '<table><tr><td>Trae</td><td>Labor $95.00/hr, total $1,250.00</td></tr></table>' })
+    await expect(sendMail(me, { mailbox: box, mode: 'new', to: 'econstruction.rp@gmail.com', subject: 'Hi', body: 'See below', card: true, confirmed: true })).rejects.toThrow()
+    expect(world.gmail.sent.filter(s => s.raw.includes('rpmail-card'))).toEqual([])
+    void crew
+  })
+
+  it('a broken paste cannot make the cleaner slow', () => {
+    const t = Date.now()
+    cleanCard('<a style="' + 'x'.repeat(150_000) + '<b>' + '<!--'.repeat(20_000))
+    cleanCard(('<td title=\'' + 'y'.repeat(50)).repeat(3000))
+    expect(Date.now() - t).toBeLessThan(1500)
   })
 })
 

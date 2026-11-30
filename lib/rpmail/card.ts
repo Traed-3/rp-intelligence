@@ -29,6 +29,20 @@ const CSS = new Set(['color', 'background', 'background-color', 'font', 'font-fa
   'border', 'border-top', 'border-right', 'border-bottom', 'border-left', 'border-color', 'border-style', 'border-width', 'border-collapse',
   'border-spacing', 'border-radius', 'display', 'table-layout', 'overflow'])
 const NUM = /^\d{1,4}%?$/
+const MAX_RAW = 200_000          // a pasted signature, once its picture is taken out
+
+/** Comments taken out in one pass (one that is never closed takes the rest with it). */
+function withoutComments(s: string): string {
+  let out = '', i = 0
+  for (;;) {
+    const a = s.indexOf('<!--', i)
+    if (a < 0) return out + s.slice(i)
+    out += s.slice(i, a)
+    const b = s.indexOf('-->', a + 4)
+    if (b < 0) return out
+    i = b + 3
+  }
+}
 
 /** Only plain looks: no url(), no expressions, nothing that loads or runs, no breaking out of the attribute. */
 function cleanStyle(raw: string): string {
@@ -50,13 +64,13 @@ function cleanStyle(raw: string): string {
  * pointed at as cid:rpcard-logo (cardFromPaste does that); any other picture is left out.
  */
 export function cleanCard(input: string): string {
-  const s = dropBlocks(dropBlocks(String(input ?? ''), 'script|style|iframe|object|embed|noscript|template|svg|math|head|title|textarea|select|button'), 'form')
-  const token = /<!--[\s\S]*?-->|<\/?([a-zA-Z][a-zA-Z0-9]*)\b((?:[^>"']|"[^"]*"|'[^']*')*)>|<|[^<]+/g
+  const s = dropBlocks(dropBlocks(withoutComments(String(input ?? '').slice(0, MAX_RAW)), 'script|style|iframe|object|embed|noscript|template|svg|math|head|title|textarea|select|button'), 'form')
+  // A tag's attributes never run past the next "<", so a broken quote cannot make one tag swallow the rest (or take long).
+  const token = /<\/?([a-zA-Z][a-zA-Z0-9]*)\b((?:[^<>"']|"[^"<]*"|'[^'<]*')*)>|<|[^<]+/g
   const stack: string[] = []
   let out = ''
   for (let m = token.exec(s); m; m = token.exec(s)) {
     const t = m[0]
-    if (t.startsWith('<!--')) continue
     if (!m[1]) { out += t === '<' ? '&lt;' : escHtml(decodeEntities(t)); continue }
     const name = m[1].toLowerCase(), closing = t.startsWith('</')
     if (!TAGS.has(name)) continue
@@ -103,9 +117,13 @@ export function cleanCard(input: string): string {
   return out
 }
 
-/** The card's wording as plain lines, for the text copy of a message. */
+/**
+ * The card's wording as plain lines, for the text copy of a message and for the checks a message gets before it goes
+ * out (pricing and the company's own rules). Always made from the card itself, so the checks read what is shown.
+ */
 export function cardWords(html: string): string {
-  const t = html.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(div|p|tr|table|center|h\d)>/gi, '\n').replace(/<\/t[dh]>/gi, '\n').replace(/<[^>]+>/g, '')
+  const alts = [...html.matchAll(/<img\b[^>]*\salt="([^"]*)"/gi)].map(m => m[1]).filter(Boolean).join('\n')
+  const t = (alts ? alts + '\n' : '') + html.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(div|p|tr|table|center|h\d)>/gi, '\n').replace(/<\/t[dh]>/gi, '\n').replace(/<[^>]+>/g, '')
   return decodeEntities(t).split('\n').map(l => l.replace(/[ \t ]+/g, ' ').trim()).filter(Boolean).join('\n')
 }
 
@@ -115,7 +133,7 @@ export type Card = { html: string; text: string; logo: string | null; logo_type:
  * A designed signature as copied from Proton or Gmail: the first picture written into it (data:image/...) becomes the
  * card's logo, made no wider than 400 pixels; a picture that lives on the internet cannot be kept and is left out.
  */
-export async function cardFromPaste(html: string, text?: string): Promise<Card> {
+export async function cardFromPaste(html: string): Promise<Card> {
   let raw = String(html ?? '')
   if (raw.length > 2_000_000) throw new UserError('That signature is too large to keep.')
   let logo: string | null = null, logo_type: string | null = null
@@ -130,9 +148,10 @@ export async function cardFromPaste(html: string, text?: string): Promise<Card> 
       raw = raw.slice(0, pic.index) + pic[0].replace(/\ssrc\s*=\s*(["'])[\s\S]*?\1/i, ` src="cid:${LOGO_CID}"`) + raw.slice(pic.index + pic[0].length)
     } catch (e) { if (e instanceof UserError) throw e }
   }
+  if (raw.length > MAX_RAW) throw new UserError('That signature is too large to keep.')
   const clean = cleanCard(raw)
   if (clean.length > MAX_HTML) throw new UserError('That signature is too large to keep.')
-  const words = (text ?? '').trim() || cardWords(clean)
+  const words = cardWords(clean)
   if (!words && !logo) throw new UserError('Nothing was found in that signature. Copy it from Proton or Gmail settings and paste it again.')
   return { html: clean, text: words.slice(0, 4000), logo, logo_type }
 }
@@ -145,10 +164,10 @@ export async function getCard(who: Me, boxId: string): Promise<Card | null> {
 }
 
 /** Keep a designed signature for this person in this mailbox (only a mailbox on their own login). */
-export async function saveCard(who: Me, p: { mailbox?: unknown; html?: unknown; text?: unknown }) {
+export async function saveCard(who: Me, p: { mailbox?: unknown; html?: unknown }) {
   const box = await mailboxFor(who, p.mailbox)
   if (typeof p.html !== 'string' || !p.html.trim()) throw new UserError('Paste the signature first.')
-  const card = await cardFromPaste(p.html, typeof p.text === 'string' ? p.text : undefined)
+  const card = await cardFromPaste(p.html)
   const { error } = await createAdminClient().from('rpmail_signatures').upsert({ profile_id: who.id, mailbox_id: box.id,
     card_html: card.html, card_text: card.text, card_logo: card.logo, card_logo_type: card.logo_type }, { onConflict: 'profile_id,mailbox_id' })
   if (error) throw new Error('Could not keep the signature.')
@@ -177,11 +196,11 @@ export async function cardView(who: Me, p: Record<string, string>) {
 // "add my signature" tick back) instead of flattening it into the message box.
 const START = '<!--rpmail-card-->', END = '<!--/rpmail-card-->'
 
-/** What goes into a message: the marked card, its plain wording, and its logo as a picture inside the message. */
+/** What goes into a message: the marked card, its plain wording (made from the card), and its logo as a picture inside the message. */
 export function cardForSend(card: Card, cid: string) {
   const html = `${START}<div data-rpmail-card="1">${card.html.split(`cid:${LOGO_CID}`).join(`cid:${cid}`)}</div>${END}`
   const picture = card.logo ? { name: 'signature-logo.png', type: card.logo_type ?? 'image/png', data: Buffer.from(card.logo, 'base64'), cid } : null
-  return { html, text: card.text, picture }
+  return { html, text: cardWords(card.html), picture }
 }
 
 /** A message's HTML without the card RPMail put in it, and whether one was there. */
