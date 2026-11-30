@@ -923,9 +923,10 @@ Settings → Users can email people a sign-in invite with ONE CLICK (login is em
   `supabase/migrations/company_invite_email.sql`, APPLIED 2026-11-20). NULL = standard text in `lib/invite-email.ts`.
 - Each email: "Hi first name", the message, a What's new list (one per line), a login box (site, email, temporary password),
   a Sign in button, a phone "Add to Home Screen" tip, and the sender's name/title. Reply-to = sender.
-- Password: someone who has never signed in gets a fresh server-made temporary password (sets `must_change_password`);
-  someone who has signed in keeps theirs (email says to use it) unless the bulk "also give a new password" box is ticked.
-  Never stored, returned or logged.
+- Password: the row's **Send invite** button ALWAYS makes a fresh server-made temporary password (sets
+  `must_change_password`) and the email carries numbered "How to sign in" steps (Trae 11/30/26); it asks first when the
+  person has signed in before, since it replaces the password they use. The bulk **Send invites** dialog still leaves a
+  signed-in person's password alone unless its "also give a new password" box is ticked. Never stored, returned or logged.
 - Code: builder `lib/invite-email.ts` (pure; shared by preview and server), sender `sendInviteEmail` in `lib/email.ts`
   (Resend; optional `RESEND_INVITE_FROM`), actions `sendUserInvite(userId, {newPassword?})`, `saveInviteMessage`,
   `sendInviteTest` in `app/(app)/settings/users/actions.ts` (saveInviteMessage is OWNER ONLY; typed text may not contain web
