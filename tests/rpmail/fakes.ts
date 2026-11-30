@@ -17,7 +17,7 @@ const DEFAULTS: Record<string, Row> = {
   rpmail_mailboxes: { crew_reads: false, token_secret_id: null, scope: null, connected_at: null, history_id: null, sync: {}, last_sync_at: null, last_error: null, owner_id: null, failing_since: null, fail_alerted_at: null, notify_mark: null },
   rpmail_moves: { undone: false },
   rpmail_relay_jobs: { status: 'new', params: {}, body: null, code: null, parts: null },
-  rpmail_messages: { unread: false, in_inbox: false, sent: false, starred: false, has_att: false, bulk: false, asks: false, labels: [], quiet: false },
+  rpmail_messages: { unread: false, in_inbox: false, sent: false, starred: false, star_kind: null, has_att: false, bulk: false, asks: false, labels: [], quiet: false },
   rpmail_rules: { enabled: true, position: 0, match: {}, action: {} },
   rpmail_snoozes: { woke_at: null },
   rpmail_scheduled: { status: 'waiting', tries: 0, claimed_at: null, sent_at: null, gmail_id: null, error: null, thread_id: null },
@@ -178,7 +178,9 @@ export class FakeDb {
 
 // ── Gmail ─────────────────────────────────────────────────────────────────────────────────────────────────────
 export type FakeMsg = { id: string; threadId: string; labelIds: string[]; from: string; to: string; cc?: string; subject: string; body: string; date: number; html?: string
-  files?: { name: string; type: string; data: Buffer; cid?: string }[]; headers?: Record<string, string> }
+  files?: { name: string; type: string; data: Buffer; cid?: string }[]; headers?: Record<string, string>
+  /** Which of Gmail's stars or marks it carries (Gmail only shows this through search: has:purple-question). */
+  star?: string }
 export type GCall = { account: string; method: string; path: string }
 export type SentMail = { account: string; raw: string; threadId?: string; draft: boolean }
 
@@ -250,8 +252,10 @@ export class FakeGmail {
       const q = query.get('q') ?? ''
       const vis = list.filter(x => !x.labelIds.some(l => l === 'TRASH' || l === 'SPAM'))
       // Like Gmail: every word must be somewhere in the message; -in:drafts leaves drafts out.
-      const words = q.split(/\s+/).filter(w => w && !/^-?in:|^newer_than:/.test(w)).map(w => w.toLowerCase())
-      const pool = q.includes('-in:drafts') ? vis.filter(x => !x.labelIds.includes('DRAFT')) : vis
+      const words = q.split(/\s+/).filter(w => w && !/^-?in:|^newer_than:|^has:/.test(w)).map(w => w.toLowerCase())
+      const kind = q.match(/(?:^|\s)has:([a-z-]+)/)?.[1]
+      const pool = (q.includes('-in:drafts') ? vis.filter(x => !x.labelIds.includes('DRAFT')) : vis)
+        .filter(x => !kind || (x.labelIds.includes('STARRED') && (x.star ?? 'yellow-star') === kind))
       const hit = q.includes('in:inbox') && !q.includes('-in:inbox') ? pool.filter(x => x.labelIds.includes('INBOX')) : !words.length ? pool : pool.filter(x => words.every(w => (x.subject + ' ' + x.body + ' ' + x.from).toLowerCase().includes(w)))
       return ok({ messages: hit.map(x => ({ id: x.id })) })
     }

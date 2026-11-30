@@ -26,7 +26,7 @@ const withPerms = (who: Pick<Me, 'role'>, box: Mailbox, a: { can_send?: unknown;
   const full = box.kind === 'personal' || isMailAdmin(who.role)
   return { ...box, can_send: full || a?.can_send !== false, can_delete: full || a?.can_delete !== false }
 }
-export type SyncState = { todo?: string[]; total?: number; started?: string; full_done?: string }
+export type SyncState = { todo?: string[]; total?: number; started?: string; full_done?: string; stars_at?: string }
 
 export class Forbidden extends Error {}
 
