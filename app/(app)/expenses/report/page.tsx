@@ -94,22 +94,15 @@ export default async function ExpenseReportPage({
 
   const { data: expenses } = await admin
     .from('expenses')
-    .select('id, amount, expense_type, payment_method_code, expense_date, store_number, project_number, assets(unit_number), con_jobs(site_number), category_custom, submitter_name, submitter_email, profiles!expenses_submitted_by_fkey(full_name, email), expense_categories(name)')
+    .select('id, amount, is_fuel, gallons, expense_type, payment_method_code, expense_date, store_number, project_number, assets(unit_number), con_jobs(site_number), category_custom, submitter_name, submitter_email, profiles!expenses_submitted_by_fkey(full_name, email), expense_categories(name)')
     .eq('company_id', profile!.company_id)
     .gte('expense_date', startDate.toISOString().split('T')[0])
     .lte('expense_date', today.toISOString().split('T')[0])   // "Last month" stops at that month's last day
     .order('expense_date', { ascending: false })
 
-  const { data: fuelEntries } = await admin
-    .from('fuel_entries')
-    .select('total_cost, gallons, assets(unit_number)')
-    .eq('company_id', profile!.company_id)
-    .gte('entry_date', startDate.toISOString().split('T')[0])
-    .lte('entry_date', today.toISOString().split('T')[0])
-
   const total = (expenses ?? []).reduce((s, e) => s + Number(e.amount), 0)
-  const fuelTotal = (fuelEntries ?? []).reduce((s, f) => s + Number(f.total_cost ?? 0), 0)
-  const fuelGallons = (fuelEntries ?? []).reduce((s, f) => s + Number(f.gallons), 0)
+  const fuelTotal = (expenses ?? []).filter(e => e.is_fuel).reduce((s, e) => s + Number(e.amount), 0)
+  const fuelGallons = (expenses ?? []).filter(e => e.is_fuel).reduce((s, e) => s + Number(e.gallons ?? 0), 0)
 
   // Every line on this page opens the receipts behind it, over the same dates.
   const endIso = today.toISOString().split('T')[0]
@@ -158,8 +151,8 @@ export default async function ExpenseReportPage({
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
         <StatTile className="[&_.rp-stat-value]:text-[1.75rem] max-sm:[&_.rp-stat-value]:text-2xl" value={dollars(total)} label={`Receipts · ${n} turned in`} />
-        <StatTile className="[&_.rp-stat-value]:text-[1.75rem] max-sm:[&_.rp-stat-value]:text-2xl" value={dollars(fuelTotal)} label={`Fuel · ${fuelGallons.toFixed(1)} gal`} />
-        <StatTile className="[&_.rp-stat-value]:text-[1.75rem] max-sm:[&_.rp-stat-value]:text-2xl" value={dollars(total + fuelTotal)} label="Receipts and fuel together" />
+        <StatTile className="[&_.rp-stat-value]:text-[1.75rem] max-sm:[&_.rp-stat-value]:text-2xl" value={dollars(fuelTotal)} label={`Fuel receipts · ${fuelGallons.toFixed(1)} gal`} />
+        <StatTile className="[&_.rp-stat-value]:text-[1.75rem] max-sm:[&_.rp-stat-value]:text-2xl" value={dollars(total - fuelTotal)} label="Everything except fuel" />
         <StatTile className="[&_.rp-stat-value]:text-[1.75rem] max-sm:[&_.rp-stat-value]:text-2xl" value={n ? money(total / n) : '—'} label="Average receipt" />
       </div>
 

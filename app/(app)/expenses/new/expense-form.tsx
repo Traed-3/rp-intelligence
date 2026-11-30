@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from 'react'
 import Link from 'next/link'
-import { Sparkles, Loader2, AlertTriangle, CreditCard, Truck, Store, HardHat, Package } from 'lucide-react'
+import { Sparkles, Loader2, AlertTriangle, CreditCard, Truck, Store, HardHat, Package, Fuel } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ImageUpload } from '@/components/ui/image-upload'
 import type { ScanResult } from '@/lib/receipt-scan'
@@ -68,6 +68,11 @@ export function ExpenseForm({
   const [scanError, setScanError] = useState<string | null>(null)
   const [receiptUrl, setReceiptUrl] = useState<string | null>(null)
   const [customPm, setCustomPm] = useState(false)
+  // Fuel fill-up (Wawa Fleet Fuel Card): truck, mileage off the receipt, oil level 3 / 5 / 7 / 9.
+  const [fuel, setFuel] = useState(false)
+  const [odometer, setOdometer] = useState('')
+  const [gallons, setGallons] = useState('')
+  const [oil, setOil] = useState('')
 
   /** A person changed a field: take their value and drop the "auto" tag. */
   function edit<K extends Key>(k: K, v: Fields[K]) {
@@ -110,6 +115,11 @@ export function ExpenseForm({
         return out
       })
       setAuto(filled)
+      if (r.read.is_fuel) {
+        setFuel(true)
+        if (r.read.odometer != null) setOdometer(prev => prev || String(r.read.odometer))
+        if (r.read.gallons != null) setGallons(prev => prev || String(r.read.gallons))
+      }
       if (s.payment_method_code && !paymentMethods.some(p => p.code === s.payment_method_code)) setCustomPm(true)
     } catch (e) {
       setScanError((e as Error).message)
@@ -135,6 +145,8 @@ export function ExpenseForm({
       {fromForms && <input type="hidden" name="from" value="forms" />}
       <input type="hidden" name="payment_method_code" value={f.payment_method_code} />
       <input type="hidden" name="expense_type" value={f.expense_type} />
+      <input type="hidden" name="is_fuel" value={fuel ? '1' : ''} />
+      <input type="hidden" name="oil_level" value={fuel ? oil : ''} />
       <input type="hidden" name="card_last4" value={f.card_last4} />
       <input type="hidden" name="card_brand" value={scan?.read.card_brand ?? ''} />
       <input type="hidden" name="ai_extracted" value={scan ? JSON.stringify(scan.read) : ''} />
@@ -251,6 +263,46 @@ export function ExpenseForm({
           </div>
         </div>
       )}
+
+      {/* Fuel fill-up: mileage and oil level ride on the receipt */}
+      <div className={`rounded-xl border p-4 ${fuel ? 'border-primary/30 bg-primary/5' : 'border-border'}`}>
+        <label className="flex cursor-pointer items-center gap-2.5 text-sm font-semibold text-gray-900">
+          <input type="checkbox" className="size-4" checked={fuel} onChange={e => { setFuel(e.target.checked); if (e.target.checked && f.expense_type !== 'project' && f.expense_type !== 'store') edit('expense_type', 'asset') }} />
+          <Fuel className="size-4" /> This is a fuel receipt
+          {scan?.read.is_fuel && fuel && <span className="inline-flex items-center gap-0.5 rounded-full bg-violet-50 border border-violet-200 px-1.5 py-px text-[10px] font-semibold text-violet-700"><Sparkles className="w-2.5 h-2.5" /> auto</span>}
+        </label>
+        {fuel && (
+          <div className="mt-4 space-y-4">
+            {f.expense_type !== 'asset' && (
+              <div>
+                <label className={lbl}>Truck fueled <span className="text-red-500">*</span></label>
+                <select name="asset_id" className={inp} value={f.asset_id} onChange={e => edit('asset_id', e.target.value)} required>
+                  <option value="">Select the truck</option>
+                  {assets.map(a => <option key={a.id} value={a.id}>{a.unit_number}{[a.make, a.model].filter(Boolean).length ? ` — ${[a.make, a.model].filter(Boolean).join(' ')}` : ''}</option>)}
+                </select>
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className={lbl}>Mileage <span className="text-red-500">*</span></label>
+                <input name="odometer" type="number" inputMode="numeric" min={1} step={1} className={inp} placeholder="On the receipt" value={odometer} onChange={e => setOdometer(e.target.value)} required />
+              </div>
+              <div>
+                <label className={lbl}>Gallons</label>
+                <input name="gallons" type="number" inputMode="decimal" min={0} step="0.001" className={inp} placeholder="0.000" value={gallons} onChange={e => setGallons(e.target.value)} />
+              </div>
+            </div>
+            <div>
+              <label className={lbl}>Oil level <span className="text-red-500">*</span> <span className="font-normal text-gray-400">(3 is low, 9 is full)</span></label>
+              <div className="grid grid-cols-4 gap-2">
+                {['3', '5', '7', '9'].map(v => (
+                  <button key={v} type="button" onClick={() => setOil(v)} data-on={oil === v} className="rp-chip justify-center !rounded-lg !py-2.5 text-base font-semibold">{v}</button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Category — project mode pulls straight from the bid line items */}
       {f.expense_type === 'project' ? (

@@ -4,12 +4,12 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import { useState } from 'react'
-import { LogOut, Menu, X } from 'lucide-react'
+import { ChevronDown, LogOut, Menu, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
-import { buildNav, byNavGroup, navGroup, type NavItem } from '@/lib/nav-items'
+import { buildNav, byNavGroup, flatNav, navGroup, type NavItem } from '@/lib/nav-items'
 import { visible, MAX_TABS, type UiPrefs } from '@/lib/ui-prefs'
 import { openMailWindow } from '@/lib/rpmail/window'
 
@@ -26,15 +26,29 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
   const picked = (prefs?.tabs ?? []).map(href => tabChoices.find(t => t.href === href)).filter((t): t is NavItem => !!t).slice(0, MAX_TABS)
   const mobileItems = surveyOnly || picked.length === 0 ? defaultTabs : picked
   // Everything else lives behind "More": the rest of the sidebar, plus any standard tab they took off the bar.
+  const flatItems = flatNav(visibleNavItems)
   const moreItems = surveyOnly ? [] : [
-    ...visibleNavItems,
-    ...(picked.length ? defaultTabs.filter(t => !visibleNavItems.some(v => v.href === t.href)) : []),
+    ...flatItems,
+    ...(picked.length ? defaultTabs.filter(t => !flatItems.some(v => v.href === t.href)) : []),
   ].filter(i => !mobileItems.some(m => m.href === i.href))
   const [moreOpen, setMoreOpen] = useState(false)
   const moreActive = moreItems.some(i => (i.match ?? [i.href]).some(m => pathname === m || pathname.startsWith(m + '/')))
 
   const on = (i: NavItem) => (i.match ?? [i.href]).some(m => pathname === m || pathname.startsWith(m + '/'))
   // A page with its own menu entry (Site Lookup, under /construction) lights up alone, not together with its parent.
+  const lit = (i: NavItem) => on(i) && !flatItems.some(o => o !== i && o.href.startsWith(i.href + '/') && on(o))
+  // Drop-down lists (Trae, 11/30/26). Construction shows its list while you are in Construction or on one of its pages.
+  // Human Resources is a heading: pressing it opens or closes its list, and it starts open when you are on one of its pages.
+  const [openLists, setOpenLists] = useState<Record<string, boolean>>({})
+  const kidOn = (i: NavItem) => (i.children ?? []).some(lit)
+  const isOpen = (i: NavItem) => !!i.children?.length && (i.toggle ? openLists[i.key] ?? kidOn(i) : on(i) || kidOn(i))
+  const rowClass = (active: boolean, within = false) => cn(
+    'group relative flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-left text-sm transition-colors',
+    active ? 'bg-sidebar-accent text-foreground'
+      : cn(within ? 'text-foreground' : 'text-gray-600', 'hover:bg-sidebar-accent hover:text-foreground focus-visible:bg-sidebar-accent focus-visible:text-foreground active:bg-sidebar-accent')
+  )
+  const iconClass = (i: NavItem, active: boolean, within = false) => cn('size-[18px] shrink-0 transition-colors',
+    active ? (i.gold ? 'text-gold' : 'text-brand') : within ? 'text-gold' : 'text-gray-400 group-hover:text-gold group-focus-visible:text-gold')
 
   async function handleSignOut() {
     const supabase = createClient()
@@ -71,12 +85,23 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
         {/* Nav links */}
         <nav aria-label="Main" className="flex-1 space-y-px overflow-y-auto px-3 py-2">
           {visibleNavItems.map((item, idx) => {
-            const isActive = on(item) && !visibleNavItems.some(o => o !== item && o.href.startsWith(item.href + '/') && on(o))
+            const isActive = !item.toggle && lit(item)
             // A short amber line where one group ends and the next begins (Trae, 11/28/26).
             const newGroup = !surveyOnly && idx > 0 && navGroup(item) !== navGroup(visibleNavItems[idx - 1])
+            const kids = item.children ?? []
+            const open = isOpen(item)
+            const within = !isActive && kidOn(item)   // one of its pages is the open page
+            const chevron = kids.length > 0 && <ChevronDown aria-hidden className={cn('ml-auto size-4 shrink-0 text-gray-400 transition-transform', open && 'rotate-180')} />
             return (
-              <div key={item.href}>
+              <div key={item.key}>
               {newGroup && <div aria-hidden className="mx-2.5 my-2 h-px bg-amber-brand/70" />}
+              {item.toggle ? (
+                <button type="button" aria-expanded={open} onClick={() => setOpenLists(o => ({ ...o, [item.key]: !open }))} className={rowClass(false, within)}>
+                  <item.icon className={iconClass(item, false, within)} strokeWidth={1.9} />
+                  <span className="truncate">{item.label}</span>
+                  {chevron}
+                </button>
+              ) : (
               <Link
                 href={item.href}
                 // RPMail opens in a window of its own (Trae, 11/25/26), so it stays loaded while the rest of the app is used.
@@ -84,19 +109,33 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
                 onClick={item.href === '/rpmail' ? e => { if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && openMailWindow()) e.preventDefault() } : undefined}
                 title={item.href === '/rpmail' ? 'Opens in its own window' : undefined}
                 aria-current={isActive ? 'page' : undefined}
-                className={cn(
-                  'group relative flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-sm transition-colors',
-                  isActive
-                    ? 'bg-sidebar-accent text-foreground'
-                    : 'text-gray-600 hover:bg-sidebar-accent hover:text-foreground focus-visible:bg-sidebar-accent focus-visible:text-foreground active:bg-sidebar-accent'
-                )}
+                className={rowClass(isActive, within)}
               >
                 {isActive && <span aria-hidden className="absolute -left-3 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-brand" />}
                 {/* Pointing at an entry (or tabbing to it) lights the row and turns its icon gold, so you can see what you are about
                     to open (Trae, 11/24/26). Forms is gold only while it is the open page; the others turn blue. */}
-                <item.icon className={cn('size-[18px] shrink-0 transition-colors', isActive ? (item.gold ? 'text-gold' : 'text-brand') : 'text-gray-400 group-hover:text-gold group-focus-visible:text-gold')} strokeWidth={isActive ? 2.2 : 1.9} />
+                <item.icon className={iconClass(item, isActive, within)} strokeWidth={isActive ? 2.2 : 1.9} />
                 <span className="truncate">{item.label}</span>
+                {chevron}
               </Link>
+              )}
+              {/* The pages under an entry: indented on a thin line, the way RPMail lists its mailboxes. */}
+              {open && (
+                <div className="mb-1 ml-[19px] mt-px space-y-px border-l border-white/15 pl-2">
+                  {kids.map(kid => {
+                    const kidActive = lit(kid)
+                    return (
+                      <Link key={kid.key} href={kid.href} aria-current={kidActive ? 'page' : undefined}
+                        className={cn('group relative flex items-center gap-2 rounded-md px-2 py-[5px] text-[13px] transition-colors',
+                          kidActive ? 'bg-sidebar-accent text-foreground' : 'text-gray-600 hover:bg-sidebar-accent hover:text-foreground focus-visible:bg-sidebar-accent focus-visible:text-foreground')}>
+                        {kidActive && <span aria-hidden className="absolute -left-[9px] top-1 bottom-1 w-[2px] rounded-full bg-amber-brand" />}
+                        <kid.icon className={cn('size-4 shrink-0 transition-colors', kidActive ? 'text-gold' : 'text-gray-400 group-hover:text-gold group-focus-visible:text-gold')} strokeWidth={1.9} />
+                        <span className="truncate">{kid.label}</span>
+                      </Link>
+                    )
+                  })}
+                </div>
+              )}
               </div>
             )
           })}

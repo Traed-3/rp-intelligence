@@ -326,7 +326,7 @@ export default async function PayrollPage({
                       : e.is_approved ? <StatusPill tone="success">Approved</StatusPill>
                       : e.clock_out ? <StatusPill tone="warning">Waiting</StatusPill>
                       : <StatusPill tone="neutral">Open</StatusPill>}
-                    {!e.is_approved && e.clock_out && <Link href={`/time/approvals?edit=${e.id}`} className="ml-2 text-xs font-semibold text-brand hover:underline">Fix</Link>}
+                    {!e.is_approved && e.clock_out && <Link href={`/time/approvals?edit=${e.id}`} className={`ml-2 text-xs hover:underline ${e.needs_review || e.fix_requested_at ? 'font-semibold text-brand' : 'text-muted-foreground'}`}>{e.needs_review || e.fix_requested_at ? 'Fix' : 'Edit'}</Link>}
                     {(e.needs_review || e.fix_requested_at) && <p className="mt-1 max-w-xs whitespace-normal text-xs text-danger">{whyFix(e)}</p>}
                   </td>
                 </tr>

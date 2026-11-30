@@ -12,7 +12,7 @@ import { ShareAppButton } from '@/components/mobile/share-app-button'
 import { SignOutLink } from '@/components/mobile/sign-out-link'
 import { ChevronRight } from 'lucide-react'
 import { ClipboardCheck, ClipboardList, Clock, HardHat, Hourglass, ListChecks, ReceiptText, SlidersHorizontal, TriangleAlert, Wrench, type AppIcon } from '@/components/icons/solar'
-import { buildNav, byNavGroup } from '@/lib/nav-items'
+import { buildNav, byNavGroup, flatNav } from '@/lib/nav-items'
 import { visible, loadUiPrefs } from '@/lib/ui-prefs'
 import { hasComplianceGrant } from '@/lib/compliance-guard'
 import { hasRpmail } from '@/lib/rpmail/has'
@@ -90,7 +90,7 @@ export default async function MobilePage() {
   ])
   const { sidebar } = buildNav({ role: profile?.role, userId: profile!.id, blockedModules: (blocks ?? []).map(b => b.module), complianceGranted, hasRpmail: !!rpmail })
   const onTop = ['/my', '/forms']
-  const menu = byNavGroup(visible(sidebar, prefs?.nav, ['/settings'])).filter(m => !onTop.includes(m.href))
+  const menu = flatNav(byNavGroup(visible(sidebar, prefs?.nav, ['/settings']))).filter(m => !onTop.includes(m.href))
 
   // Assigned tickets count
   const { count: myTaskCount } = await admin

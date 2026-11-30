@@ -35,6 +35,8 @@ export type ReceiptRead = {
   category: string | null        // one of the category names we passed in, or null
   is_fuel: boolean
   gallons: number | null
+  odometer: number | null        // typed in at the pump and printed on fleet-card receipts
+  fleet_card: boolean            // paid with a fleet fuel card (Wawa Fleet)
   confidence: 'high' | 'medium' | 'low'
 }
 
@@ -57,7 +59,9 @@ const RECEIPT_TOOL: Anthropic.Tool = {
       summary: { type: ['string', 'null'], description: 'Short plain-English description of what was bought, max ~80 chars, e.g. "Pea gravel (10 bags)" or "PVC cement, 3/4in ball valves, tape".' },
       category: { type: ['string', 'null'], description: 'Best matching category from the list given, copied exactly, or null if none fit.' },
       is_fuel: { type: 'boolean', description: 'True when this is a fuel/gas/diesel purchase for a vehicle.' },
-      gallons: { type: ['number', 'null'] },
+      gallons: { type: ['number', 'null'], description: 'Gallons of fuel pumped, if printed.' },
+      odometer: { type: ['number', 'null'], description: 'Vehicle odometer / mileage printed on a fuel receipt (fleet cards print it as ODOMETER or ODO). null if not printed.' },
+      fleet_card: { type: 'boolean', description: 'True when the receipt shows it was paid with a fleet fuel card (e.g. "WAWA FLEET", "FLEET CARD", WEX, vehicle # / driver ID printed).' },
       confidence: { type: 'string', enum: ['high', 'medium', 'low'], description: 'low if the photo is blurry, cut off, or not a receipt.' },
     },
     required: ['vendor', 'date', 'total', 'payment_type', 'card_last4', 'job_refs', 'summary', 'is_fuel', 'confidence'],
@@ -130,6 +134,8 @@ export async function readReceipt(images: ImageInput[], categories: string[]): P
     category: s(r.category),
     is_fuel: r.is_fuel === true,
     gallons: n(r.gallons),
+    odometer: (() => { const o = n(r.odometer); return o != null && o > 0 && o < 2_000_000 ? Math.round(o) : null })(),
+    fleet_card: r.fleet_card === true,
     confidence: (['high', 'medium', 'low'].includes(r.confidence as string) ? r.confidence : 'medium') as ReceiptRead['confidence'],
   }
 }
@@ -274,6 +280,8 @@ export function buildSuggestions(read: ReceiptRead, ctx: ScanContext): ScanResul
     why.payment_method_code = `Card ending ${card.last4}${name ? ` = ${name}'s ${card.payment_method_code} card` : ''}`
     if (card.holder_profile_id && card.holder_profile_id !== ctx.profile.id && name)
       warnings.push(`Card ending ${card.last4} is on file as ${name}'s card.`)
+  } else if (read.is_fuel && ctx.paymentCodes.includes('WFC') && (read.fleet_card || (/wawa/i.test(read.vendor ?? '') && read.payment_type !== 'cash'))) {
+    f.payment_method_code = 'WFC'; why.payment_method_code = read.fleet_card ? 'Fleet fuel card on the receipt' : 'Fuel at Wawa — assumed the Wawa fleet card'
   } else if (read.payment_type === 'cash') {
     if (ctx.paymentCodes.includes('CASH')) { f.payment_method_code = 'CASH'; why.payment_method_code = 'Receipt says cash' }
   } else if (read.payment_type === 'check') {
@@ -301,7 +309,9 @@ export function buildSuggestions(read: ReceiptRead, ctx: ScanContext): ScanResul
   const ref = read.job_refs.map(r => r.replace(/^(?:PO|JOB|STORE|SITE|WO)\s*[#:.-]?\s*/i, '')).find(r => /\d{3,}/.test(r))
   const refJob = ref ? jobBySite.get(normSite(ref)) : undefined
 
-  if (refJob) {
+  if (read.is_fuel && ctx.truck && !refJob) {
+    f.expense_type = 'asset'; f.asset_id = ctx.truck.id; why.expense_type = why.asset_id = `Fuel — your truck ${ctx.truck.unit_number}`
+  } else if (refJob) {
     f.expense_type = 'project'; f.con_job_id = refJob.id; why.expense_type = why.con_job_id = `"${ref}" written on receipt`
   } else if (ref && /^(?:SU-?)?\d{3,6}[A-Z]?$/i.test(ref.trim())) {
     f.expense_type = 'store'; f.store_number = ref.trim().toUpperCase(); why.expense_type = why.store_number = `"${ref}" written on receipt`
@@ -311,8 +321,6 @@ export function buildSuggestions(read: ReceiptRead, ctx: ScanContext): ScanResul
   } else if (ctx.clocked?.store_number) {
     f.expense_type = 'store'; f.store_number = ctx.clocked.store_number
     why.expense_type = why.store_number = `You're clocked into ${ctx.clocked.store_number}`
-  } else if (read.is_fuel && ctx.truck) {
-    f.expense_type = 'asset'; f.asset_id = ctx.truck.id; why.expense_type = why.asset_id = `Fuel — your truck ${ctx.truck.unit_number}`
   } else if (ctx.todayJob) {
     f.expense_type = 'project'; f.con_job_id = ctx.todayJob.con_job_id
     why.expense_type = why.con_job_id = `On today's daily update for ${ctx.todayJob.site_number ?? 'this job'}`
@@ -322,12 +330,11 @@ export function buildSuggestions(read: ReceiptRead, ctx: ScanContext): ScanResul
     f.con_job_id = l.con_job_id; f.store_number = l.store_number; f.project_number = l.project_number; f.asset_id = l.asset_id
     why.expense_type = 'Same as your last receipt'
   }
-  if (read.is_fuel && !f.asset_id && ctx.truck && f.expense_type !== 'asset') {
-    // Fuel charged to a job still records which truck — leave asset for the person to pick.
-  }
 
   // Category
-  if (read.category) {
+  const fuelCat = read.is_fuel && f.expense_type === 'asset' ? ctx.categories.find(c => c.context === 'asset' && c.name.toLowerCase() === 'fuel') : undefined
+  if (fuelCat) { f.category_id = fuelCat.id; why.category_id = 'Fuel receipt' }
+  else if (read.category) {
     const ctxName = f.expense_type === 'asset' ? 'asset' : 'store'
     const cat = ctx.categories.find(c => c.context === ctxName && c.name.toLowerCase() === read.category!.toLowerCase())
       ?? ctx.categories.find(c => c.name.toLowerCase() === read.category!.toLowerCase())
