@@ -340,7 +340,15 @@ export function ExpenseForm({
             <input name="category_custom" className={inp} placeholder="Leave blank if selected above" value={f.category_custom} onChange={e => edit('category_custom', e.target.value)} />
           </div>
         </div>
-      ) : null}
+      ) : (
+        <div>
+          <label className={lbl}>Which stock? {A('category_custom')}</label>
+          <select name="category_custom" className={inp + autoRing('category_custom')} value={/^disposables?/i.test(f.category_custom) ? 'Disposables' : ''} onChange={e => edit('category_custom', e.target.value)}>
+            <option value="">Shop Stock</option>
+            <option value="Disposables">Disposables - Stock (gloves, rags, shop towels, blades…)</option>
+          </select>
+        </div>
+      )}
 
       {/* Vendor + linked ticket (ticket only applies to non-project expenses) */}
       <div className={`grid gap-4 ${f.expense_type === 'project' ? 'grid-cols-1' : 'grid-cols-2'}`}>

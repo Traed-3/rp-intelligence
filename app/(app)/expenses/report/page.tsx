@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { submitterLabel } from '@/lib/receipt-submitter'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
-import { Download } from 'lucide-react'
+import { ChevronRight, Download } from 'lucide-react'
 import { ChartColumn } from '@/components/icons/solar'
 import { TitleIcon } from '@/components/ui/title-icon'
 import { buttonVariants } from '@/components/ui/button'
@@ -10,17 +10,20 @@ import { FilterChip } from '@/components/ui/filter-chip'
 import { PageHeader } from '@/components/ui/page-header'
 import { SectionCard } from '@/components/ui/section-card'
 import { StatTile } from '@/components/ui/stat-tile'
-import { expenseTypeLabel } from '@/lib/expense-display'
-import { dollars, money } from '@/lib/receipt-report'
+import { chargedTo, chargeGroupLabel } from '@/lib/expense-display'
+import { dollars, money, NO_CODE } from '@/lib/receipt-report'
 
-type GroupRow = { label: string; total: number; count: number }
+type GroupRow = { label: string; total: number; count: number; href: string }
+type Item = { id: string; amount: number | string }
 
-function groupBy<T>(items: T[], key: (item: T) => string): GroupRow[] {
+/** Totals per label. Each line opens its receipts: straight to the receipt when there is one, else the list of them. */
+function groupBy<T extends Item>(items: T[], key: (item: T) => string, listHref: (item: T) => string): GroupRow[] {
   const map: Record<string, GroupRow> = {}
   for (const item of items) {
     const k = key(item) || 'Unknown'
-    if (!map[k]) map[k] = { label: k, total: 0, count: 0 }
-    map[k].total += Number((item as any).amount)
+    if (!map[k]) map[k] = { label: k, total: 0, count: 0, href: `/expenses/${item.id}` }
+    else if (map[k].count === 1) map[k].href = listHref(item)
+    map[k].total += Number(item.amount)
     map[k].count++
   }
   return Object.values(map).sort((a, b) => b.total - a.total)
@@ -34,17 +37,18 @@ function SummaryTable({ title, rows, footer }: { title: string; rows: GroupRow[]
         <p className="px-5 py-6 text-sm text-muted-foreground">Nothing in this period.</p>
       ) : (
         <div>
-          {rows.slice(0, 10).map(r => (
-            <div key={r.label} className="px-5 py-2.5 flex items-center justify-between border-b border-hairline">
+          {rows.map(r => (
+            <Link key={r.label} href={r.href} className="px-5 py-2.5 flex items-center justify-between gap-3 border-b border-hairline hover:bg-raised transition-colors group">
               <div>
-                <p className="text-sm font-medium text-foreground">{r.label}</p>
-                <p className="text-xs text-muted-foreground">{r.count} receipt{r.count !== 1 ? 's' : ''}</p>
+                <p className="text-sm font-medium text-foreground group-hover:text-primary group-hover:underline">{r.label}</p>
+                <p className="text-xs text-muted-foreground">{r.count === 1 ? '1 receipt · open it' : `${r.count} receipts · see them`}</p>
               </div>
-              <div className="text-right tabular-nums">
+              <div className="ml-auto text-right tabular-nums">
                 <p className="text-sm font-bold text-foreground">{money(r.total)}</p>
                 <p className="text-xs text-muted-foreground">{grandTotal ? ((r.total / grandTotal) * 100).toFixed(0) : 0}%</p>
               </div>
-            </div>
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground group-hover:text-primary" />
+            </Link>
           ))}
           <div className="px-5 py-2.5 bg-raised flex justify-between text-sm font-bold tabular-nums">
             <span className="text-gray-700">Total</span>
@@ -90,7 +94,7 @@ export default async function ExpenseReportPage({
 
   const { data: expenses } = await admin
     .from('expenses')
-    .select('id, amount, is_fuel, gallons, expense_type, payment_method_code, expense_date, assets(unit_number), submitter_name, submitter_email, profiles!expenses_submitted_by_fkey(full_name), expense_categories(name)')
+    .select('id, amount, is_fuel, gallons, expense_type, payment_method_code, expense_date, store_number, project_number, assets(unit_number), con_jobs(site_number), category_custom, submitter_name, submitter_email, profiles!expenses_submitted_by_fkey(full_name, email), expense_categories(name)')
     .eq('company_id', profile!.company_id)
     .gte('expense_date', startDate.toISOString().split('T')[0])
     .lte('expense_date', today.toISOString().split('T')[0])   // "Last month" stops at that month's last day
@@ -100,13 +104,22 @@ export default async function ExpenseReportPage({
   const fuelTotal = (expenses ?? []).filter(e => e.is_fuel).reduce((s, e) => s + Number(e.amount), 0)
   const fuelGallons = (expenses ?? []).filter(e => e.is_fuel).reduce((s, e) => s + Number(e.gallons ?? 0), 0)
 
-  const byPerson = groupBy(expenses ?? [], e => submitterLabel(e as any) ?? 'Unknown')
-  const byPayment = groupBy(expenses ?? [], e => e.payment_method_code ?? 'No payment code')
-  const byAsset = groupBy(
-    (expenses ?? []).filter(e => e.expense_type === 'asset'),
-    e => (e as any).assets?.unit_number ?? 'Unknown'
-  )
-  const byType = groupBy(expenses ?? [], e => expenseTypeLabel(e.expense_type))
+  // Every line on this page opens the receipts behind it, over the same dates.
+  const endIso = today.toISOString().split('T')[0]
+  const list = (filter: Record<string, string>) => `/expenses/receipts?${new URLSearchParams({ from: startDate.toISOString().split('T')[0], to: endIso, ...filter })}`
+  type E = NonNullable<typeof expenses>[number]
+  const profileOf = (e: E) => e.profiles as unknown as { full_name: string | null; email: string | null } | null
+  // Same person key the receipts list uses (lib/receipt-report.ts toRow): their email, else their name.
+  const whoKey = (e: E) => ((e.submitter_email || profileOf(e)?.email || '').toLowerCase()
+    || (e.submitter_name || profileOf(e)?.full_name || 'Unknown').toLowerCase())
+  const charged = (e: E) => chargedTo(e as never).label
+
+  const all = expenses ?? []
+  const byPerson = groupBy(all, e => submitterLabel(e as never) ?? 'Unknown', e => list({ who: whoKey(e) }))
+  const byPayment = groupBy(all, e => e.payment_method_code ?? 'No payment code', e => list({ pay: (e.payment_method_code ?? '').toUpperCase() || NO_CODE }))
+  const byAsset = groupBy(all.filter(e => e.expense_type === 'asset'), charged, e => list({ type: 'asset', charged: charged(e).toLowerCase() }))
+  const byType = groupBy(all, e => chargeGroupLabel(e as never),
+    e => list(e.expense_type === 'general' || !e.expense_type ? { charged: charged(e).toLowerCase() } : { type: e.expense_type }))
 
   const PERIODS = [
     { value: 'this_month', label: 'This Month' },

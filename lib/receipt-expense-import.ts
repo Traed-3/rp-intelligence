@@ -127,8 +127,9 @@ export function parseReceiptSubject(subject: string | null | undefined, unitNumb
 /** What a receipt with no truck or site was for, from the crew's own words. Null = needs a truck/site/job. */
 export function overheadBucket(description: string): string | null {
   const t = description.toLowerCase()
-  if (/\b(shop|bin|construction|dispenser|tool)\s*stock\b|\bbin restock\b|\brestock\b|\bfor (construction|stock)\s*$|^shop\b/.test(t)) return 'Shop stock'
+  // Disposables first: "Shop towels for disposable" is disposables stock, not shop stock.
   if (/\bdisposables?\b|\bgloves?\b|\bshop towels?\b|\brags\b/.test(t)) return 'Disposables'
+  if (/\b(shop|bin|construction|dispenser|tool)\s*stock\b|\bbin restock\b|\brestock\b|\bfor (construction|stock)\s*$|^shop\b/.test(t)) return 'Shop stock'
   if (/\boffice\b|\bprinter\b|\bink\b|\bwrist pad\b|\bpost ?it\b|\bgraph paper\b/.test(t)) return 'Office'
   if (/\bdot\b|\bphysical\b|\bdrug test\b|\bcdl\b|\btraining\b|\bhard ?hat\b|\bapi\b/.test(t)) return 'Training / DOT / certs'
   if (/\bsubscription\b|\bsupabase\b|\banthropic\b|\bsoftware\b/.test(t)) return 'Software'
@@ -258,7 +259,11 @@ export async function importReceiptExpenses(opts: { since?: string; until?: stri
             .eq('company_id', d.company_id).ilike('site_number', p.store)
             .order('date_received', { ascending: false, nullsFirst: false }).limit(10)
           // The job open on the receipt date: received on/before it, newest first; else the newest one.
-          const pick = (jobs ?? []).find(j => (j.date_received ?? '0000') <= docDay) ?? (jobs ?? [])[0] ?? null
+          // Never a job that came in more than 45 days after the receipt: it did not exist yet (SU-700-26A, 11/19/26,
+          // was collecting receipts from February and March). Such a receipt is charged to the site, not a job.
+          const latest = new Date(new Date(`${docDay}T00:00:00Z`).getTime() + 45 * 86400000).toISOString().slice(0, 10)
+          const pick = (jobs ?? []).find(j => (j.date_received ?? '0000') <= docDay)
+            ?? (jobs ?? []).find(j => (j.date_received ?? '0000') <= latest) ?? null
           jobCache.set(jk, pick ? { id: pick.id, job_number: pick.job_number } : null)
         }
         job = jobCache.get(jk) ?? null
