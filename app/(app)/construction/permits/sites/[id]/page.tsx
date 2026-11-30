@@ -6,6 +6,7 @@ import { fmtDate } from '@/lib/construction'
 import { loadPermitGraph } from '@/lib/permits-data'
 import { computeReadyToWork, permitStatusMeta, isInHandOrLater } from '@/lib/permits'
 import { PermitStatusSelect } from '@/components/construction/permit-status-select'
+import { ClosePermitButton } from '@/components/construction/close-permit-button'
 import { PermitRequirementSelect } from '@/components/construction/permit-requirement-select'
 import { ReadyToWorkButton } from '@/components/construction/ready-to-work-button'
 import { DeliverableUpload } from '@/components/construction/deliverable-upload'
@@ -14,8 +15,7 @@ import { DeleteButton } from '@/components/construction/delete-button'
 import { LinkJobSelect } from '@/components/construction/link-job-select'
 import {
   updatePermitStatus, setPermitRequirement, markReadyToWork, clearReadyToWork, deleteDeliverable, addPermit,
-  linkPermitProjectToJob, createJobForPermitProject,
-} from '../../actions'
+  linkPermitProjectToJob, createJobForPermitProject, closePermit } from '../../actions'
 import { CheckCircle2, AlertTriangle, FileText, Briefcase } from 'lucide-react'
 
 export default async function SiteViewPage({ params }: { params: Promise<{ id: string }> }) {
@@ -153,7 +153,10 @@ export default async function SiteViewPage({ params }: { params: Promise<{ id: s
                     <span className="ml-2 text-xs text-gray-500">{p.permit_type} · {p.pulled_by}</span>
                     {p.requirement_status === 'Not Required' && <span className="ml-2 text-[11px] px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-500 border border-gray-200">Not required</span>}
                   </div>
-                  <div>
+                  <div className="flex items-center gap-2">
+                    {canWrite && p.status !== 'Complete' && (
+                      <ClosePermitButton label={`${site.site_number} ${p.permit_type}`} action={closePermit.bind(null, p.id)} />
+                    )}
                     {canWrite
                       ? <PermitStatusSelect id={p.id} status={p.status} action={updatePermitStatus} />
                       : <span className={`text-xs px-2 py-0.5 rounded-full border ${permitStatusMeta(p.status).className}`}>{p.status}</span>}
