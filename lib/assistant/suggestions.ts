@@ -5,10 +5,12 @@ import { areasFor, canWriteTickets, type AssistantArea, type AssistantWho } from
 
 const BY_AREA: Partial<Record<AssistantArea, string[]>> = {
   plate: ["What's on my plate today?"],
+  time: ['What were my total hours last week?'],
+  mail: ['Write an email for me to send'],
   construction: ['What jobs need scheduled?', "What's on the schedule this week?", 'Where is 34006 at?'],
   service: ['Any service calls waiting on a return trip?'],
   billing: ['Which quotes are still waiting on an answer?'],
-  compliance: ['Whose DQF items expire in the next 30 days?'],
+  compliance: ['Whose DQF items expire in the next 30 days?', 'Print a new hire driver packet'],
   inventory: ['Do we have any 1.5" ball valves in stock?'],
   assets: ['What fleet maintenance is due this month?'],
   tickets: ["What's overdue in the shop?"],

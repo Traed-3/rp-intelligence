@@ -5,6 +5,7 @@ import { StatusButtons } from '@/components/construction/status-buttons'
 import { DeleteButton } from '@/components/construction/delete-button'
 import { DocFace } from '@/components/billing/doc-face'
 import { DocBreakdown } from '@/components/billing/doc-breakdown'
+import { DocLinesNoPricing } from '@/components/billing/doc-lines-no-pricing'
 import { EmailInvoiceForm, type SentEmail } from '@/components/construction/email-invoice-form'
 import { QUOTE_STATUSES, INVOICE_STATUSES, fmtDate, money } from '@/lib/billing'
 import { docFromRow } from '@/lib/billing-pdf'
@@ -13,8 +14,10 @@ import { setQuoteStatus, setInvoiceStatus, deleteQuote, deleteInvoice, convertQu
 type Row = Record<string, unknown> & { con_customers: { id: string; name: string; billing_address: string | null; email: string | null; billing_contact: string | null } | null }
 
 /** Detail page body for a quote or invoice: header facts, actions, the printed face, and the PDF links. */
-export function DocDetail({ kind, row, lines, canWrite, emails, resendConfigured, invoicesFromQuote, changeOrders }: {
-  kind: 'quote' | 'invoice'; row: Row; lines: Record<string, unknown>[]; canWrite: boolean; emails?: SentEmail[]; resendConfigured?: boolean
+export function DocDetail({ kind, row, lines, canWrite, hidePricing, emails, resendConfigured, invoicesFromQuote, changeOrders }: {
+  kind: 'quote' | 'invoice'; row: Row; lines: Record<string, unknown>[]; canWrite: boolean
+  /** The viewer's role does not see money: no rates, prices, totals or priced PDFs (lib/role-access.ts). */
+  hidePricing?: boolean; emails?: SentEmail[]; resendConfigured?: boolean
   invoicesFromQuote?: { id: string; invoice_number: string | null; status: string }[]
   changeOrders?: { id: string; quote_number: string | null; status: string }[]
 }) {
@@ -37,11 +40,11 @@ export function DocDetail({ kind, row, lines, canWrite, emails, resendConfigured
           <div>
             <h1 className="rp-title font-mono">{row.kind === 'change_order' && <span className="text-purple-600">CO · </span>}{number ?? 'DRAFT'}<span className="ml-3 text-base font-sans font-normal text-gray-500 capitalize">{String(row.department ?? 'construction')}</span></h1>
             <p className="text-sm text-gray-600 mt-0.5">{row.con_customers?.name ?? 'No customer'}{row.store_label ? ` · ${row.store_label}` : ''}{row.site_number && row.site_number !== row.store_label ? ` · ${row.site_number}` : ''}{row.csr_number ? ` · CSR ${row.csr_number}` : ''}</p>
-            <p className="text-xs text-gray-400">{isQ ? `Quote date ${fmtDate(row.proposal_date as string)}${row.bid_due ? ` · bid due ${fmtDate(row.bid_due as string)}` : ''}` : `Invoice date ${fmtDate(row.invoice_date as string)}${row.due_date ? ` · due ${fmtDate(row.due_date as string)}` : ''}`} · labor {money(doc.inputs.labor_rate)}/hr{doc.laborRateLabel ? ` (${doc.laborRateLabel})` : ''} · markup {(doc.inputs.material_markup_pct * 100).toFixed(0)}%</p>
+            <p className="text-xs text-gray-400">{isQ ? `Quote date ${fmtDate(row.proposal_date as string)}${row.bid_due ? ` · bid due ${fmtDate(row.bid_due as string)}` : ''}` : `Invoice date ${fmtDate(row.invoice_date as string)}${row.due_date ? ` · due ${fmtDate(row.due_date as string)}` : ''}`}{!hidePricing && <> · labor {money(doc.inputs.labor_rate)}/hr{doc.laborRateLabel ? ` (${doc.laborRateLabel})` : ''} · markup {(doc.inputs.material_markup_pct * 100).toFixed(0)}%</>}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <a href={`${pdfBase}?view=face`} target="_blank" rel="noopener"><Button variant="outline" className="gap-2"><FileDown className="w-3.5 h-3.5" />{isQ ? 'Quote PDF' : 'Invoice PDF'}</Button></a>
-            <a href={`${pdfBase}?view=breakdown`} target="_blank" rel="noopener"><Button variant="outline" className="gap-2"><FileText className="w-3.5 h-3.5" />Breakdown PDF</Button></a>
+            {!hidePricing && <a href={`${pdfBase}?view=face`} target="_blank" rel="noopener"><Button variant="outline" className="gap-2"><FileDown className="w-3.5 h-3.5" />{isQ ? 'Quote PDF' : 'Invoice PDF'}</Button></a>}
+            {!hidePricing && <a href={`${pdfBase}?view=breakdown`} target="_blank" rel="noopener"><Button variant="outline" className="gap-2"><FileText className="w-3.5 h-3.5" />Breakdown PDF</Button></a>}
             {canWrite && <Link href={`/billing/${isQ ? 'quotes' : 'invoices'}/${id}/edit`}><Button className="gap-2"><Pencil className="w-3.5 h-3.5" />Edit</Button></Link>}
             {row.job_id ? <Link href={`/construction/jobs/${row.job_id}`}><Button variant="outline">Job</Button></Link> : null}
             {!isQ && row.quote_id ? <Link href={`/billing/quotes/${row.quote_id}`}><Button variant="outline">Quote</Button></Link> : null}
@@ -90,8 +93,9 @@ export function DocDetail({ kind, row, lines, canWrite, emails, resendConfigured
         </div>
       )}
       {!lines.length && <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 mb-4">No lines yet. {canWrite ? 'Open Edit to add categories.' : ''}</div>}
-      <DocFace kind={kind} items={items} inputs={doc.inputs} starting={doc.starting} />
-      <div className="mt-4"><DocBreakdown doc={doc} items={items} /></div>
+      {hidePricing
+        ? <DocLinesNoPricing items={items} inputs={doc.inputs} />
+        : <><DocFace kind={kind} items={items} inputs={doc.inputs} starting={doc.starting} /><div className="mt-4"><DocBreakdown doc={doc} items={items} /></div></>}
       {doc.preparedBy && <p className="mt-3 text-xs text-gray-500">Signs as <span className="font-medium text-gray-800">{doc.preparedBy}</span></p>}
       {(doc.exclusions || doc.warranty) && <div className="rp-card p-4 mt-4 text-sm text-gray-700 space-y-2">{doc.exclusions && <div><div className="text-xs font-medium text-gray-500 uppercase">Exclusions and clarifications</div><p className="whitespace-pre-line">{doc.exclusions}</p></div>}{doc.warranty && <p>{doc.warranty}</p>}</div>}
       {!isQ && canWrite && emailDefaults && <EmailInvoiceForm invoiceId={id} defaultTo={emailDefaults.to} defaultSubject={emailDefaults.subject} defaultMessage={emailDefaults.message} history={emails ?? []} configured={!!resendConfigured} />}

@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { requireConstruction } from '@/lib/construction-guard'
+import { hidesPricing } from '@/lib/role-access'
 import { money, fmtDate, stageMeta, CON_STAGES } from '@/lib/construction'
 import { jobCostRows, sumBy } from '@/lib/construction-reports'
 import { Download } from 'lucide-react'
@@ -11,7 +12,8 @@ function iso(d: Date) {
 const pct = (v: number | null) => (v == null ? '—' : `${v.toFixed(1)}%`)
 
 export default async function ReportsPage() {
-  const { company_id } = await requireConstruction()
+  const { company_id, role } = await requireConstruction()
+  const hidePricing = hidesPricing(role)   // sees the pipeline, not quoted / invoiced / margin dollars
   const admin = createAdminClient()
 
   const rows = await jobCostRows(admin, company_id)
@@ -57,11 +59,12 @@ export default async function ReportsPage() {
           <h1 className="rp-title">
             Construction Reports
           </h1>
-          <p className="text-sm text-gray-500 mt-0.5">Job cost · margin · pipeline aging · invoiced revenue</p>
+          <p className="text-sm text-gray-500 mt-0.5">{hidePricing ? 'Pipeline aging' : 'Job cost · margin · pipeline aging · invoiced revenue'}</p>
         </div>
         <Link href="/construction" className="text-sm text-gray-500 hover:text-gray-700">← Construction</Link>
       </div>
 
+      {!hidePricing && <>
       {/* Totals */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
         <Stat label="Total Quoted" value={money(totals.quoted)} />
@@ -113,6 +116,7 @@ export default async function ReportsPage() {
         <MarginTable title="Margin by Program" rows={byProgram} />
       </div>
 
+      </>}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mt-6">
         {/* Pipeline aging */}
         <Section title="Pipeline Aging" csv="pipeline">
@@ -130,7 +134,7 @@ export default async function ReportsPage() {
         </Section>
 
         {/* Invoiced revenue by year */}
-        <Section title={`Invoiced — ${money(invoicedTotal)}`} csv="invoiced">
+        {!hidePricing && <Section title={`Invoiced — ${money(invoicedTotal)}`} csv="invoiced">
           <table className="rp-table w-full text-sm">
             <tbody className="divide-y divide-gray-50">
               {years.length === 0 ? <tr><td className="px-4 py-6 text-gray-400">Nothing invoiced yet.</td></tr> : years.map(y => (
@@ -142,7 +146,7 @@ export default async function ReportsPage() {
               ))}
             </tbody>
           </table>
-        </Section>
+        </Section>}
       </div>
     </div>
   )

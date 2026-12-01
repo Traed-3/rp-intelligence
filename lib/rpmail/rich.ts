@@ -74,7 +74,7 @@ export function linkFromTyped(typed: string): string {
   return /^[^\s/]+\.[^\s/]+/.test(t) ? safeHref('https://' + t) ?? '' : ''
 }
 
-const attrOf = (attrs: string, name: string): string | null => {
+export const attrOf = (attrs: string, name: string): string | null => {
   const re = /([a-zA-Z_:][-\w:.]*)\s*(?:=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g
   for (let m = re.exec(attrs); m; m = re.exec(attrs)) if (m[1].toLowerCase() === name) return m[2] ?? m[3] ?? m[4] ?? ''
   return null

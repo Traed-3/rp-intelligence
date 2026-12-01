@@ -15,7 +15,7 @@ import { InviteMessageButton } from './invite-message-button'
 import { DEFAULT_INVITE_SUBJECT, DEFAULT_INVITE_INTRO, DEFAULT_WHATS_NEW, type InviteContent } from '@/lib/invite-email'
 import { canManageUser, canAssignRole } from '@/lib/user-admin-rules'
 import { updateUserRole, toggleUserActive, updateDefaultLandingPage } from './actions'
-import { Users } from 'lucide-react'
+import { Users } from '@/components/icons/solar'
 import { TitleIcon } from '@/components/ui/title-icon'
 
 export default async function UsersSettingsPage() {
@@ -154,7 +154,7 @@ export default async function UsersSettingsPage() {
                         <SetPasswordButton userId={u.id} fullName={u.full_name} email={u.email} />
                       )}
                       {!lockedOwner && !isSelf && u.is_active && u.email && (
-                        <SendInviteButton userId={u.id} signedIn={!!seen} invitedBefore={lastInvite.has(u.id)} />
+                        <SendInviteButton userId={u.id} name={u.full_name ?? 'This person'} signedIn={!!seen} invitedBefore={lastInvite.has(u.id)} />
                       )}
                     </div>
                     <p className="text-xs text-gray-500 mt-0.5">{(u as any).phone || 'no phone'}{seen ? ` · last signed in ${new Date(seen).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric' })}` : ''}{lastInvite.get(u.id) ? ` · invite sent ${new Date(lastInvite.get(u.id)!).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric' })}` : ''}</p>

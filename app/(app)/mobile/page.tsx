@@ -1,4 +1,6 @@
-import { isShopOnly } from '@/lib/role-access'
+import { isShopWorkRole } from '@/lib/role-access'
+import { canPostDailyUpdate } from '@/lib/construction'
+import { canWriteServiceTickets } from '@/lib/service-tickets'
 import Link from 'next/link'
 import Image from 'next/image'
 import { redirect } from 'next/navigation'
@@ -8,7 +10,12 @@ import { createClient } from '@/lib/supabase/server'
 import { cn } from '@/lib/utils'
 import { ShareAppButton } from '@/components/mobile/share-app-button'
 import { SignOutLink } from '@/components/mobile/sign-out-link'
-import { ClipboardCheck } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
+import { ClipboardCheck, ClipboardList, Clock, HardHat, Hourglass, ListChecks, ReceiptText, SlidersHorizontal, TriangleAlert, Wrench, type AppIcon } from '@/components/icons/solar'
+import { buildNav, byNavGroup, flatNav } from '@/lib/nav-items'
+import { visible, loadUiPrefs } from '@/lib/ui-prefs'
+import { hasComplianceGrant } from '@/lib/compliance-guard'
+import { hasRpmail } from '@/lib/rpmail/has'
 
 const STATUS_LABELS: Record<string, string> = {
   clocked_out: 'Clocked Out', at_shop: 'At Shop',
@@ -17,6 +24,21 @@ const STATUS_LABELS: Record<string, string> = {
   helping_employee: 'Helping Someone', general_maintenance: 'General Maintenance',
   break: 'On Break', lunch: 'At Lunch', meeting: 'In a Meeting',
   off_site: 'Off Site', other: 'Other',
+}
+
+/** A home-screen square: the navy chip with the gold icon, the same one the desktop pages and menu use. */
+function Tile({ href, icon: Icon, label, count }: { href: string; icon: AppIcon; label: string; count?: number }) {
+  return (
+    <Link href={href} className="rp-card rp-card-link relative px-3 py-4 flex flex-col items-center gap-2.5 text-center">
+      <span className="rp-icon-navy inline-flex items-center justify-center size-12 rounded-xl"><Icon className="size-6" /></span>
+      <span className="text-sm font-semibold text-foreground leading-tight">{label}</span>
+      {(count ?? 0) > 0 && (
+        <span className="absolute top-2.5 right-2.5 min-w-5 h-5 px-1 bg-amber-brand text-[#1d1a12] text-xs font-bold rounded-full flex items-center justify-center">
+          {count}
+        </span>
+      )}
+    </Link>
+  )
 }
 
 export default async function MobilePage() {
@@ -53,13 +75,22 @@ export default async function MobilePage() {
   if (isSurveyOnly(profile?.role)) redirect(SURVEY_ONLY_HOME)
   const canSurvey = canUseFieldSurveys({ id: profile?.id, role: profile?.role })
   const { count: plateCount } = await admin.from('con_tasks').select('id', { count: 'exact', head: true }).eq('owner_id', profile!.id).in('status', ['open', 'waiting'])
-  const shopOnly = isShopOnly(profile?.role)   // shop employees: shop screens only (lib/role-access.ts)
+  const shopWork = isShopWorkRole(profile?.role)   // shop employees, mechanics, shop manager: their shop squares stay up front
   const isClockedIn = empStatus?.clock_status === 'clocked_in'
   const activeTicket = (empStatus as any)?.repair_tickets
   const isWorkingTicket = isClockedIn && empStatus?.current_status === 'working_on_ticket' && !!activeTicket?.id
-  const isManager = ['owner', 'manager', 'shop_manager'].includes(profile?.role ?? '')
-  // Settings / user management is owner + manager only (matches the Settings page guard)
-  const canAdmin = ['owner', 'manager'].includes(profile?.role ?? '')
+
+  // The person's own menu, exactly as the computer's side menu builds it (same access rules, same order, same hidden
+  // entries), minus what already has a big button above. So the phone can never offer something the computer does not.
+  const [{ data: blocks }, complianceGranted, rpmail, prefs] = await Promise.all([
+    admin.from('profile_module_blocks').select('module').eq('profile_id', profile!.id),
+    hasComplianceGrant(admin, profile?.company_id, profile!.id),
+    hasRpmail(admin, profile!.id),
+    loadUiPrefs(admin, profile!.id),
+  ])
+  const { sidebar } = buildNav({ role: profile?.role, userId: profile!.id, blockedModules: (blocks ?? []).map(b => b.module), complianceGranted, hasRpmail: !!rpmail })
+  const onTop = ['/my', '/forms']
+  const menu = flatNav(byNavGroup(visible(sidebar, prefs?.nav, ['/settings']))).filter(m => !onTop.includes(m.href))
 
   // Assigned tickets count
   const { count: myTaskCount } = await admin
@@ -75,7 +106,7 @@ export default async function MobilePage() {
   return (
     <div className="min-h-screen flex flex-col">
       {/* Header */}
-      <div className="relative overflow-hidden text-white px-6 pt-10 pb-8 rounded-b-3xl shadow-lg"
+      <div className="relative overflow-hidden text-white px-6 pt-10 pb-8 rounded-b-3xl shadow-lg border-b-[3px] border-[#f0b43a]"
         data-hero>
         <div className="pointer-events-none absolute -top-16 -right-10 w-52 h-52 rounded-full bg-blue-300/10 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-20 -left-8 w-52 h-52 rounded-full bg-green-400/10 blur-3xl" />
@@ -84,10 +115,10 @@ export default async function MobilePage() {
           <span className="inline-flex items-center justify-center bg-card rounded-lg p-1">
             <Image src="/logo-mark-v2.png" alt="" width={32} height={32} className="h-7 w-7" />
           </span>
-          <span className="font-semibold tracking-tight text-white/95">RP Intelligence</span>
+          <span className="font-display text-xl font-bold uppercase tracking-wider text-white">RP Intelligence</span>
         </div>
-        <p className="text-white/60 text-sm">{greeting}</p>
-        <h1 className="text-2xl font-bold mt-0.5">{firstName}</h1>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-200/70">{greeting}</p>
+        <h1 className="text-3xl font-bold tracking-tight mt-1">{firstName}</h1>
 
         {/* Status pill — tap to open the active ticket when working one */}
         {isWorkingTicket ? (
@@ -123,15 +154,15 @@ export default async function MobilePage() {
       {isClockedIn && (empStatus as any)?.repair_tickets && (
         <Link
           href={`/tickets/${(empStatus as any).repair_tickets.id}`}
-          className="mx-4 -mt-4 bg-card rounded-xl border border-green-200 shadow-sm px-4 py-3 flex items-center justify-between"
+          className="mx-4 -mt-4 bg-card rounded-xl border border-success/30 shadow-sm px-4 py-3 flex items-center justify-between"
         >
           <div>
-            <p className="text-xs font-semibold text-green-700 uppercase tracking-wide">Active Ticket</p>
-            <p className="text-sm font-semibold text-gray-900 mt-0.5">
+            <p className="rp-label !text-success">Active Ticket</p>
+            <p className="text-sm font-semibold text-foreground mt-0.5">
               {(empStatus as any).repair_tickets.ticket_number} — {(empStatus as any).repair_tickets.title?.slice(0, 40)}
             </p>
           </div>
-          <span className="text-green-600 text-lg">→</span>
+          <ChevronRight className="size-5 text-success" aria-hidden />
         </Link>
       )}
 
@@ -139,113 +170,48 @@ export default async function MobilePage() {
       <div className="flex-1 px-4 py-6 space-y-3">
 
         {/* My Plate first: what a manager assigned this person and what they added themselves. */}
-        <Link href="/my" className="flex items-center justify-between w-full rounded-2xl px-6 py-5 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-lg shadow-sm">
-          <span>✅ My Plate{(plateCount ?? 0) > 0 ? ` (${plateCount})` : ''}</span>
-          <span className="text-2xl opacity-80">→</span>
+        <Link href="/my" className="rp-round-button rp-round-gold flex items-center justify-between w-full rounded-2xl px-5 py-4 font-bold text-lg">
+          <span className="inline-flex items-center gap-3"><ListChecks className="size-7" aria-hidden />My Plate{(plateCount ?? 0) > 0 ? ` (${plateCount})` : ''}</span>
+          <ChevronRight className="size-6 opacity-70" aria-hidden />
         </Link>
 
         {/* Primary action — clock */}
         <Link
           href="/shop/clock"
-          className={cn(
-            'flex items-center justify-between w-full rounded-2xl px-6 py-5 text-white font-bold text-lg shadow-sm',
-            isClockedIn ? 'bg-red-500 hover:bg-red-600' : 'bg-green-500 hover:bg-green-600'
-          )}
+          className={cn('rp-round-button flex items-center justify-between w-full rounded-2xl px-5 py-4 font-bold text-lg', isClockedIn ? 'rp-round-red' : 'rp-round-green')}
         >
-          <span>{isClockedIn ? '🔴 Clock Out' : '🟢 Clock In'}</span>
-          <span className="text-2xl opacity-80">→</span>
+          <span className="inline-flex items-center gap-3"><Clock className="size-7" aria-hidden />{isClockedIn ? 'Clock Out' : 'Clock In'}</span>
+          <ChevronRight className="size-6 opacity-80" aria-hidden />
         </Link>
 
         {/* Forms: surveys and test reports (service techs, construction techs and the construction roles). */}
         {canSurvey && (
-          <Link href="/forms" className="flex items-center justify-between w-full rounded-2xl px-6 py-5 bg-primary hover:bg-primary/90 text-white font-bold text-lg shadow-sm border-b-4 border-[#f0b43a]">
-            <span className="inline-flex items-center gap-2.5"><ClipboardCheck className="size-6 text-[#f0b43a]" aria-hidden />Forms</span>
-            <span className="text-2xl opacity-80">→</span>
+          <Link href="/forms" className="rp-round-button rp-round-navy flex items-center justify-between w-full rounded-2xl px-5 py-4 font-bold text-lg border-b-[3px] !border-b-[#f0b43a]">
+            <span className="inline-flex items-center gap-3"><ClipboardCheck className="size-7 text-[#f6c453]" aria-hidden />Forms</span>
+            <ChevronRight className="size-6 opacity-70" aria-hidden />
           </Link>
         )}
 
         {/* Field service ticket — sign on the phone, invoice from the office */}
-        {!shopOnly && <Link
+        {canWriteServiceTickets(profile?.role) && <Link
           href="/mobile/service-ticket"
-          className="rp-card flex items-center justify-between w-full px-6 py-4 font-semibold text-gray-900"
+          className="rp-card rp-card-link flex items-center justify-between w-full px-4 py-3 font-semibold text-foreground"
         >
-          <span>🧾 Service Ticket</span>
-          <span className="text-gray-400">→</span>
+          <span className="inline-flex items-center gap-3"><span className="rp-icon-navy inline-flex items-center justify-center size-10 rounded-xl"><ReceiptText className="size-5" /></span>Service Ticket</span>
+          <ChevronRight className="size-5 text-gray-400" aria-hidden />
         </Link>}
 
-        {/* Secondary actions grid */}
+        {/* The same entries as the computer's side menu, in the person's own order, one square each. */}
         <div className="grid grid-cols-2 gap-3">
-          <Link href="/shop/status" className="rp-card rp-card-link px-4 py-5 flex flex-col items-center gap-2">
-            <span className="text-3xl">🏷️</span>
-            <span className="text-sm font-semibold text-gray-800">Set Status</span>
-          </Link>
-
-          <Link href="/shop/my-tasks" className="rp-card rp-card-link px-4 py-5 flex flex-col items-center gap-2 relative">
-            <span className="text-3xl">📋</span>
-            <span className="text-sm font-semibold text-gray-800">My Tasks</span>
-            {(myTaskCount ?? 0) > 0 && (
-              <span className="absolute top-3 right-3 w-5 h-5 bg-primary text-primary-foreground text-xs font-bold rounded-full flex items-center justify-center">
-                {myTaskCount}
-              </span>
-            )}
-          </Link>
-
-          <Link href="/mobile/report-issue" className="rp-card rp-card-link px-4 py-5 flex flex-col items-center gap-2">
-            <span className="text-3xl">⚠️</span>
-            <span className="text-sm font-semibold text-gray-800">Report Issue</span>
-          </Link>
-
-          <Link href="/mobile/mileage" className="rp-card rp-card-link px-4 py-5 flex flex-col items-center gap-2">
-            <span className="text-3xl">🚗</span>
-            <span className="text-sm font-semibold text-gray-800">Log Mileage</span>
-          </Link>
-
-          {!shopOnly && <Link href="/mobile/daily-update" className="rp-card rp-card-link px-4 py-5 flex flex-col items-center gap-2">
-            <span className="text-3xl">📋</span>
-            <span className="text-sm font-semibold text-gray-800">Daily Update</span>
-          </Link>}
-
-          <Link href="/shop/general-time" className="rp-card rp-card-link px-4 py-5 flex flex-col items-center gap-2">
-            <span className="text-3xl">⏱️</span>
-            <span className="text-sm font-semibold text-gray-800">Log Shop Time</span>
-          </Link>
-
-          <Link href="/training" className="rp-card rp-card-link px-4 py-5 flex flex-col items-center gap-2">
-            <span className="text-3xl">🎓</span>
-            <span className="text-sm font-semibold text-gray-800">Training</span>
-          </Link>
-
-          <Link href="/help" className="rp-card rp-card-link px-4 py-5 flex flex-col items-center gap-2">
-            <span className="text-3xl">🛟</span>
-            <span className="text-sm font-semibold text-gray-800">Technical Help</span>
-          </Link>
-
-          {isManager ? (
-            <Link href="/maintenance" className="rp-card rp-card-link px-4 py-5 flex flex-col items-center gap-2">
-              <span className="text-3xl">📊</span>
-              <span className="text-sm font-semibold text-gray-800">Maintenance Dashboard</span>
-            </Link>
-          ) : (
-            <Link href="/tickets" className="rp-card rp-card-link px-4 py-5 flex flex-col items-center gap-2">
-              <span className="text-3xl">🔧</span>
-              <span className="text-sm font-semibold text-gray-800">All Tickets</span>
-            </Link>
-          )}
-
-          {/* Owners & managers — admin access on any device */}
-          {canAdmin && (
-            <Link href="/settings" className="rp-card rp-card-link px-4 py-5 flex flex-col items-center gap-2">
-              <span className="text-3xl">⚙️</span>
-              <span className="text-sm font-semibold text-gray-800">Settings</span>
-            </Link>
-          )}
-
-          {canAdmin && (
-            <Link href="/settings/users" className="rp-card rp-card-link px-4 py-5 flex flex-col items-center gap-2">
-              <span className="text-3xl">👥</span>
-              <span className="text-sm font-semibold text-gray-800">Users</span>
-            </Link>
-          )}
+          {/* Phone-only field tool. Log Mileage was taken off (Trae, 11/30/26: "we will never use that"). */}
+          {canPostDailyUpdate({ id: profile?.id, role: profile?.role }) && <Tile href="/mobile/daily-update" icon={HardHat} label="Daily Update" />}
+          {/* Shop screens, for the people whose work is the shop. Everyone else reaches them under Maintenance. */}
+          {shopWork && <Tile href="/shop/my-tasks" icon={ClipboardList} label="My Tasks" count={myTaskCount ?? 0} />}
+          {shopWork && <Tile href="/mobile/report-issue" icon={TriangleAlert} label="Report Issue" />}
+          {shopWork && <Tile href="/shop/status" icon={SlidersHorizontal} label="Set Status" />}
+          {shopWork && <Tile href="/shop/general-time" icon={Hourglass} label="Log Shop Time" />}
+          {shopWork && <Tile href="/tickets" icon={Wrench} label="Repair Tickets" />}
+          {menu.map(m => <Tile key={m.href} href={m.href} icon={m.icon} label={m.label} />)}
         </div>
       </div>
 

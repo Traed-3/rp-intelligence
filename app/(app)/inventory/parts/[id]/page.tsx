@@ -1,4 +1,4 @@
-import { noAccountingOrHr } from '@/lib/role-access'
+import { noAccountingOrHr, hidesPricing } from '@/lib/role-access'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -16,7 +16,7 @@ export default async function PartDetailPage({ params }: { params: Promise<{ id:
   const { id } = await params
   const { company_id, canEditCatalog: mayWrite, role } = await requireInventory()
   // Techs, mechanics and shop employees see cost only: no sell price, markup or billed-to-customer history, and no price editing.
-  const hideSell = noAccountingOrHr(role)
+  const hideSell = noAccountingOrHr(role) || hidesPricing(role)
   const canWrite = mayWrite && !hideSell
   const admin = createAdminClient()
 

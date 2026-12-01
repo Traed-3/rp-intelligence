@@ -42,6 +42,18 @@ export async function createExpense(_state: State, formData: FormData): Promise<
   const expenseType = str(formData.get('expense_type')) ?? 'general'
   const admin = createAdminClient()
 
+  // Fuel receipt (Wawa Fleet Fuel Card): the truck, the mileage printed on the receipt and the oil level.
+  const isFuel = formData.get('is_fuel') === '1'
+  const fuelAssetId = isFuel ? str(formData.get('asset_id')) : null
+  const odometer = isFuel ? Math.round(num(formData.get('odometer')) ?? 0) || null : null
+  const oilRaw = isFuel ? num(formData.get('oil_level')) : null
+  const oilLevel = oilRaw && [3, 5, 7, 9].includes(oilRaw) ? oilRaw : null
+  if (isFuel) {
+    if (!fuelAssetId) return { error: 'Pick the truck that was fueled.' }
+    if (!odometer) return { error: 'Enter the mileage (it is printed on the fuel receipt).' }
+    if (!oilLevel) return { error: 'Pick the oil level: 3, 5, 7 or 9.' }
+  }
+
   // Resolve payment method id from code
   const pmCode = str(formData.get('payment_method_code'))
   let pmId: string | null = null
@@ -91,7 +103,11 @@ export async function createExpense(_state: State, formData: FormData): Promise<
     description:         str(formData.get('description')),
     vendor:              str(formData.get('vendor')),
     expense_type:        expenseType,
-    asset_id:            expenseType === 'asset' ? str(formData.get('asset_id')) : null,
+    asset_id:            expenseType === 'asset' || isFuel ? str(formData.get('asset_id')) : null,
+    is_fuel:             isFuel,
+    odometer,
+    gallons:             isFuel ? num(formData.get('gallons')) : null,
+    oil_level:           oilLevel,
     store_number:        expenseType === 'store' ? str(formData.get('store_number')) : null,
     project_number:      expenseType === 'project' ? str(formData.get('project_number')) : null,
     con_job_id:          expenseType === 'project' ? str(formData.get('con_job_id')) : null,
@@ -117,86 +133,30 @@ export async function createExpense(_state: State, formData: FormData): Promise<
     code: pmCode, submitted_by: submitter.submitted_by,
   }).catch(() => {})
 
-  revalidatePath('/expenses')
-  // Techs (and anyone who came in through Forms) land back on the form, ready for the next receipt.
-  redirect(locked || formData.get('from') === 'forms' ? '/expenses/new?sent=1&from=forms' : `/expenses/${expense.id}`)
-}
-
-// ── Create fuel entry ─────────────────────────────────────────────────────────
-
-export async function createFuelEntry(_state: State, formData: FormData): Promise<State> {
-  const profile = await getProfile()
-  if (!profile) return { error: 'Not authenticated.' }
-  if (noAccountingOrHr(profile.role)) return { error: 'You do not have access to Expenses.' }
-
-  const assetId = str(formData.get('asset_id'))
-  if (!assetId) return { error: 'Asset is required.' }
-
-  const mileage = num(formData.get('mileage'))
-  if (!mileage) return { error: 'Mileage is required.' }
-
-  const gallons = num(formData.get('gallons'))
-  if (!gallons) return { error: 'Gallons is required.' }
-
-  const totalCost = num(formData.get('total_cost'))
-  const oilLevel = num(formData.get('oil_level'))
-
-  const admin = createAdminClient()
-
-  const { error } = await admin.from('fuel_entries').insert({
-    company_id:          profile.company_id,
-    asset_id:            assetId,
-    submitted_by:        profile.id,
-    entry_date:          str(formData.get('entry_date')) ?? new Date().toISOString().split('T')[0],
-    mileage,
-    gallons,
-    total_cost:          totalCost,
-    price_per_gallon:    totalCost && gallons ? Math.round((totalCost / gallons) * 1000) / 1000 : null,
-    oil_level:           oilLevel,
-    payment_method_code: str(formData.get('payment_method_code'))?.toUpperCase() ?? null,
-    station_name:        str(formData.get('station_name')),
-    notes:               str(formData.get('notes')),
-  })
-
-  if (error) return { error: error.message }
-
-  // Update asset mileage if higher
-  const { data: asset } = await admin
-    .from('assets')
-    .select('current_mileage, oil_change_interval_miles, last_oil_change_mileage')
-    .eq('id', assetId)
-    .single()
-
-  if (asset && (asset.current_mileage === null || mileage > asset.current_mileage)) {
-    const updates: Record<string, unknown> = { current_mileage: mileage }
-    if (asset.oil_change_interval_miles && asset.last_oil_change_mileage) {
-      updates.next_oil_change_mileage = asset.last_oil_change_mileage + asset.oil_change_interval_miles
+  if (isFuel && fuelAssetId) {
+    // Keep the truck's mileage current, and tell the shop when the oil is low.
+    const { data: asset } = await admin.from('assets')
+      .select('unit_number, current_mileage, oil_change_interval_miles, last_oil_change_mileage')
+      .eq('id', fuelAssetId).eq('company_id', profile.company_id).maybeSingle()
+    if (asset && odometer && (asset.current_mileage === null || odometer > asset.current_mileage)) {
+      const updates: Record<string, unknown> = { current_mileage: odometer }
+      if (asset.oil_change_interval_miles && asset.last_oil_change_mileage)
+        updates.next_oil_change_mileage = asset.last_oil_change_mileage + asset.oil_change_interval_miles
+      await admin.from('assets').update(updates).eq('id', fuelAssetId)
     }
-    await admin.from('assets').update(updates).eq('id', assetId)
-  }
-
-  // Oil level warning — notify if low (1 or 3)
-  if (oilLevel && oilLevel <= 3) {
-    const { data: assetInfo } = await admin
-      .from('assets')
-      .select('unit_number, company_id')
-      .eq('id', assetId)
-      .single()
-    if (assetInfo) {
+    if (asset && oilLevel === 3) {
       await admin.from('notifications').insert({
-        company_id:      assetInfo.company_id,
-        type:            'oil_level_low',
-        title:           `Low oil level — ${assetInfo.unit_number}`,
-        message:         `Oil level reported at ${oilLevel}/9 during fuel stop. Check immediately.`,
-        link:            `/assets/${assetId}`,
-        related_asset_id: assetId,
+        company_id: profile.company_id, type: 'oil_level_low',
+        title: `Low oil level: ${asset.unit_number}`,
+        message: `Oil level reported at 3 (lowest) on a fuel receipt. Check it right away.`,
+        link: `/assets/${fuelAssetId}`, related_asset_id: fuelAssetId,
       })
     }
   }
 
   revalidatePath('/expenses')
-  revalidatePath('/expenses/fuel')
-  redirect('/expenses')
+  // Techs (and anyone who came in through Forms) land back on the form, ready for the next receipt.
+  redirect(locked || formData.get('from') === 'forms' ? '/expenses/new?sent=1&from=forms' : `/expenses/${expense.id}`)
 }
 
 // ── Add payment method ────────────────────────────────────────────────────────

@@ -1,5 +1,6 @@
 import Link from 'next/link'
-import { Plus, FileText } from 'lucide-react'
+import { Plus } from 'lucide-react'
+import { FileText } from '@/components/icons/solar'
 import { ClickableRow } from '@/components/clickable-row'
 import { money, fmtDate } from '@/lib/billing'
 import { QuoteStatusBadge, InvoiceStatusBadge } from '@/components/construction/badges'
@@ -8,7 +9,7 @@ import { TitleIcon } from '@/components/ui/title-icon'
 export type DocRow = { id: string; number: string | null; date: string | null; status: string; total: number | null; store_label: string | null; department: string | null; customer: string | null; isChangeOrder?: boolean }
 
 /** Shared list for /billing/quotes and /billing/invoices. */
-export function DocList({ kind, rows, status, department, canWrite, statuses }: { kind: 'quotes' | 'invoices'; rows: DocRow[]; status: string; department: string; canWrite: boolean; statuses: string[] }) {
+export function DocList({ kind, rows, status, department, canWrite, hidePricing, statuses }: { kind: 'quotes' | 'invoices'; rows: DocRow[]; status: string; department: string; canWrite: boolean; hidePricing?: boolean; statuses: string[] }) {
   const isQ = kind === 'quotes'
   const q = (s: string, d: string) => `/billing/${kind}${s || d ? `?${[s ? `status=${s}` : '', d ? `department=${d}` : ''].filter(Boolean).join('&')}` : ''}`
   return (
@@ -33,7 +34,7 @@ export function DocList({ kind, rows, status, department, canWrite, statuses }: 
       <div className="rp-card overflow-hidden">
         {!rows.length ? <p className="p-12 text-center text-sm text-gray-400">Nothing here yet.</p> : (
           <div className="overflow-x-auto"><table className="rp-table w-full text-sm">
-            <thead><tr className="border-b border-gray-100 bg-gray-50"><th className="text-left px-4 py-3">#</th><th className="text-left px-4 py-3 hidden sm:table-cell">Customer</th><th className="text-left px-4 py-3 hidden md:table-cell">Store</th><th className="text-left px-4 py-3 hidden md:table-cell">Dept</th><th className="text-left px-4 py-3">Status</th><th className="text-left px-4 py-3 hidden lg:table-cell">Date</th><th className="text-right px-4 py-3">Total</th><th className="px-4 py-3" /></tr></thead>
+            <thead><tr className="border-b border-gray-100 bg-gray-50"><th className="text-left px-4 py-3">#</th><th className="text-left px-4 py-3 hidden sm:table-cell">Customer</th><th className="text-left px-4 py-3 hidden md:table-cell">Store</th><th className="text-left px-4 py-3 hidden md:table-cell">Dept</th><th className="text-left px-4 py-3">Status</th><th className="text-left px-4 py-3 hidden lg:table-cell">Date</th>{!hidePricing && <th className="text-right px-4 py-3">Total</th>}<th className="px-4 py-3" /></tr></thead>
             <tbody className="divide-y divide-gray-50">
               {rows.map(r => (
                 <ClickableRow key={r.id} href={`/billing/${kind}/${r.id}`}>
@@ -43,7 +44,7 @@ export function DocList({ kind, rows, status, department, canWrite, statuses }: 
                   <td className="px-4 py-3 text-gray-500 hidden md:table-cell capitalize">{r.department ?? 'construction'}</td>
                   <td className="px-4 py-3">{isQ ? <QuoteStatusBadge status={r.status} /> : <InvoiceStatusBadge status={r.status} />}</td>
                   <td className="px-4 py-3 text-gray-400 text-xs hidden lg:table-cell">{fmtDate(r.date)}</td>
-                  <td className="px-4 py-3 text-right font-semibold text-gray-900 tabular-nums">{money(r.total)}</td>
+                  {!hidePricing && <td className="px-4 py-3 text-right font-semibold text-gray-900 tabular-nums">{money(r.total)}</td>}
                   <td className="px-4 py-3 text-right"><span className="text-xs font-medium text-blue-600">Open →</span></td>
                 </ClickableRow>
               ))}

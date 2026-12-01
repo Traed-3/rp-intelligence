@@ -35,9 +35,9 @@ export function MyTasksClockIn({
       <button
         onClick={handleClockOut}
         disabled={isPending}
-        className="px-3 py-1.5 rounded-lg text-xs font-bold bg-red-600 text-white hover:bg-red-600/90 disabled:opacity-50 transition-colors"
+        className="rp-round-button rp-round-red px-3 py-1.5 rounded-lg text-xs font-bold disabled:opacity-50"
       >
-        {isPending ? '…' : '🔴 Clock Out'}
+        {isPending ? '…' : 'Clock Out'}
       </button>
     )
   }
@@ -46,9 +46,9 @@ export function MyTasksClockIn({
     <button
       onClick={handleClockIn}
       disabled={isPending}
-      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-green-600 text-white hover:bg-green-600/90 disabled:opacity-50 transition-colors"
+      className="rp-round-button rp-round-green px-3 py-1.5 rounded-lg text-xs font-bold disabled:opacity-50"
     >
-      {isPending ? '…' : '🟢 Clock In'}
+      {isPending ? '…' : 'Clock In'}
     </button>
   )
 }

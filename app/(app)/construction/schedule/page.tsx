@@ -7,7 +7,7 @@ import { DeleteButton } from '@/components/construction/delete-button'
 import { saveScheduleEntry, moveScheduleEntry, deleteScheduleEntry } from '../actions'
 import { stageMeta, CON_STAGES } from '@/lib/construction'
 import { iso, addDays, mondayOnOrBefore } from '@/lib/date'
-import { ChevronLeft, ChevronRight, Users, Plane } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Users, Plane, Search, X } from 'lucide-react'
 
 type Entry = {
   id: string; schedule_date: string; entry_type: string | null; job_id: string | null
@@ -16,10 +16,11 @@ type Entry = {
 }
 type Job = { id: string; site_number: string | null; work_order_number: string | null; stage: string | null; scope_of_work: string | null }
 
-export default async function SchedulePage({ searchParams }: { searchParams: Promise<{ view?: string; date?: string; stage?: string }> }) {
+export default async function SchedulePage({ searchParams }: { searchParams: Promise<{ view?: string; date?: string; stage?: string; q?: string }> }) {
   const sp = await searchParams
   const view = sp.view === 'week' ? 'week' : 'month'
   const stageFilter = sp.stage ?? ''
+  const q = (sp.q ?? '').trim().slice(0, 80)
   const { company_id, canWrite } = await requireConstruction()
   const admin = createAdminClient()
 
@@ -61,6 +62,39 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   ])
 
   const jobById = new Map<string, Job>((jobs ?? []).map(j => [j.id, j as Job]))
+
+  // ── Search (Trae, 12/01/26): look through the WHOLE calendar, not just the month on screen ──
+  let hits: Entry[] = []
+  if (q) {
+    const all: Entry[] = []
+    for (let from = 0; from < 20000; from += 1000) {
+      const { data } = await admin.from('con_schedule_entries').select('*').eq('company_id', company_id)
+        .order('schedule_date', { ascending: false }).order('id').range(from, from + 999)
+      all.push(...((data ?? []) as Entry[]))
+      if (!data || data.length < 1000) break
+    }
+    // Finished jobs are not in the open-jobs list above, so fetch the ones these entries point at.
+    const missing = [...new Set(all.map(e => e.job_id).filter((id): id is string => !!id && !jobById.has(id)))]
+    for (let i = 0; i < missing.length; i += 150) {
+      const { data } = await admin.from('con_jobs').select('id, site_number, work_order_number, stage, scope_of_work').eq('company_id', company_id).in('id', missing.slice(i, i + 150))
+      for (const j of (data ?? []) as Job[]) jobById.set(j.id, j)
+    }
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean)
+    hits = all.filter(e => {
+      const job = e.job_id ? jobById.get(e.job_id) : null
+      const d = new Date(e.schedule_date + 'T00:00:00')
+      const hay = [
+        e.site_number, e.task_description, e.equipment, e.notes, ...(e.crew ?? []),
+        e.entry_type === 'time_off' ? 'time off' : e.entry_type,
+        job?.site_number, job?.work_order_number, job?.scope_of_work, job?.stage ? stageMeta(job.stage).label : null,
+        e.schedule_date, d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }),
+        d.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: '2-digit' }),
+      ].filter(Boolean).join(' ').toLowerCase()
+      return words.every(w => hay.includes(w))
+    })
+  }
+  const upcoming = hits.filter(e => e.schedule_date >= todayIso).reverse()
+  const earlier = hits.filter(e => e.schedule_date < todayIso)
   const byDay = new Map<string, Entry[]>()
   for (const e of (entries ?? []) as Entry[]) {
     if (stageFilter && !(e.job_id && jobById.get(e.job_id)?.stage === stageFilter)) continue
@@ -159,6 +193,57 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
           <Link href={navHref(view, nextDate)} className="p-2 rounded-lg border border-gray-200 hover:bg-gray-50"><ChevronRight className="w-4 h-4" /></Link>
         </div>
       </div>
+
+      {/* Search the whole calendar */}
+      <form action="/construction/schedule" className="mb-4 flex max-w-xl items-center gap-2">
+        <input type="hidden" name="view" value={view} />
+        {sp.date && <input type="hidden" name="date" value={sp.date} />}
+        {stageFilter && <input type="hidden" name="stage" value={stageFilter} />}
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+          <input name="q" type="search" defaultValue={q} placeholder="Search the schedule: site, crew, work, equipment, notes" className="w-full rounded-lg border border-gray-300 bg-card py-2 pl-9 pr-3 text-sm text-foreground" />
+        </div>
+        <button className="rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90">Search</button>
+        {q && <Link href={navHref(view, sp.date ?? '')} className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 hover:bg-gray-50"><X className="h-3.5 w-3.5" />Clear</Link>}
+      </form>
+
+      {q && (
+        <div className="mb-6">
+          <p className="mb-3 text-sm text-gray-500">{hits.length === 0 ? `Nothing on the schedule matches "${q}".` : `${hits.length} ${hits.length === 1 ? 'entry' : 'entries'} for "${q}"`}</p>
+          {([['Upcoming', upcoming], ['Earlier', earlier]] as const).map(([label, list]) => list.length > 0 && (
+            <section key={label} className="mb-5">
+              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">{label} · {list.length}</h2>
+              <div className="rp-card divide-y divide-gray-100 overflow-hidden">
+                {list.slice(0, 200).map(e => {
+                  const job = e.job_id ? jobById.get(e.job_id) : null
+                  const sub = e.entry_type === 'time_off' ? null : (e.task_description && entryTitle(e) !== e.task_description ? e.task_description : (job?.scope_of_work ?? null))
+                  return (
+                    <div key={e.id} className="flex flex-wrap items-start gap-x-4 gap-y-1 px-3 py-2.5 text-sm">
+                      <Link href={navHref('week', e.schedule_date)} title="Show this week on the calendar" className="w-28 shrink-0 font-semibold text-blue-700 hover:underline">
+                        {new Date(e.schedule_date + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'numeric', day: 'numeric', year: '2-digit' })}
+                      </Link>
+                      <div className="min-w-0 flex-1">
+                        <p className="flex flex-wrap items-center gap-2">
+                          {job ? <Link href={`/construction/jobs/${job.id}`} className="font-semibold text-foreground hover:underline">{entryTitle(e)}</Link> : <span className="font-semibold text-foreground">{entryTitle(e)}</span>}
+                          {job?.work_order_number && <span className="text-xs text-gray-400">WO {job.work_order_number}</span>}
+                          {job?.stage && <span className={`rounded-full border px-2 py-0.5 text-[10px] ${stageMeta(job.stage).className}`}>{stageMeta(job.stage).label}</span>}
+                        </p>
+                        {sub && <p className="text-gray-600 break-words">{sub}</p>}
+                        <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-gray-500">
+                          {e.entry_type !== 'time_off' && e.crew?.length ? <span className="inline-flex items-center gap-1"><Users className="h-3 w-3" />{e.crew.join(', ')}</span> : null}
+                          {e.equipment && <span className="italic">{e.equipment}</span>}
+                          {e.notes && <span className="break-words">{e.notes}</span>}
+                        </p>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+              {list.length > 200 && <p className="mt-2 text-xs text-gray-400">Showing the first 200. Add another word to narrow it down.</p>}
+            </section>
+          ))}
+        </div>
+      )}
 
       {/* Status filter — also serves as the colour legend */}
       <div className="flex flex-wrap items-center gap-1.5 mb-4">

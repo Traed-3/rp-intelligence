@@ -24,6 +24,8 @@ export type BoxInfo = {
   loading: { total: number; left: number } | null; signature: string
   /** The signature with its formatting, when it has any. `signature` is always its plain wording. */
   signature_html: string | null
+  /** This person keeps a designed signature (logo and layout) for this mailbox; it is added when a message goes out. */
+  card: boolean
   /** What this person may do here beyond reading. */
   can_send: boolean; can_delete: boolean
 }
@@ -42,7 +44,7 @@ export async function boxInfos(who: Me, boxes: Mailbox[]): Promise<BoxInfo[]> {
       inbox: Number(c?.inbox ?? 0), unread: Number(c?.unread ?? 0), newest: c?.newest ? Date.parse(c.newest) : null, needs: needBy.get(b.id) ?? 0,
       last_sync_at: b.last_sync_at, last_error: b.last_error,
       loading: b.sync?.todo?.length ? { total: b.sync.total ?? 0, left: b.sync.todo.length } : null,
-      signature: sig.text, signature_html: sig.html, can_send: maySend(b), can_delete: mayDelete(b),
+      signature: sig.text, signature_html: sig.html, card: sig.card, can_send: maySend(b), can_delete: mayDelete(b),
     }
   }))
 }
@@ -53,14 +55,19 @@ export async function state(who: Me) {
   if (who.enabled) {
     // The person's own mailbox is set up here, so an address Trae changes in Settings takes effect on their next visit.
     try { await ensurePersonalMailbox(who) } catch (e) { note = e instanceof UserError ? e.message : null }
-    if (!personalAddress(who)) note = isMailAdmin(who.role)
-      ? 'Your login is not a Gmail address, so you have no mailbox of your own here yet. To add one, set your Gmail address under your name in Settings, RPMail. Shared mailboxes work without it.'
-      : 'Your login is not a Gmail address, so RPMail does not know which mailbox is yours. Ask an owner to set your Gmail address in Settings, RPMail.'
   }
   const boxes = who.enabled ? await myMailboxes(who) : []
+  // "No mailbox of your own" only matters to someone with no mailbox at all. With shared ones it was just noise at the top
+  // of the page (Trae, 11/25/26: "please remove the warning notice from the top of my dashboard").
+  if (who.enabled && !note && !personalAddress(who) && !boxes.length) note = isMailAdmin(who.role)
+    ? 'Your login is not a Gmail address, so you have no mailbox of your own here yet. To add one, set your Gmail address under your name in Settings, RPMail, or give yourself a shared mailbox there.'
+    : 'Your login is not a Gmail address, so RPMail does not know which mailbox is yours. Ask an owner to set your Gmail address in Settings, RPMail.'
   return {
     enabled: who.enabled, name: who.name, role: who.role, googleReady: !!googleClient(), personalAddress: personalAddress(who), loginEmail: who.email,
     boxes: who.enabled ? await boxInfos(who, boxes) : [], note, prefs: await getPrefs(who),
+    // Which version of the site answered. A page that stays open (the mail window never reloads) compares it with the
+    // one it started on, and offers a reload when RP Intelligence has been updated since.
+    version: process.env.VERCEL_DEPLOYMENT_ID ?? process.env.VERCEL_GIT_COMMIT_SHA ?? '',
   }
 }
 

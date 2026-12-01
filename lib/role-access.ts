@@ -14,18 +14,40 @@ type R = string | null | undefined
 
 export const isFieldRole = (role: R) => FIELD_ROLES.includes(role ?? '')
 export const isShopOnly = (role: R) => SHOP_ONLY_ROLES.includes(role ?? '')
+/** People whose daily work is the shop: their phone keeps the shop screens up front (repair tickets, tasks, shop time). */
+export const SHOP_WORK_ROLES: readonly string[] = ['shop_employee', 'mechanic', 'shop_manager']
+export const isShopWorkRole = (role: R) => SHOP_WORK_ROLES.includes(role ?? '')
 /** Roles that go through the allowlist below. Everyone else is governed by the per-module guards as before. */
 export const isLockedRole = (role: R) => isFieldRole(role) || isShopOnly(role)
 /** Accounting and HR are closed to these roles no matter what else is granted (the DQF access list included). */
 export const noAccountingOrHr = (role: R) => isLockedRole(role)
 
+/**
+ * Roles that see quotes and invoices WITHOUT money (Trae, 11/30/26: Construction Superintendent). They open every quote
+ * and invoice read-only: scope, lines, quantities and hours, but no unit prices, labor rates, markups or totals, and no
+ * priced PDFs. The same goes for the places those dollars are repeated: job Quotes / Invoices / Cost Summary tabs,
+ * Construction reports, the dashboard and hub "Invoiced" figures, sell prices on parts and field tickets, and Ask RPS.
+ * The database backs it up: policy deny_no_pricing_roles (migration construction_superintendent_role.sql).
+ */
+export const NO_PRICING_ROLES: readonly string[] = ['construction_superintendent']
+export const hidesPricing = (role: R) => NO_PRICING_ROLES.includes(role ?? '')
+/**
+ * The one thing a no-pricing role may put on a quote (Trae, 11/30/26: the superintendent gets the quotes from concrete
+ * finishers and rental companies): the vendor's number on a line that is waiting for a price, in these REV19 categories
+ * only. 5 = concrete, 9 = equipment (rentals), 11 = subcontractor. He types what the vendor quoted; he is never shown
+ * what it does to the quote.
+ */
+export const VENDOR_QUOTE_CATEGORIES: readonly number[] = [5, 9, 11]
+export const mayPriceQuoteLine = (role: R, category: number | null | undefined) =>
+  !hidesPricing(role) || VENDOR_QUOTE_CATEGORIES.includes(Number(category))
+
 /** Settings (every page under it, Personalize and Alerts included) is for owners, managers and admins only. */
-export const SETTINGS_ROLES: readonly string[] = ['owner', 'manager', 'construction_manager', 'construction_admin']
+export const SETTINGS_ROLES: readonly string[] = ['owner', 'manager', 'construction_manager', 'construction_superintendent', 'construction_admin']
 export const canUseSettings = (role: R) => SETTINGS_ROLES.includes(role ?? '')
 const under = (pathname: string, p: string) => pathname === p || pathname.startsWith(p + '/')
 
 /** Who may put a task on someone else's My Plate. Everyone can add to their own. */
-export const PLATE_ASSIGN_ROLES: readonly string[] = ['owner', 'manager', 'construction_manager', 'construction_admin', 'shop_manager']
+export const PLATE_ASSIGN_ROLES: readonly string[] = ['owner', 'manager', 'construction_manager', 'construction_superintendent', 'construction_admin', 'shop_manager']
 export const canAssignPlate = (role: R) => PLATE_ASSIGN_ROLES.includes(role ?? '')
 
 /** Forms section (surveys, test reports): service techs and construction techs, never mechanics or shop employees. */
@@ -37,7 +59,8 @@ const FORMS_PATHS = ['/forms', '/construction/surveys', '/api/construction/surve
 // '/training' = Training (company training videos): everyone.
 // '/rpmail' = RPMail: the page opens for any login, but it only does anything for a person who turned it on, and it
 // only shows mailboxes that are on that person's own login (per user, checked in lib/rpmail/access.ts).
-const SHOP_PAGES = ['/my', '/maintenance', '/assets', '/tickets', '/shop', '/time', '/notifications', '/help', '/training', '/rpmail']
+// '/mail' = the same RPMail in its own window (Trae, 11/25/26), with the same per-user checks.
+const SHOP_PAGES = ['/my', '/maintenance', '/assets', '/tickets', '/shop', '/time', '/notifications', '/help', '/training', '/rpmail', '/mail']
 const SHOP_MOBILE = ['/mobile/report-issue', '/mobile/mileage', '/mobile/ticket']
 const SHOP_API = ['/api/assistant', '/api/push', '/api/upload', '/api/tickets', '/api/auth', '/api/daily-summary', '/api/rpmail']
 

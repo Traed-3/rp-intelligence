@@ -98,15 +98,140 @@ export function toRow(box: Pick<Mailbox, 'id' | 'address'>, m: GMessage, sites: 
 
 const decodeEntities = (s: string) => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ')
 
-async function listIds(boxId: string, q: string, max: number): Promise<string[]> {
+async function listIds(boxId: string, q: string, max: number, tries?: number): Promise<string[]> {
   const ids: string[] = []
   let pageToken: string | undefined
   do {
-    const d = await gmail<{ messages?: { id: string }[]; nextPageToken?: string }>(boxId, 'messages', { params: { q, maxResults: '500', ...(pageToken ? { pageToken } : {}) } })
+    const d = await gmail<{ messages?: { id: string }[]; nextPageToken?: string }>(boxId, 'messages', { params: { q, maxResults: '500', ...(pageToken ? { pageToken } : {}) }, ...(tries ? { tries } : {}) })
     for (const m of d?.messages ?? []) ids.push(m.id)
     pageToken = d?.nextPageToken
   } while (pageToken && ids.length < max)
   return ids.slice(0, max)
+}
+
+/** How many messages one search takes from a mailbox: Gmail shows 50 a page, so this is thirty pages of Gmail. */
+export const FIND_MAX = 1500
+
+// What Gmail answered for a search, kept a couple of minutes: the rounds that bring the found mail in ask again every
+// few seconds, and Gmail must not be asked the same search each time (it says "slow down" when it is).
+const found = new Map<string, { at: number; ids: string[] }>()
+const FRESH = 120_000, STALE = 15 * 60_000, FIRST_ROUND = 5_000
+
+/**
+ * Search one mailbox with Gmail's own search (for Proton, the Mac helper's), so it finds exactly what searching in Gmail
+ * finds: the whole message, every folder, Sent and archived mail, any date (Trae, 11/30/26: "stafford" and "40037"
+ * found nothing here while Gmail found plenty). Anything found that RPMail's list does not hold yet is brought in until
+ * `until`; `left` says how many are still to come, and asking again brings in the next lot.
+ * Gmail's search words work too (from:, has:attachment, older_than: …). Drafts are left out, as they are of every list.
+ * null when the mailbox did not answer (signed out, or the Mac Studio is off for Proton). Gmail saying "slow down" is
+ * passed on (Busy), unless it answered the same search in the last few minutes.
+ */
+export async function gmailFind(box: Mailbox, text: string, until: number): Promise<{ ids: string[]; left: number; slowed: boolean } | null> {
+  const key = box.id + '\n' + text
+  let hit = found.get(key)
+  // A new search: show what is already here within seconds, and bring the rest in over the next rounds.
+  if (!hit) until = Math.min(until, Date.now() + FIRST_ROUND)
+  if (!hit || Date.now() - hit.at > FRESH) {
+    try { hit = { at: Date.now(), ids: await listIds(box.id, text + ' -in:drafts', FIND_MAX, 3) } }
+    catch (e) {
+      if (!(e instanceof Busy)) return null
+      if (!hit || Date.now() - hit.at > STALE) throw e
+    }
+    found.set(key, hit)
+    if (found.size > 200) found.delete(found.keys().next().value!)
+  }
+  const ids = hit.ids
+  const admin = createAdminClient()
+  const have = new Set<string>()
+  for (let i = 0; i < ids.length; i += 150) {
+    const { data } = await admin.from('rpmail_messages').select('gmail_id').eq('mailbox_id', box.id).in('gmail_id', ids.slice(i, i + 150))
+    for (const r of data ?? []) have.add(r.gmail_id as string)
+  }
+  const missing = ids.filter(id => !have.has(id))
+  const got = missing.length ? await loadFound(box, missing, until) : { tried: 0, slowed: false }
+  return { ids, left: missing.length - got.tried, slowed: got.slowed }
+}
+
+/**
+ * Found mail RPMail does not hold yet: the short list line only (who, to, subject, date, folder), read from the headers.
+ * That is one small question per message, so a few hundred come in quickly; the message itself is read from Gmail
+ * when it is opened, as always. Gentle on Gmail: about 8 a second, and it stops at Gmail's first "slow down".
+ * Returns how many it got to (the rest are still to come), and whether Gmail said "slow down".
+ */
+async function loadFound(box: Mailbox, ids: string[], until: number): Promise<{ tried: number; slowed: boolean }> {
+  const sites = await knownSites(box.company_id)
+  const rows: IndexRow[] = []
+  let tried = 0, stop = false, slowed = false
+  await pooled(ids, 3, async id => {
+    if (stop || Date.now() >= until) return
+    tried++
+    try {
+      await pace(box.id, 8)
+      const m = await gmail<GMessage>(box.id, 'messages/' + id, { params: { format: 'metadata', metadataHeaders: META_HEADERS }, tries: 2 })
+      if (!m || isHidden(m.labelIds)) return
+      const row = toRow(box, m, sites)
+      row.has_att = /multipart\/mixed/i.test(headerMap(m.payload)['content-type'] ?? '')   // the headers say whether files are attached
+      rows.push(row)
+    } catch (e) { if (e instanceof Busy) slowed = stop = true; else if (e instanceof NotConnected) stop = true }
+  })
+  for (let i = 0; i < rows.length; i += 200) {
+    const { error } = await createAdminClient().from('rpmail_messages').upsert(rows.slice(i, i + 200), { onConflict: 'mailbox_id,gmail_id' })
+    if (error) throw new Error('Could not save the mail index: ' + error.message)
+  }
+  return { tried, slowed }
+}
+
+/** Gmail's twelve stars and marks, in Gmail's own order (Settings → Stars). Gmail's plain star is now the blue one. */
+export const STAR_KINDS = ['blue-star', 'orange-star', 'red-star', 'purple-star', 'yellow-star', 'green-star',
+  'red-bang', 'orange-guillemet', 'yellow-bang', 'green-check', 'blue-info', 'purple-question'] as const
+/** What RPMail shows for a starred message with no other star or mark: Gmail's plain star. */
+export const PLAIN_STAR: StarKind = 'blue-star'
+export type StarKind = typeof STAR_KINDS[number]
+/**
+ * How another program asks Gmail's search for each one. Gmail's own search box takes the names (has:purple-question),
+ * but a program asking through Gmail's API gets nothing back for those; it has to use Gmail's inner codes instead
+ * (live, 11/30/26: has:… found no stars at all on the Construction mailbox). Checked one by one against Gmail on the
+ * Construction mailbox: Gmail now puts the blue star first and the yellow one fifth, and the codes follow that order,
+ * so ^ss_sy is the blue star and ^ss_sb the yellow one (the other ten match their names).
+ */
+export const STAR_CODES: Record<StarKind, string> = {
+  'blue-star': '^ss_sy', 'orange-star': '^ss_so', 'red-star': '^ss_sr', 'purple-star': '^ss_sp', 'yellow-star': '^ss_sb', 'green-star': '^ss_sg',
+  'red-bang': '^ss_cr', 'orange-guillemet': '^ss_co', 'yellow-bang': '^ss_cy', 'green-check': '^ss_cg', 'blue-info': '^ss_cb', 'purple-question': '^ss_cp',
+}
+const STARS_EVERY = 3 * 60_000
+
+/**
+ * Which of Gmail's stars or marks each starred message carries: the purple question mark, the red exclamation mark,
+ * the green check and the rest (Trae, 11/30/26). Gmail does not hand this out with a message; only its search can tell
+ * (l:^ss_cp is the purple question mark …), so each kind is searched once and the answer kept on the message. Changing the kind in Gmail
+ * is not always reported as a change, so this runs every few minutes rather than only when mail changes.
+ * Proton has only one kind of star. Returns false when Gmail did not answer (it is tried again next time).
+ */
+export async function readStarKinds(box: Mailbox): Promise<boolean> {
+  if (await isRelayBox(box.id)) return true
+  const kindOf = new Map<string, StarKind>()
+  try {
+    for (const k of STAR_KINDS) for (const id of await listIds(box.id, 'l:' + STAR_CODES[k], 3000, 2)) if (!kindOf.has(id)) kindOf.set(id, k)   // one at a time: twelve small questions
+  } catch { return false }
+  const admin = createAdminClient()
+  // The starred messages RPMail holds, and any message Gmail named that RPMail holds (its star may be newer than the list).
+  const rows = new Map<string, string | null>()
+  const { data: starred } = await admin.from('rpmail_messages').select('gmail_id, star_kind').eq('mailbox_id', box.id).eq('starred', true).limit(10_000)
+  for (const r of starred ?? []) rows.set(r.gmail_id as string, (r.star_kind as string | null) ?? null)
+  const named = [...kindOf.keys()].filter(id => !rows.has(id))
+  for (let i = 0; i < named.length; i += 150) {
+    const { data } = await admin.from('rpmail_messages').select('gmail_id, star_kind').eq('mailbox_id', box.id).in('gmail_id', named.slice(i, i + 150))
+    for (const r of data ?? []) rows.set(r.gmail_id as string, (r.star_kind as string | null) ?? null)
+  }
+  const change = new Map<string, string[]>()   // kind ('' for none) → messages
+  for (const [id, had] of rows) {
+    const want = kindOf.get(id) ?? null
+    if (want !== had) change.set(want ?? '', [...(change.get(want ?? '') ?? []), id])
+  }
+  for (const [k, ids] of change) for (let i = 0; i < ids.length; i += 150) {
+    await admin.from('rpmail_messages').update(k ? { star_kind: k, starred: true } : { star_kind: null }).eq('mailbox_id', box.id).in('gmail_id', ids.slice(i, i + 150))
+  }
+  return true
 }
 
 /** Fetch these messages from Gmail and write them to the index; ones that are gone or hidden are removed. */
@@ -225,7 +350,9 @@ export async function syncMailbox(box: Mailbox, budgetMs = 18_000): Promise<Sync
         await onArrival(box, list.filter(i => !known.has(i)))
         if (r.failed.length) latest = historyId   // look again next time
       }
-      await save({ history_id: latest, sync: { ...sync, busy: undefined }, last_sync_at: new Date().toISOString(), last_error: null, failing_since: null, fail_alerted_at: null })
+      let stars = sync.stars_at
+      if ((!stars || Date.now() - Date.parse(stars) > STARS_EVERY) && await readStarKinds(box)) stars = new Date().toISOString()
+      await save({ history_id: latest, sync: { ...sync, busy: undefined, stars_at: stars }, last_sync_at: new Date().toISOString(), last_error: null, failing_since: null, fail_alerted_at: null })
     }
     return { done: true, total: sync.total ?? 0, left: 0, changed }
   } catch (e) {

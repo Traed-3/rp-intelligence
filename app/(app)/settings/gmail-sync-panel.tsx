@@ -1,7 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { Mail, RefreshCw, History, CheckCircle, AlertCircle } from 'lucide-react'
+import { RefreshCw, History, CheckCircle, AlertCircle } from 'lucide-react'
+import { Mail } from '@/components/icons/solar'
 
 export function GmailSyncPanel() {
   const [syncing, setSyncing]     = useState(false)
@@ -28,8 +29,8 @@ export function GmailSyncPanel() {
   return (
     <div className="rp-card p-5 mb-2">
       <div className="flex items-center gap-3 mb-4">
-        <div className="p-2.5 rounded-lg bg-red-50 border border-red-100">
-          <Mail className="w-5 h-5 text-red-600" />
+        <div className="p-2.5 rounded-lg rp-icon-navy">
+          <Mail className="w-5 h-5" />
         </div>
         <div>
           <p className="font-semibold text-gray-900">Gmail Sync</p>

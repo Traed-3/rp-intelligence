@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RPS - Truck Log: Clocking In and Out</title>
+<style>
+  @page { size: Letter; margin: 0.42in 0.5in; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { zoom: 0.88; margin: 0; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: #1b1f27; font-size: 10.6pt; line-height: 1.38; }
+  .page { page-break-after: always; }
+  .page:last-child { page-break-after: auto; }
+
+  header { display: flex; align-items: center; justify-content: space-between; border-bottom: 2.5px solid #0A1F44; padding-bottom: 8px; margin-bottom: 10px; }
+  header img { height: 58px; }
+  header .t { text-align: right; }
+  header h1 { margin: 0; font-size: 18pt; color: #0A1F44; letter-spacing: .2px; }
+  header .sub { font-size: 9.5pt; color: #5a5f68; margin-top: 2px; }
+
+  .lead { background: #0A1F44; color: #fff; padding: 9px 13px; border-radius: 6px; font-size: 10.8pt; margin-bottom: 11px; }
+  .lead b { color: #f6c453; }
+
+  h2 { font-size: 12.2pt; color: #0A1F44; margin: 12px 0 5px; display: flex; align-items: center; gap: 8px; }
+  h2 .n { display: inline-flex; width: 21px; height: 21px; border-radius: 50%; background: #0A1F44; color: #fff; font-size: 10.5pt; align-items: center; justify-content: center; flex: none; }
+  p { margin: 4px 0; }
+  ul { margin: 4px 0 4px 0; padding-left: 17px; }
+  li { margin: 2px 0; }
+  code, .m { font-family: Menlo, Consolas, "Courier New", monospace; font-size: 9.6pt; background: #eef1f6; padding: 1px 5px; border-radius: 3px; white-space: nowrap; }
+
+  .cols { display: flex; gap: 14px; align-items: flex-start; }
+  .cols > div { flex: 1; min-width: 0; }
+
+  /* the "printout of the email" look */
+  .mail { border: 1px solid #9aa3b2; border-radius: 5px; overflow: hidden; margin: 6px 0; break-inside: avoid; }
+  .mail .hd { background: #e6eaf1; border-bottom: 1px solid #9aa3b2; padding: 5px 9px; font-size: 8.8pt; color: #333; }
+  .mail .hd b { color: #0A1F44; }
+  .mail .hd .subj { font-size: 10.5pt; font-weight: 700; color: #111; }
+  .mail table { width: 100%; border-collapse: collapse; font-family: Menlo, Consolas, "Courier New", monospace; font-size: 9.3pt; }
+  .mail td { padding: 3.2px 9px; border-bottom: 1px dotted #c9cfda; vertical-align: top; }
+  .mail tr:last-child td { border-bottom: 0; }
+  .mail td.tm { width: 68px; color: #5a5f68; white-space: nowrap; }
+  .mail td.nt { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 8.6pt; color: #5a5f68; width: 41%; }
+  .mail tr.hl td { background: #fff4d6; font-weight: 700; }
+  .cap { font-size: 8.4pt; color: #5a5f68; margin: 2px 0 0; font-style: italic; }
+
+  .anat { border: 1.5px solid #0A1F44; border-radius: 6px; padding: 9px 12px 8px; margin: 7px 0; break-inside: avoid; }
+  .anat .line { font-family: Menlo, Consolas, monospace; font-size: 15pt; font-weight: 700; text-align: center; letter-spacing: .5px; margin-bottom: 7px; }
+  .anat .line span { padding: 1px 5px; border-radius: 4px; }
+  .a1 { background: #dfe6f5; } .a2 { background: #d9f0df; } .a3 { background: #fde6c8; } .a4 { background: #f3dcf0; } .a5 { background: #ffe0e0; }
+  .anat .keys { display: flex; gap: 8px; font-size: 8.8pt; }
+  .anat .keys div { flex: 1; padding: 4px 6px; border-radius: 4px; }
+  .anat .keys b { display: block; font-size: 9pt; }
+
+  table.grid { border-collapse: collapse; width: 100%; font-size: 9.4pt; margin: 5px 0; }
+  table.grid th { background: #0A1F44; color: #fff; text-align: left; padding: 4px 8px; font-weight: 600; }
+  table.grid td { border: 1px solid #c3c9d4; padding: 3.5px 8px; }
+  table.grid td.mono { font-family: Menlo, Consolas, monospace; font-size: 9.2pt; }
+  table.grid tr.tot td { font-weight: 700; background: #fff4d6; }
+
+  .note { border-left: 4px solid #f6c453; background: #fffaf0; padding: 6px 10px; margin: 7px 0; font-size: 9.8pt; break-inside: avoid; }
+  .warn { border-left: 4px solid #c0392b; background: #fdf1ef; padding: 6px 10px; margin: 7px 0; font-size: 9.8pt; break-inside: avoid; }
+
+  .check { border: 1.5px solid #0A1F44; border-radius: 6px; padding: 8px 12px; margin-top: 9px; break-inside: avoid; }
+  .check h3 { margin: 0 0 4px; font-size: 11pt; color: #0A1F44; }
+  .check ul { list-style: none; padding-left: 0; margin: 0; columns: 2; column-gap: 18px; }
+  .check li { padding-left: 20px; position: relative; margin: 3px 0; break-inside: avoid; }
+  .check li:before { content: ""; position: absolute; left: 0; top: 2px; width: 11px; height: 11px; border: 1.5px solid #0A1F44; border-radius: 2px; }
+
+  footer { margin-top: 9px; padding-top: 5px; border-top: 1px solid #c3c9d4; font-size: 8.3pt; color: #5a5f68; display: flex; justify-content: space-between; }
+</style>
+</head>
+<body>
+
+<!-- ============================ PAGE 1 ============================ -->
+<div class="page">
+<header>
+  <img src="rp-logo-llc-navy.png" alt="Rappahannock Petroleum LLC">
+  <div class="t">
+    <h1>Truck Log: Clocking In and Out</h1>
+    <div class="sub">New hire guide &nbsp;|&nbsp; keep this in your truck</div>
+  </div>
+</header>
+
+<div class="lead">
+  <b>Your truck log is your time clock.</b> There is no punch clock. The emails you send to the truck log are how the office
+  knows when you started, where you were, and when you stopped. <b>Your paycheck is figured from it.</b>
+</div>
+
+<h2><span class="n">1</span>Start of day: clock in</h2>
+<div class="cols">
+  <div>
+    <ul>
+      <li>From your company Gmail, start a <b>new email</b> every morning.</li>
+      <li><b>To:</b> <code>const.log.rp@gmail.com</code></li>
+      <li><b>Subject:</b> today's date and your initials, like <code>11/23/26 CLS</code></li>
+      <li><b>Message:</b> where you are, like <code>@ shop</code></li>
+      <li>Send it <b>when you start work</b>. The time the email goes out is your clock-in.</li>
+    </ul>
+  </div>
+  <div>
+    <div class="mail">
+      <div class="hd"><b>To:</b> const.log.rp@gmail.com<br><span class="subj">11/23/26 CLS</span></div>
+      <table><tr><td class="tm">6:49 AM</td><td>@shop</td></tr></table>
+    </div>
+    <p class="cap">One email, one line. That is the whole clock-in.</p>
+  </div>
+</div>
+
+<h2><span class="n">2</span>All day: reply every time you leave and every time you arrive</h2>
+<p>Do not start a new email. <b>Reply to your own email from that morning</b> so the whole day stays together. One short line each time:</p>
+<table class="grid">
+  <tr><th style="width:21%">When</th><th style="width:36%">What to type</th><th>What it means</th></tr>
+  <tr><td>You <b>leave</b> somewhere</td><td class="mono">L shop to 38445</td><td><b>L</b> = leaving. Where from, where to. Use the store / site number.</td></tr>
+  <tr><td>You <b>arrive</b></td><td class="mono">@ 38445</td><td><b>@</b> = at. Send it when you pull in.</td></tr>
+  <tr><td>You are <b>driving</b></td><td class="mono">Q17 T074 L shop to 38378</td><td>Put your truck number first (and the trailer number if you are pulling one).</td></tr>
+  <tr><td>You are <b>riding</b></td><td class="mono">DML L shop to 38445</td><td>Put the driver's initials first.</td></tr>
+  <tr><td>Any <b>stop</b></td><td class="mono">@ fuel &nbsp; / &nbsp; @ Home Depot</td><td>Fuel, parts runs and supply stops get logged too.</td></tr>
+</table>
+
+<p style="margin-top:7px"><b>A real day from the truck log</b> (two stores, riding with DML):</p>
+<div class="mail">
+  <div class="hd"><b>To:</b> const.log.rp@gmail.com &nbsp;&nbsp; <span class="subj">11/23/26 CLS</span></div>
+  <table>
+    <tr><td class="tm">6:49 AM</td><td>@shop</td><td class="nt">Clock in. Arrived at the shop.</td></tr>
+    <tr><td class="tm">7:57 AM</td><td>DML L shop to 38445 loading materials</td><td class="nt">Leaving the shop for store 38445, riding with DML.</td></tr>
+    <tr><td class="tm">10:07 AM</td><td>@38445</td><td class="nt">Arrived at the store.</td></tr>
+    <tr><td class="tm">10:41 AM</td><td>DML L 38445 to 38446</td><td class="nt">Leaving for the next store.</td></tr>
+    <tr><td class="tm">11:23 AM</td><td>@38446</td><td class="nt">Arrived.</td></tr>
+    <tr><td class="tm">2:42 PM</td><td>DML L 38446 to shop</td><td class="nt">Heading back.</td></tr>
+    <tr class="hl"><td class="tm">5:01 PM</td><td>EOD 06:45-17:00-10.25 @shop</td><td class="nt" style="font-weight:400">Clock out. See the next page.</td></tr>
+  </table>
+</div>
+
+<div class="note">
+  <b>Forgot to send one?</b> Send it as soon as you remember and put the real time in parentheses:
+  <code>@ shop (07:00)</code> &nbsp; <code>L 41323 to shop (19:30)</code>
+</div>
+
+<footer><span>Rappahannock Petroleum LLC &nbsp;|&nbsp; 225 Ritter Rd, Winchester, VA 22602 &nbsp;|&nbsp; Office (540) 869-5033</span><span>Page 1 of 2</span></footer>
+</div>
+
+<!-- ============================ PAGE 2 ============================ -->
+<div class="page">
+<header>
+  <img src="rp-logo-llc-navy.png" alt="Rappahannock Petroleum LLC">
+  <div class="t">
+    <h1>EOD and EOW: Clocking Out</h1>
+    <div class="sub">Truck log guide, page 2</div>
+  </div>
+</header>
+
+<h2><span class="n">3</span>End of day: send your EOD</h2>
+<p><b>EOD = End Of Day. It is your clock-out.</b> It is the last reply on that day's email, sent when you stop work. Every day needs one.</p>
+
+<div class="anat">
+  <div class="line"><span class="a1">EOD</span> <span class="a2">06:45</span>-<span class="a3">17:00</span>-<span class="a4">10.25</span> <span class="a5">@shop</span></div>
+  <div class="keys">
+    <div class="a1"><b>EOD</b>End of day</div>
+    <div class="a2"><b>Start time</b>When you clocked in</div>
+    <div class="a3"><b>Stop time</b>When you stopped (24-hour clock)</div>
+    <div class="a4"><b>Hours</b>Total for the day</div>
+    <div class="a5"><b>Where</b>Where you ended: shop, hotel, house</div>
+  </div>
+</div>
+
+<div class="cols">
+  <div>
+    <p><b>Real EOD lines from the truck log:</b></p>
+    <div class="mail">
+      <table>
+        <tr><td>EOD 06:45-17:00-10.25 @shop</td></tr>
+        <tr><td>EOD 6:30-19:00-12.5 @ HOTEL</td></tr>
+        <tr><td>EOD 7:00-16:00-9 @ shop</td></tr>
+        <tr><td>EOD 6:00-18:00(-1)-11</td></tr>
+      </table>
+    </div>
+    <p class="cap">Last one: 12 hours on the clock, 1 hour off the clock in the middle of the day, so 11 hours. Put time you were off the clock in ( ) with a minus sign.</p>
+  </div>
+  <div>
+    <p><b>Times and hours</b></p>
+    <ul>
+      <li><b>24-hour clock:</b> 1 PM = 13:00, 3:30 PM = 15:30, 5 PM = 17:00, 7:15 PM = 19:15.</li>
+      <li><b>Quarter hours only:</b> :00, :15, :30, :45.</li>
+      <li><b>Rounding, 7 back / 8 forward:</b> 17:07 is 17:00. 17:08 is 17:15.</li>
+      <li><b>Hours in decimals:</b> 15 min = .25, 30 min = .5, 45 min = .75.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="warn">
+  <b>Send the EOD when you actually stop, not before.</b> The time the email goes out should match the stop time you typed.
+  An EOD sent early with a later stop time gets flagged. If you forget, send it when you remember (even the next morning) with your real times.
+  If your EOD was wrong, reply on that same day's email with the corrected EOD line. The newest line is the one that counts.
+</div>
+
+<h2><span class="n">4</span>Last day of the pay week: send EOW instead</h2>
+<p><b>EOW = End Of Week.</b> The pay week runs <b>Thursday through Wednesday</b>. On <b>Wednesday</b> (or your last day worked that week), your clock-out says
+<b>EOW</b> instead of EOD, and you add <code>T=</code> with your <b>total hours for the whole pay week</b>.</p>
+
+<div class="anat">
+  <div class="line"><span class="a1">EOW</span> <span class="a2">07:00</span>-<span class="a3">17:30</span>-<span class="a4">10.5</span> <span class="a1" style="background:#fff0a8">T=43</span> <span class="a5">@shop</span></div>
+  <div class="keys">
+    <div class="a1"><b>EOW</b>End of week</div>
+    <div class="a2"><b>Start</b>Today's clock-in</div>
+    <div class="a3"><b>Stop</b>Today's clock-out</div>
+    <div class="a4"><b>Hours</b>Today only</div>
+    <div style="background:#fff0a8"><b>T=</b>All your hours this pay week added up</div>
+    <div class="a5"><b>Where</b>Where you ended</div>
+  </div>
+</div>
+
+<p><b>How T= adds up</b> (a real pay week from the truck log; it ended Tuesday because of Thanksgiving):</p>
+<table class="grid">
+  <tr><th style="width:17%">Day</th><th>Clock-out line that was sent</th><th style="width:13%">Hours</th></tr>
+  <tr><td>Thu 11/19</td><td class="mono">EOD 07:00-20:30-13.5 @shop</td><td>13.5</td></tr>
+  <tr><td>Fri 11/20</td><td class="mono">EOD 06:45-15:30-8.75 @shop</td><td>8.75</td></tr>
+  <tr><td>Mon 11/23</td><td class="mono">EOD 06:45-17:00-10.25 @shop</td><td>10.25</td></tr>
+  <tr class="tot"><td>Tue 11/24</td><td class="mono">EOW 07:00-17:30-10.5 T=43 @shop</td><td>10.5 &nbsp;→&nbsp; T = 43</td></tr>
+</table>
+<p class="cap">13.5 + 8.75 + 10.25 + 10.5 = 43. Add up your own EOD hours before you type T=. The office checks it against your daily lines.</p>
+
+<div class="check">
+  <h3>Every day checklist</h3>
+  <ul>
+    <li>New email to const.log.rp@gmail.com</li>
+    <li>Subject = date + your initials</li>
+    <li>First line = where you started (@ shop)</li>
+    <li>Reply with <b>L</b> every time you leave</li>
+    <li>Reply with <b>@</b> every time you arrive</li>
+    <li>Last reply = <b>EOD</b> start-stop-hours</li>
+    <li>Wednesday = <b>EOW</b> with <b>T=</b> week total</li>
+    <li>Missed one? Send it with the time in ( )</li>
+  </ul>
+</div>
+
+<footer><span>Questions about your truck log or hours: call the office, (540) 869-5033.</span><span>Page 2 of 2</span></footer>
+</div>
+
+</body>
+</html>

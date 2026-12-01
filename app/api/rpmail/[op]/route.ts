@@ -6,13 +6,16 @@ import { state, overview } from '@/lib/rpmail/overview'
 import { notifyTest } from '@/lib/rpmail/background'
 import { plateDone, plateAdd } from '@/lib/rpmail/overview'
 import { draftList, draftOpen } from '@/lib/rpmail/drafts'
-import { listMessages, searchGmail, readMessage, readAttachment, markRead, fileMessage, undoMove, markDone, setSignature, draftPrep, sendMail } from '@/lib/rpmail/mail-ops'
+import { listMessages, readMessage, readAttachment, markRead, fileMessage, undoMove, markDone, setSignature, draftPrep, sendMail } from '@/lib/rpmail/mail-ops'
 import { setPrefs, doneList, setStar, bulk } from '@/lib/rpmail/extras'
 import { labelList, labelSave, labelDelete, labelApply, blockList, blockSender, ruleList, ruleSave, ruleDelete } from '@/lib/rpmail/organize'
 import { setSnooze } from '@/lib/rpmail/snooze'
 import { activityList, activityCsv } from '@/lib/rpmail/activity'
 import { contentSave } from '@/lib/rpmail/company'
 import { attachPrepare, attachRemove, contacts, templateList, templateSave, templateDelete, attachView } from '@/lib/rpmail/compose-ops'
+import { scheduleMail, scheduledList, scheduleCancel, scheduleNow } from '@/lib/rpmail/schedule'
+import { searchAll } from '@/lib/rpmail/search'
+import { cardView, saveCard, removeCard } from '@/lib/rpmail/card'
 import { setEnabled, disconnect, oauthStart, adminState, adminSetUser, adminSaveShared, adminDeleteShared, adminGrant } from '@/lib/rpmail/connect'
 
 // RPMail API. One address per action: /api/rpmail/<op>.
@@ -41,8 +44,16 @@ const GETS: Record<string, { any?: boolean; run: (who: Me, q: Q, req: NextReques
   rules: { run: (who, q) => ruleList(who, q) },
   draft_prep: { run: (who, q) => draftPrep(who, q) },
   drafts: { run: (who, q) => draftList(who, q) },
+  scheduled: { run: (who, q) => scheduledList(who, q) },
+  search_all: { run: (who, q) => searchAll(who, q) },
+  signature_card: { run: (who, q) => cardView(who, q) },
   draft_open: { run: (who, q) => draftOpen(who, q) },
-  connect: { any: true, run: async (who, q, req) => NextResponse.redirect(await oauthStart(who, q.mailbox, req.nextUrl.origin)) },
+  // `back=mail`: started from the mail window, so Google's answer comes back to the window (a short cookie, read once).
+  connect: { any: true, run: async (who, q, req) => {
+    const res = NextResponse.redirect(await oauthStart(who, q.mailbox, req.nextUrl.origin))
+    if (q.back === 'mail') res.cookies.set('rpmail_back', 'mail', { path: '/api/rpmail', maxAge: 900, httpOnly: true, sameSite: 'lax', secure: req.nextUrl.protocol === 'https:' })
+    return res
+  } },
   admin_state: { any: true, run: who => adminState(who) },
   admin_activity: { any: true, run: (who, q) => activityList(who, q) },
   admin_activity_export: { any: true, run: (who, q) => activityCsv(who, q) },
@@ -53,7 +64,6 @@ const POSTS: Record<string, { any?: boolean; run: (who: Me, b: B) => Promise<unk
   enable: { any: true, run: (who, b) => setEnabled(who, b.on !== false) },
   disconnect: { any: true, run: (who, b) => disconnect(who, b) },
   sync: { run: async (who, b) => syncMailbox(await mailboxFor(who, b.mailbox)) },
-  search: { run: (who, b) => searchGmail(who, b) },
   mark: { run: (who, b) => markRead(who, b) },
   file: { run: (who, b) => fileMessage(who, b) },
   undo: { run: (who, b) => undoMove(who, b) },
@@ -74,7 +84,12 @@ const POSTS: Record<string, { any?: boolean; run: (who: Me, b: B) => Promise<unk
   rule_delete: { run: (who, b) => ruleDelete(who, b) },
   snooze: { run: (who, b) => setSnooze(who, b) },
   signature: { run: (who, b) => setSignature(who, b) },
+  signature_card: { run: (who, b) => saveCard(who, b) },
+  signature_card_remove: { run: (who, b) => removeCard(who, b) },
   send: { run: (who, b) => sendMail(who, b) },
+  schedule: { run: (who, b) => scheduleMail(who, b) },
+  schedule_cancel: { run: (who, b) => scheduleCancel(who, b) },
+  schedule_now: { run: (who, b) => scheduleNow(who, b) },
   plate_done: { run: (who, b) => plateDone(who, b) },
   plate_add: { run: (who, b) => plateAdd(who, b) },
   admin_user: { any: true, run: (who, b) => adminSetUser(who, b) },
@@ -105,6 +120,12 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ op: string 
   const { op } = await ctx.params
   const h = GETS[op]
   if (!h) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  // A search asks Gmail and brings what it finds into RPMail's list, so it is only taken from this site's own pages
+  // (another site cannot set a person's browser searching their mail).
+  const fetchSite = req.headers.get('sec-fetch-site')
+  if ((op === 'search_all' || (op === 'messages' && req.nextUrl.searchParams.get('q')?.trim())) && fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'none') {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  }
   try {
     const who = await person(h.any)
     const out = await h.run(who, Object.fromEntries(req.nextUrl.searchParams), req)

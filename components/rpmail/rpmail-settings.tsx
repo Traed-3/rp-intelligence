@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { buttonVariants } from '@/components/ui/button'
 import { api, NotifySheet, ZONE_NAMES, type Group, type Prefs, type State } from './rpmail-app'
 import { RichEditor } from './rich-editor'
+import { CardSettings } from './signature-card'
 import { cleanRich, textToHtml } from '@/lib/rpmail/rich'
 
 // RPMail -> Settings: everything a person sets for themselves, in one place. Each part saves on its own, and
@@ -132,6 +133,7 @@ function BoxSettings({ box, isDefault, canDefault, googleReady, setDefault, say,
   const [sig, setSig] = useState(() => ({ html: cleanRich(box.signature_html || textToHtml(box.signature)).html, text: box.signature }))
   const [saved, setSaved] = useState(sig.html)
   const [busy, setBusy] = useState(false)
+  const [card, setCard] = useState(!!box.card)
   const may = box.kind === 'personal' ? 'Your own mailbox.' : !box.can_send ? 'Shared. You can read it; you cannot send from it or delete in it.' : !box.can_delete ? 'Shared. You can read it and send from it; you cannot delete in it.' : 'Shared. You can read, send and delete.'
   return (
     <div className="rounded-md border border-border p-3 space-y-2">
@@ -149,8 +151,10 @@ function BoxSettings({ box, isDefault, canDefault, googleReady, setDefault, say,
           <RichEditor initial={sig.html} short label={'Signature for ' + box.name} onChange={raw => { const c = cleanRich(raw); setSig({ html: c.html, text: c.text }) }} />
           <button className={btn('outline', 'xs')} type="button" disabled={busy || sig.html === saved}
             onClick={() => { setBusy(true); void api('signature', { mailbox: box.id, text: sig.text, html: sig.html }).then(() => { setSaved(sig.html); say(`Signature for ${box.name} saved.`) }).catch(x => fail((x as Error).message)).finally(() => setBusy(false)) }}>Save signature</button>
+          {card && <p className="text-xs text-muted-foreground">While a designed signature is kept below, it is used in place of this one.</p>}
         </div>
       )}
+      {box.connected && box.can_send && <CardSettings box={box} has={card} onChange={setCard} say={say} fail={fail} />}
     </div>
   )
 }

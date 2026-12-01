@@ -19,8 +19,8 @@
 // Who may see and change construction data. Mirrors the database policies con_can_read() / con_can_write() exactly,
 // so Settings → role is the one place access is decided (Trae 10/1/26, retiring the user-id lock that only let his
 // two logins in). Trim CON_READ_ROLES / CON_WRITE_ROLES here if a role should wait.
-export const CON_READ_ROLES: readonly string[] = ['owner', 'manager', 'construction_manager', 'construction_admin', 'estimator', 'viewer']
-export const CON_WRITE_ROLES: readonly string[] = ['owner', 'manager', 'construction_manager', 'construction_admin', 'estimator']
+export const CON_READ_ROLES: readonly string[] = ['owner', 'manager', 'construction_manager', 'construction_superintendent', 'construction_admin', 'estimator', 'viewer']
+export const CON_WRITE_ROLES: readonly string[] = ['owner', 'manager', 'construction_manager', 'construction_superintendent', 'construction_admin', 'estimator']
 
 type ConGateProfile = { id?: string | null; role?: string | null } | null | undefined
 
@@ -29,6 +29,15 @@ export function canReadConstruction(profile?: ConGateProfile) {
 }
 export function canWriteConstruction(profile?: ConGateProfile) {
   return !!profile?.id && CON_WRITE_ROLES.includes(profile.role ?? '')
+}
+
+// Daily updates from the phone (/mobile/daily-update): the crews post their own without having the Construction module.
+// Construction techs only; they may post to a job a crew could be standing on today, nothing else in the module opens.
+export const DAILY_UPDATE_TECH_ROLES: readonly string[] = ['construction_tech']
+/** Stages where a crew is realistically standing on the site today. */
+export const DAILY_UPDATE_ACTIVE_STAGES: readonly string[] = ['scheduled', 'in_progress', 'return_needed', 'on_hold']
+export function canPostDailyUpdate(profile?: ConGateProfile) {
+  return canWriteConstruction(profile) || (!!profile?.id && DAILY_UPDATE_TECH_ROLES.includes(profile.role ?? ''))
 }
 
 export type ConProfile = { id: string; company_id: string; role: string }

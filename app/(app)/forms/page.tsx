@@ -1,11 +1,11 @@
 import Link from 'next/link'
-import { ClipboardCheck, ClipboardList, Droplets, Receipt, ShieldCheck, Truck, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { ClipboardCheck, ClipboardList, Droplets, Fuel, HardHat, Package, Receipt, ShieldCheck, Truck, TriangleAlert, type AppIcon } from '@/components/icons/solar'
 import { requireFieldSurveys } from '@/lib/construction-guard'
 import { TitleIcon } from '@/components/ui/title-icon'
 
 export const dynamic = 'force-dynamic'
 
-type Tile = { href?: string; icon: LucideIcon; title: string; body: string }
+type Tile = { href?: string; icon: AppIcon; title: string; body: string }
 
 // One place for every form a tech fills out in the field. Open to service techs, construction techs and the
 // construction roles (requireFieldSurveys). New forms get a tile here; `href` missing = not built yet.
@@ -14,6 +14,10 @@ const TILES: Tile[] = [
   { href: '/construction/surveys/tests', icon: Droplets, title: 'Hydrostatic Test Report', body: 'Sump and UDC integrity tests on the state form: Maryland MDE, Virginia DEQ, West Virginia DEP.' },
   { href: '/construction/surveys/tests', icon: ShieldCheck, title: 'Spill Bucket & Overfill Tests', body: 'Spill bucket and Stage I bucket tests on the same state forms. Finish makes the PDF and emails it.' },
   { href: '/forms/site-survey', icon: ClipboardList, title: 'Site Surveys', body: 'The whole site: tanks, sumps, buckets, dispensers, piping, photos, and a site plan drawn from the aerial picture.' },
+  { href: '/forms/twist-lok', icon: Package, title: 'Twist-Lok Survey', body: 'PCI Twist-Lok retrofit kit pre-installation survey: five sump measurements, sump type, signature. The PDF goes to PCI with the purchase order.' },
+  { href: '/forms/droptube', icon: Fuel, title: 'Droptube Installation', body: 'The droptube procedure step by step: measure, tank chart, mark, assemble, verify. Records A, B and 93% ullage, with the photos for management.' },
+  { href: '/forms/jsa', icon: HardHat, title: 'JSA: Job Safety Analysis', body: 'Before work starts: pick the JSA sheets for today\'s work, go over the hazards, controls and PPE, and the whole crew signs on the phone.' },
+  { href: '/forms/job-ticket', icon: ClipboardList, title: 'Job Ticket', body: 'The day\'s work on a job: crew hours, materials, your signature, then the manager signs on your phone or theirs.' },
   { href: '/forms/pre-trip', icon: Truck, title: 'Pre-Trip Inspection', body: 'Daily truck and trailer walk-around. Mark each line OK, Remark or N/A; finish makes the PDF.' },
   { href: '/expenses/new?from=forms', icon: Receipt, title: 'Submit a Receipt', body: 'Snap the receipt and the app fills in the amount, vendor and card. Pick the truck, job or Shop Stock and send it to the office.' },
   { href: '/forms/accident', icon: TriangleAlert, title: 'Accident Report', body: 'Work vehicle accident: what happened, other driver, police, photos. Submitting emails the PDF to the office.' },
@@ -33,7 +37,7 @@ export default async function FormsPage() {
           const inner = (
             <>
               <div className="flex items-center gap-3 mb-2">
-                <span className={`rounded-lg p-2 ${t.href ? 'bg-gold-soft text-gold' : 'bg-gray-100 text-gray-400'}`}><Icon className="w-5 h-5" /></span>
+                <span className={`rounded-lg p-2 ${t.href ? 'rp-icon-navy' : 'bg-gray-100 text-gray-400'}`}><Icon className="w-5 h-5" /></span>
                 <h2 className={`font-semibold ${t.href ? 'text-gray-900' : 'text-gray-500'}`}>{t.title}</h2>
               </div>
               <p className="text-sm text-gray-500">{t.body}</p>

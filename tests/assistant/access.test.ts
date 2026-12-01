@@ -11,13 +11,13 @@ import type { AssistantCtx } from '@/lib/assistant/types'
 // for every role in Settings → Users, so a change to the role rules can never quietly open a back door here.
 
 const ROLES = ['owner', 'manager', 'shop_manager', 'shop_employee', 'mechanic', 'service_tech', 'construction_tech',
-  'construction_manager', 'construction_admin', 'parts_manager', 'office_staff', 'viewer']
+  'construction_manager', 'construction_superintendent', 'construction_admin', 'parts_manager', 'office_staff', 'viewer']
 
 const who = (role: string, extra: Partial<AssistantWho> = {}): AssistantWho =>
   ({ userId: '00000000-0000-0000-0000-000000000001', role, blockedModules: [], complianceGranted: false, ...extra })
 
 const ctxFor = (w: AssistantWho): AssistantCtx => ({
-  ...w, companyId: 'c1', fullName: 'Test Person', page: null,
+  ...w, companyId: 'c1', fullName: 'Test Person', page: null, cards: [],
   // Any database call from a refused tool would be a failure: this stand-in throws if touched.
   admin: new Proxy({}, { get() { throw new Error('database touched') } }) as AssistantCtx['admin'],
 })
@@ -26,7 +26,7 @@ const ctxFor = (w: AssistantWho): AssistantCtx => ({
 const AREA_PAGE: Record<AssistantArea, string> = {
   assets: '/assets', tickets: '/tickets', shop: '/shop', construction: '/construction', sites: '/construction/sites',
   service: '/service', billing: '/billing', inventory: '/inventory/parts', compliance: '/compliance',
-  expenses: '/expenses', calendar: '/calendar', plate: '/my',
+  expenses: '/expenses', calendar: '/calendar', plate: '/my', time: '/time', payroll: '/reports/payroll', mail: '/rpmail',
 }
 
 describe('Ask RPS areas follow the page rules', () => {
@@ -48,7 +48,7 @@ describe('Ask RPS areas follow the page rules', () => {
   })
 
   it('shop employees only get the shop side', () => {
-    expect(areasFor(who('shop_employee')).sort()).toEqual(['assets', 'plate', 'shop', 'tickets'])
+    expect(areasFor(who('shop_employee')).sort()).toEqual(['assets', 'plate', 'shop', 'tickets', 'time'])
   })
 
   it('field roles get service and inventory (cost only) but not construction', () => {
@@ -80,7 +80,7 @@ describe('Ask RPS areas follow the page rules', () => {
   })
 
   it('owners see everything', () => {
-    expect(areasFor(who('owner')).sort()).toEqual([...ALL_AREAS].sort())
+    expect(areasFor(who('owner', { mail: true })).sort()).toEqual([...ALL_AREAS].sort())
     expect(canSeeSellPrices(who('owner'))).toBe(true)
   })
 
@@ -89,9 +89,24 @@ describe('Ask RPS areas follow the page rules', () => {
     expect(canUseArea(who('viewer', { complianceGranted: true }), 'compliance')).toBe(true)
   })
 
+  it('RPMail tools are per person: only with RPMail turned on, whatever the role', () => {
+    for (const role of ROLES) {
+      expect(canUseArea(who(role), 'mail'), role).toBe(false)
+      expect(canUseArea(who(role, { mail: true }), 'mail'), role).toBe(roleMayVisit(role, '/rpmail'))
+    }
+  })
+
+  it("everyone's hours are only for the roles that can open the Payroll report; own hours follow Time Entries", () => {
+    for (const role of ROLES) {
+      expect(canUseArea(who(role), 'payroll'), role).toBe(['owner', 'manager', 'shop_manager'].includes(role))
+      expect(canUseArea(who(role), 'time'), role).toBe(roleMayVisit(role, '/time'))
+    }
+  })
+
   it('a module block in Settings → Users takes the area away', () => {
     const blocks: [string, AssistantArea][] = [['construction', 'construction'], ['service_dispatch', 'service'], ['billing', 'billing'],
-      ['inventory', 'inventory'], ['compliance', 'compliance'], ['maintenance', 'assets'], ['tickets', 'tickets'], ['shop', 'shop']]
+      ['inventory', 'inventory'], ['compliance', 'compliance'], ['maintenance', 'assets'], ['tickets', 'tickets'], ['shop', 'shop'],
+      ['reports_payroll', 'payroll'], ['shop', 'time']]
     for (const [module, area] of blocks) {
       expect(canUseArea(who('owner'), area)).toBe(true)
       expect(canUseArea(who('owner', { blockedModules: [module] }), area), `block ${module}`).toBe(false)
@@ -127,7 +142,7 @@ describe('Ask RPS tools', () => {
 
   it('a tool outside the person\'s areas is refused without touching the database', async () => {
     const tech = ctxFor(who('service_tech'))
-    for (const name of ['find_invoices', 'dqf_attention', 'find_expenses', 'get_job', 'complete_ticket']) {
+    for (const name of ['find_invoices', 'dqf_attention', 'find_expenses', 'get_job', 'complete_ticket', 'payroll_hours', 'get_form', 'write_email', 'find_email_address']) {
       const answer = await runTool(name, {}, tech)
       expect(answer, name).toMatch(/^Not allowed/)
     }

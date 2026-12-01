@@ -1,0 +1,71 @@
+/* Shared look for the company new-hire packet (docs/dqf-forms/src/new-hire/*.html).
+   Each section file sets its own running title with:  @page { @top-right { content: "..." } }  */
+@page {
+  size: Letter;
+  margin: 0.72in 0.6in 0.7in;
+  @top-left { content: "Rappahannock Petroleum LLC"; font: 700 8pt "Helvetica Neue", Helvetica, Arial, sans-serif; color: #0A1F44; letter-spacing: .6px; text-transform: uppercase; vertical-align: bottom; padding-bottom: 7px; }
+  @top-right { font: 8pt "Helvetica Neue", Helvetica, Arial, sans-serif; color: #5a5f68; vertical-align: bottom; padding-bottom: 7px; }
+  @bottom-left { content: "225 Ritter Rd, Winchester, VA 22602  |  Office (540) 869-5033"; font: 7.6pt "Helvetica Neue", Helvetica, Arial, sans-serif; color: #5a5f68; vertical-align: top; padding-top: 7px; }
+  @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 7.6pt "Helvetica Neue", Helvetica, Arial, sans-serif; color: #5a5f68; vertical-align: top; padding-top: 7px; }
+}
+@page :first { margin-top: 0.45in; @top-left { content: none; } @top-right { content: none; } }
+
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: #1b1f27; font-size: 9.8pt; line-height: 1.42; }
+.pb { break-after: page; }
+a { color: inherit; text-decoration: none; }
+
+/* letterhead on the first page of a section */
+header.lh { display: flex; align-items: center; justify-content: space-between; border-bottom: 3px solid #0A1F44; padding-bottom: 9px; margin-bottom: 12px; position: relative; }
+header.lh:after { content: ""; position: absolute; left: 0; bottom: -6px; width: 100%; height: 2px; background: #f6c453; }
+header.lh img { height: 56px; }
+header.lh .t { text-align: right; }
+header.lh h1 { margin: 0; font-size: 19pt; color: #0A1F44; letter-spacing: .2px; line-height: 1.15; }
+header.lh .sub { font-size: 9pt; color: #5a5f68; margin-top: 3px; }
+
+h2 { font-size: 12pt; color: #fff; background: #0A1F44; margin: 15px 0 7px; padding: 5px 10px; border-radius: 4px; display: flex; align-items: center; gap: 9px; break-after: avoid; }
+h2 .n { display: inline-flex; min-width: 21px; height: 21px; padding: 0 5px; border-radius: 11px; background: #f6c453; color: #0A1F44; font-size: 10pt; font-weight: 700; align-items: center; justify-content: center; flex: none; }
+h3 { font-size: 10.2pt; color: #0A1F44; margin: 9px 0 2px; break-after: avoid; }
+h3 .no { color: #9a7a1d; margin-right: 5px; }
+p { margin: 3px 0 5px; }
+ul, ol { margin: 3px 0 5px; padding-left: 17px; }
+li { margin: 2px 0; }
+.sec { break-inside: avoid; }
+code, .m { font-family: Menlo, Consolas, "Courier New", monospace; font-size: 8.9pt; background: #eef1f6; padding: 1px 5px; border-radius: 3px; white-space: nowrap; }
+.em { font-weight: 600; color: #0A1F44; }
+
+.lead { background: #0A1F44; color: #fff; padding: 10px 14px; border-radius: 6px; font-size: 10.4pt; margin: 4px 0 10px; }
+.lead b { color: #f6c453; }
+.note { border-left: 4px solid #f6c453; background: #fffaf0; padding: 6px 10px; margin: 7px 0; break-inside: avoid; }
+.warn { border-left: 4px solid #c0392b; background: #fdf1ef; padding: 6px 10px; margin: 7px 0; break-inside: avoid; }
+.box { border: 1.5px solid #0A1F44; border-radius: 6px; padding: 8px 12px; margin: 8px 0; break-inside: avoid; }
+.box h4 { margin: 0 0 4px; font-size: 10.4pt; color: #0A1F44; }
+
+.cols { display: flex; gap: 14px; align-items: flex-start; }
+.cols > div { flex: 1; min-width: 0; }
+
+table.grid { border-collapse: collapse; width: 100%; font-size: 9.1pt; margin: 5px 0 7px; break-inside: avoid; }
+table.grid th { background: #0A1F44; color: #fff; text-align: left; padding: 4px 8px; font-weight: 600; }
+table.grid td { border: 1px solid #c3c9d4; padding: 3.5px 8px; vertical-align: top; }
+table.grid tr:nth-child(odd) td { background: #f7f8fb; }
+table.grid td.mono, table.grid span.mono { font-family: Menlo, Consolas, monospace; font-size: 8.8pt; }
+table.grid td.c, table.grid th.c { text-align: center; }
+table.grid tr.tot td { font-weight: 700; background: #fff4d6; }
+
+/* check-off lists */
+ul.chk { list-style: none; padding-left: 0; }
+ul.chk li { padding-left: 21px; position: relative; margin: 4px 0; break-inside: avoid; }
+ul.chk li:before { content: ""; position: absolute; left: 0; top: 1.5px; width: 11.5px; height: 11.5px; border: 1.5px solid #0A1F44; border-radius: 2px; background: #fff; }
+
+/* sign-off blocks */
+.sign { border: 1.5px solid #0A1F44; border-radius: 6px; padding: 12px 16px 14px; margin-top: 12px; break-inside: avoid; }
+.sign h4 { margin: 0 0 6px; font-size: 11.5pt; color: #0A1F44; }
+.sign p { font-size: 10pt; }
+.lines { display: flex; flex-wrap: wrap; gap: 0 22px; margin-top: 4px; }
+.ln { flex: 1 1 46%; margin-top: 24px; border-top: 1px solid #1b1f27; padding-top: 3px; font-size: 8.3pt; color: #5a5f68; }
+.ln.s { flex: 0 1 26%; }
+.ln.w { flex: 1 1 100%; }
+.office { margin-top: 14px; border: 1px dashed #8b93a3; border-radius: 6px; padding: 8px 12px; font-size: 8.8pt; color: #3d434e; break-inside: avoid; }
+.office b.tag { display: inline-block; font-size: 7.6pt; letter-spacing: .8px; text-transform: uppercase; color: #5a5f68; margin-bottom: 2px; }
+.fill { display: inline-block; border-bottom: 1px solid #1b1f27; min-width: 120px; height: 14px; vertical-align: bottom; }

@@ -13,7 +13,7 @@ export async function ClockButton({ profileId }: { profileId: string }) {
   const clockedIn = data?.clock_status === 'clocked_in'
   return (
     <div className="mb-3 flex justify-end">
-      <Link href="/shop/clock" title={clockedIn ? 'You are clocked in' : 'You are clocked out'} className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold text-white shadow-sm ${clockedIn ? 'bg-red-500 hover:bg-red-600' : 'bg-green-600 hover:bg-green-700'}`}>
+      <Link href="/shop/clock" title={clockedIn ? 'You are clocked in' : 'You are clocked out'} className={`rp-round-button inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${clockedIn ? 'rp-round-red' : 'rp-round-green'}`}>
         {clockedIn ? 'Clock Out' : 'Clock In'}
       </Link>
     </div>
@@ -48,9 +48,10 @@ export async function SimplePlate({ profile }: { profile: { id: string; company_
           <p className="rp-subtitle">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'America/New_York' })} · what is on you</p>
         </div>
         <div className="flex flex-wrap gap-2 font-mono text-xs">
-          <span className="px-2 py-1 rounded border border-info/25 bg-info-soft text-info"><b className="tabular-nums">{open.length}</b> to do</span>
-          {plate.waiting.length > 0 && <span className="px-2 py-1 rounded border border-warning/25 bg-warning-soft text-warning"><b className="tabular-nums">{plate.waiting.length}</b> waiting</span>}
-          <span className="px-2 py-1 rounded border border-success/25 bg-success-soft text-success"><b className="tabular-nums">{plate.doneToday.length}</b> done today</span>
+          {/* Numbers lit like the RPMail dashboard (Trae, 11/25/26): blue = to do, amber = waiting, green = done. */}
+          <span className="px-2 py-1 rounded border border-info/30 bg-card text-muted-foreground"><b className="tabular-nums rp-led rp-led-blue">{open.length}</b> to do</span>
+          {plate.waiting.length > 0 && <span className="px-2 py-1 rounded border border-warning/30 bg-card text-muted-foreground"><b className="tabular-nums rp-led rp-led-amber">{plate.waiting.length}</b> waiting</span>}
+          <span className="px-2 py-1 rounded border border-success/30 bg-card text-muted-foreground"><b className="tabular-nums rp-led rp-led-green">{plate.doneToday.length}</b> done today</span>
         </div>
       </header>
 
@@ -114,7 +115,7 @@ function Card({ t, today }: { t: TaskRow; today: string }) {
           {t.detail && <p className="mt-1.5 text-sm text-foreground whitespace-pre-wrap break-words">{t.detail}</p>}
         </div>
         <form action={completeTask.bind(null, t.id)} className="shrink-0">
-          <button className="rounded-md bg-green-600 px-3 py-2 text-sm font-semibold text-white hover:bg-green-700">Done</button>
+          <button className="rp-round-button rp-round-green rounded-md px-3 py-2 text-sm font-semibold">Done</button>
         </form>
       </div>
       <form action={saveNote.bind(null, t.id)} className="mt-2 flex gap-2">

@@ -37,6 +37,21 @@ export default async function ExpenseDetailPage({ params }: { params: Promise<{ 
     .single()
 
   if (!expense) notFound()
+
+  // The email it came in with (receipts sent to Construction Receipts), so the wording the crew typed is on hand.
+  type Reply = { at?: string; from?: string; from_email?: string; text?: string }
+  type Attachment = { name?: string; size?: number }
+  const { data: email } = expense.source_document_id
+    ? await admin.from('billing_inbox_documents')
+        .select('sender, sender_email, subject, received_at, body_preview, attachments, thread_replies')
+        .eq('id', expense.source_document_id).eq('company_id', profile!.company_id).maybeSingle()
+    : { data: null }
+  const replies: Reply[] = Array.isArray(email?.thread_replies) ? email.thread_replies : []
+  const attachments: Attachment[] = Array.isArray(email?.attachments) ? email.attachments : []
+  const when = (iso: string | null | undefined) => iso
+    ? new Date(iso).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric', year: '2-digit', hour: 'numeric', minute: '2-digit' })
+    : null
+  const body = (email?.body_preview ?? '').trim()
   // Only a link into our own receipts storage is opened, framed or shown.
   const receiptUrl = safeReceiptUrl(expense.receipt_url)
   const to = chargedTo(expense)
@@ -75,6 +90,7 @@ export default async function ExpenseDetailPage({ params }: { params: Promise<{ 
             <Row label="What it was">{expense.description}</Row>
             <Row label="Vendor">{expense.vendor}</Row>
             <Row label="Paid with">{[expense.payment_method_code, expense.card_last4 ? `card …${expense.card_last4}` : null].filter(Boolean).join(' · ')}</Row>
+            {expense.is_fuel && <Row label="Fuel">{[expense.gallons != null ? `${Number(expense.gallons).toFixed(2)} gal` : null, expense.odometer != null ? `${Number(expense.odometer).toLocaleString()} miles` : null, expense.oil_level != null ? `oil level ${expense.oil_level}` : null].filter(Boolean).join(' · ') || 'Fuel receipt'}</Row>}
             <Row label="Notes">{expense.notes}</Row>
             {expense.repair_tickets && (
               <Row label="Repair ticket">
@@ -88,6 +104,29 @@ export default async function ExpenseDetailPage({ params }: { params: Promise<{ 
             )}
           </dl>
         </SectionCard>
+
+        {email && (
+          <SectionCard title="Email it came in with">
+            <dl>
+              <Row label="From">{[email.sender, email.sender_email ? `<${email.sender_email}>` : null].filter(Boolean).join(' ')}</Row>
+              <Row label="Received">{when(email.received_at)}</Row>
+              <Row label="Subject">{email.subject}</Row>
+              <Row label="Message">{body || <span className="font-normal text-muted-foreground">Nothing typed in the email, only the subject.</span>}</Row>
+              <Row label="Attached">{attachments.map(a => a.name).filter(Boolean).join('\n')}</Row>
+            </dl>
+            {replies.length > 0 && (
+              <div className="mt-3 pt-3 border-t border-hairline space-y-2">
+                <p className="rp-label">Replies on the email</p>
+                {replies.map((r, i) => (
+                  <div key={i} className="text-sm">
+                    <p className="text-xs text-muted-foreground">{r.from || r.from_email || 'Unknown'}{r.at ? ` · ${when(r.at)}` : ''}</p>
+                    <p className="text-foreground whitespace-pre-line">{(r.text ?? '').trim()}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </SectionCard>
+        )}
 
         {receiptUrl && (
           <SectionCard

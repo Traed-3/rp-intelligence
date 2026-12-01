@@ -16,6 +16,7 @@ import {
   NO_CODE, loadReceiptReport, money, parseFilters, rangeLabel, receiptReportViewer, receiptsHref, recentMonths, shortDate,
   type ReceiptFilters, type ReceiptRow,
 } from '@/lib/receipt-report'
+import { expenseTypeLabel } from '@/lib/expense-display'
 
 const field = 'rp-input mt-1'
 const lbl = 'rp-label block'
@@ -49,6 +50,8 @@ export default async function ReceiptsByPaymentPage({
   const months = recentMonths(4)
   const payLabel = !f.pay ? 'All payment types' : f.pay === NO_CODE ? 'No payment code' : `${f.pay} · ${report.nameOf(f.pay)}`
   const person = f.who ? people.find(p => p.whoKey === f.who) : null
+  // Set when you arrive from a line on the Spending report ("Q17", "Disposables - Stock", "Project").
+  const chargedLabel = f.charged ? rows[0]?.chargedTo ?? f.charged : f.type ? expenseTypeLabel(f.type) : ''
   const openIds = rows.filter(r => !r.checked).map(r => r.id)
   const checkedIds = rows.filter(r => r.checked).map(r => r.id)
   const canCheck = viewer.canCheck
@@ -63,6 +66,7 @@ export default async function ReceiptsByPaymentPage({
         description={<>
           {payLabel}{person ? ` · ${person.who}` : ''} · {rangeLabel(f)}
           {f.show !== 'all' ? ` · ${f.show === 'open' ? 'not checked off' : 'checked off'} only` : ''}{f.q ? ` · “${f.q}”` : ''}
+          {chargedLabel ? ` · charged to ${chargedLabel}` : ''}
         </>}
         actions={<span className="flex gap-2 print:hidden">
           <a href={receiptsHref(f, {}, '/api/expenses/receipts-csv')} className={buttonVariants({ variant: 'outline' })}><Download />Export CSV</a>
@@ -80,6 +84,8 @@ export default async function ReceiptsByPaymentPage({
             active={f.from === `${months[0].from.slice(0, 4)}-01-01` && f.to === months[0].to}>This year</FilterChip>
         </div>
         <form method="GET" className="rp-card p-4 mb-5 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 items-end">
+          {f.type && <input type="hidden" name="type" value={f.type} />}
+          {f.charged && <input type="hidden" name="charged" value={f.charged} />}
           <label className={lbl}>From
             <input type="date" name="from" defaultValue={f.from} className={field} />
           </label>
@@ -184,6 +190,13 @@ export default async function ReceiptsByPaymentPage({
         <div className="mb-5">
           <BillCompare receiptsTotal={report.total} checkedTotal={report.checkedTotal} label={f.pay === NO_CODE ? '' : f.pay} />
         </div>
+      )}
+
+      {chargedLabel && (
+        <p className="mb-3 text-sm text-gray-700 print:hidden">
+          Showing only receipts charged to <span className="font-semibold text-foreground">{chargedLabel}</span>.{' '}
+          <Link href={receiptsHref(f, { type: '', charged: '' })} className="font-medium text-primary hover:underline">Show everything</Link>
+        </p>
       )}
 
       {/* The receipts */}

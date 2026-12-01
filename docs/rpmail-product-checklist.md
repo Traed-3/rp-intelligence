@@ -34,15 +34,22 @@ on, 0 mailboxes connected, 1 company. A real-mailbox pass was done later the sam
 Nothing here needs money. In rough order of how much a person would notice:
 
 1. A pass on real mail for stages 3 and 5, formatting and the conversation view (needs a mailbox connected; ask Trae before reconnecting the test one). Until then the screens can be looked at with made-up mail: `node scripts/rpmail-tryout/build.mjs`.
-6. Schedule send: Trae's say-so first (mail would leave after the person has walked away).
 7. Out-of-office: needs one more Google permission, so each person presses Sign in again once. Empty Trash stays set aside (it needs full-mailbox permission, and Gmail empties Trash itself after 30 days).
 9. Two-step sign-in for RP Intelligence (the whole site, not only RPMail).
 
-Done from this list: conversation view, pictures inside the text, signatures and templates that keep their formatting, the rough edges, reopening Gmail drafts, the staff how-to (2026-11-23). Still plain: a picture (a logo) in a signature.
+Mail window (2026-11-25, Trae: "a separate window open for mail so it does not have to keep loading", "look more like this screenshot"):
+the RPMail menu entry opens /mail in a window of its own (named "rpmail"; pressing it again only brings that window forward,
+so it never reloads). In that window the navy menu holds New message, Dashboard and every mailbox with its folder tree
+(Inbox, Needs you, the labels / Proton folders with unread / total, Sent, Drafts, Scheduled, Snoozed, Filed, All mail).
+Dashboard blocks are laid out like Trae's own RPMail (status dot, read-only tag, Unread / Need you / In inbox, Newest ·
+synced) and every block, mailbox or not, can be dragged to a new place or closed. Same graph paper and colors as the app,
+light and dark. Looked at on the try-out page; the live window was opened in Chrome after it went out.
+
+Done from this list: conversation view, pictures inside the text, signatures and templates that keep their formatting, the rough edges, reopening Gmail drafts, the staff how-to (2026-11-23). Schedule send (2026-11-24, Trae: "Yes, build it"). Still plain: a picture (a logo) in a signature.
 
 Proton (2026-11-24): reads since the morning; changes and sending added the same day. What only works while the Mac Studio is on
 and Proton Bridge is open: all of it. Not built for Proton: renaming or deleting a Proton *folder* from RPMail (labels can be), and
-"Search all of Gmail" searches Proton the same way as the 90-day search. A sent draft and the old copy of a re-saved draft go to
+searching a Proton mailbox uses Proton's own whole-message search through Bridge (several words are looked for as one phrase). A sent draft and the old copy of a re-saved draft go to
 Proton's Trash (RPMail never deletes for good).
 
 ## Accounts and sign-in
@@ -68,7 +75,7 @@ Proton's Trash (RPMail never deletes for good).
 | Item | State | Note |
 |---|---|---|
 | Conversation view | Done | The reader shows the whole conversation stacked, oldest first. The message that was picked is open, along with up to three others still unread; the rest are one line each (who, when, first words) and open when pressed. Long conversations show the newest eight with "Show N earlier messages"; "Open all" opens everything. Reply, Reply all, Forward and Print are on each message; Archive, Delete, Label, Snooze and the rest act on the whole conversation. Under a reply, the mail it was answering is folded away ("Show the quoted mail"). The conversation is read live from Gmail, so mail older than 90 days is in it. Tried in a browser with made-up mail; not on a real mailbox. |
-| Search across all mail | Partly | Typed search covers the last 90 days; "Search all of Gmail" goes further but returns 40 at most. |
+| Search across all mail | Done | **Search every mailbox** (top of the page and the mail window, press /): every mailbox at once; each result names its mailbox and where it is (Inbox, Sent or its folder). Since 2026-11-30 both search boxes use each mailbox's own search (Gmail, or Proton through the Mac helper), up to 500 messages per mailbox, so the results are the ones Gmail gives; found mail RPMail did not hold yet is brought in over a few rounds while the list fills in. A mailbox that does not answer is named and falls back to what RPMail has saved. The box inside a mailbox searches the whole of that mailbox and switches to All; the folder chips and filters then narrow what Gmail found (2026-11-25 after the Proton/RPS Anthropic email; 2026-11-30 after "stafford" and "40037" found nothing while Gmail found plenty). |
 | Filter: unread, attachment | Done | |
 | Filter: sender, date, label / folder | Missing | Stage 3. |
 | Write with formatting (bold, lists, links) | Done | A bar over the message box: bold, italic, underline, bulleted list, numbered list, link, remove formatting (Ctrl or Cmd + B / I / U / K too). A formatted message goes out with an HTML copy and a plain copy; one with no formatting goes as plain text as before. Pasting from Word, Docs or a web page keeps bold, italic, lists and links and drops everything else. Signatures and templates keep their formatting too (written with the same bar; a picture cannot go in either). The quoted original under a reply is its words only. Not built: font, size, colour. |
@@ -76,7 +83,7 @@ Proton's Trash (RPMail never deletes for good).
 | Drag-and-drop files, paste images | Done | Files dragged onto the message box are attached. A pasted picture, or one chosen with the Picture button, goes inside the text where the cursor is (PNG, JPEG, GIF, WebP; a large photo is scaled down to 1600 across first; up to 20 in one message, counted toward the 20 MB). Any other pasted file is attached. |
 | Drafts saved automatically | Partly | What is typed (and what is attached) is kept in that browser and comes back when the same message is opened again. It does not follow the person to another device, but a draft saved to Gmail Drafts (from RPMail or from Gmail) can be reopened from the Drafts tab of the mailbox, finished, and sent or saved again in place. |
 | Undo send | Done | After the confirm step a bar counts down with Undo and Send now. The person picks none / 5 / 10 / 20 / 30 seconds. The tab must stay open for those seconds (the browser warns if it is closed). |
-| Schedule send | Missing | Stage 4 (needs the scheduled job; it will only ever send what the person scheduled). |
+| Schedule send | Done | Schedule in the message box: Tomorrow morning / afternoon, Monday morning, or any day and time, then a confirm with the time in it. Every send check runs then; the message waits in Drafts in that mailbox (its words and files stay in the mailbox, not in RP Intelligence) and the every-minute job sends it, after checking again: the person still has RPMail and the mailbox, may send from it, the draft is still there, and the pricing and blocked-content rules pass on what is in it now. Scheduled tab per mailbox: Send now, Edit, Stop it; a scheduled draft says so in Drafts. Never sent twice: a send that started and was not heard from is marked not sent ("look in Sent"). Mac Studio off (Proton) or Gmail busy: tried each minute for two hours, then not sent and the person told (bell, phone, email). Automated tests only; not yet seen going out on a real mailbox. |
 | Reply, reply all | Done | |
 | Forward with attachments | Done | Up to 20 MB. |
 | Address book fill-in as you type, from mail history | Done | To and Cc offer people from the person's own mailboxes; people they have written to come first. |

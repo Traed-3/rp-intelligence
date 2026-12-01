@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { canReadConstruction, stageMeta } from '@/lib/construction'
 import { toCsv } from '@/lib/csv'
+import { hidesPricing } from '@/lib/role-access'
 import { jobCostRows } from '@/lib/construction-reports'
 
 
@@ -16,6 +17,8 @@ export async function GET(request: NextRequest) {
   if (!profile || !canReadConstruction(profile)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   const report = new URL(request.url).searchParams.get('report') ?? 'job_cost'
+  // Every report but the pipeline one is quoted / invoiced / margin dollars.
+  if (hidesPricing(profile.role) && report !== 'pipeline') return NextResponse.json({ error: 'Prices are not part of your login.' }, { status: 403 })
   let rows: (string | number | null)[][] = []
   let filename = 'construction_report.csv'
   const today = new Date()
@@ -23,7 +26,7 @@ export async function GET(request: NextRequest) {
 
   if (report === 'job_cost') {
     const data = await jobCostRows(admin, profile.company_id)
-    rows = [['Job', 'Customer', 'Program', 'Stage', 'Quoted', 'Invoiced', 'Material Cost', 'Labor Cost', 'Margin', 'Margin %']]
+    rows = [['Job', 'Customer', 'Program', 'Stage', 'Quoted', 'Invoiced', 'Materials & Expenses', 'Labor Cost', 'Margin', 'Margin %']]
     for (const r of data) {
       rows.push([r.site, r.customer, r.program, stageMeta(r.stage).label,
         r.quoted.toFixed(2), r.invoiced.toFixed(2), r.materialCost.toFixed(2), r.laborCost.toFixed(2),

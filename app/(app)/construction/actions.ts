@@ -1,5 +1,6 @@
 'use server'
 
+import { hidesPricing } from '@/lib/role-access'
 import { createClient } from '@/lib/supabase/server'
 import { IS_DEMO } from '@/lib/demo'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -7,6 +8,8 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import {
   canWriteConstruction,
+  canPostDailyUpdate,
+  DAILY_UPDATE_ACTIVE_STAGES,
   CON_DOC_CATEGORY_VALUES,
 } from '@/lib/construction'
 import { classifySite } from '@/lib/site-number'
@@ -313,6 +316,12 @@ export async function saveScheduleEntry(id: string | null, _state: ActionState, 
     notes:            str(formData.get('notes')),
   }
 
+  // A schedule entry may only point at one of this company's own jobs.
+  if (fields.job_id) {
+    const { data: own } = await admin.from('con_jobs').select('id').eq('id', fields.job_id).eq('company_id', profile.company_id).maybeSingle()
+    if (!own) return { error: 'That job was not found.' }
+  }
+
   if (id) {
     const { error } = await admin.from('con_schedule_entries').update(fields).eq('id', id).eq('company_id', profile.company_id)
     if (error) return { error: error.message }
@@ -585,7 +594,13 @@ export async function deleteJobLabor(id: string): Promise<void> {
 export async function addDailyUpdate(jobId: string, _state: ActionState, formData: FormData): Promise<ActionState> {
   const profile = await getProfile()
   if (!profile) return { error: 'Not authenticated.' }
-  if (!canWriteConstruction(profile)) return { error: 'No permission.' }
+  if (!canPostDailyUpdate(profile)) return { error: 'No permission.' }
+
+  // The job has to be one of ours. A construction tech (no Construction module) may only post to a job a crew
+  // could be on today, the same list the phone form offers.
+  const { data: job } = await createAdminClient().from('con_jobs').select('id, stage').eq('id', jobId).eq('company_id', profile.company_id).maybeSingle()
+  if (!job) return { error: 'That job was not found.' }
+  if (!canWriteConstruction(profile) && !DAILY_UPDATE_ACTIVE_STAGES.includes(job.stage ?? '')) return { error: 'That job is not active. Ask the office to schedule it.' }
 
   const workDescription = str(formData.get('work_description'))
   // Tech rows arrive as parallel arrays: tech_name[], initials[], hours[]
@@ -810,7 +825,7 @@ function escapeHtml(s: string) {
 
 export async function emailInvoice(id: string, _state: EmailState, formData: FormData): Promise<EmailState> {
   const profile = await getProfile()
-  if (!profile || !canWriteConstruction(profile)) return { error: 'You do not have permission to send invoices.' }
+  if (!profile || !canWriteConstruction(profile) || hidesPricing(profile.role)) return { error: 'You do not have permission to send invoices.' }
   if (!process.env.RESEND_API_KEY) return { error: 'Email sending is not configured yet. Add RESEND_API_KEY and RESEND_FROM_EMAIL in Vercel → Settings → Environment Variables, then redeploy.' }
 
   const to = splitEmails(str(formData.get('to')))

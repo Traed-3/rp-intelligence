@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
-import { Users, Building2, CreditCard, BookOpen, Bell, Inbox, SlidersHorizontal, Mail, Settings } from 'lucide-react'
+import { Users, Building2, CreditCard, BookOpen, Bell, Inbox, SlidersHorizontal, Mail, Settings } from '@/components/icons/solar'
 import { GmailSyncPanel } from './gmail-sync-panel'
 import { BillingInboxPanel } from './billing-inbox-panel'
 import { TitleIcon } from '@/components/ui/title-icon'
@@ -46,8 +46,8 @@ export default async function SettingsPage() {
             href={l.href}
             className="rp-card rp-card-link flex items-center gap-4 p-5"
           >
-            <div className="p-2.5 rounded-lg bg-gold-soft border border-gold/25">
-              <l.icon className="w-5 h-5 text-gold" />
+            <div className="p-2.5 rounded-lg rp-icon-navy">
+              <l.icon className="w-5 h-5" />
             </div>
             <div>
               <p className="font-semibold text-gray-900">{l.title}</p>

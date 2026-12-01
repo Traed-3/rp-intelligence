@@ -41,11 +41,12 @@ beforeEach(() => {
 
 /** Every action that takes a mailbox, aimed at a mailbox + message that are not the caller's. */
 const everyAction = (mailbox: string, id: string, draft = 'r' + id): [method: 'GET' | 'POST', op: string, data: Record<string, unknown>][] => [
-  ['GET', 'messages', { mailbox }], ['GET', 'message', { mailbox, id }], ['GET', 'attachment', { mailbox, id, i: 0 }], ['GET', 'draft_prep', { mailbox, id }], ['GET', 'drafts', { mailbox }], ['GET', 'draft_open', { mailbox, draft }],
-  ['POST', 'sync', { mailbox }], ['POST', 'search', { mailbox, q: 'private' }], ['POST', 'mark', { mailbox, id }], ['POST', 'file', { mailbox, id, dest: 'Trash' }],
+  ['GET', 'messages', { mailbox }], ['GET', 'messages', { mailbox, view: 'all', q: 'private' }], ['GET', 'message', { mailbox, id }], ['GET', 'attachment', { mailbox, id, i: 0 }], ['GET', 'draft_prep', { mailbox, id }], ['GET', 'drafts', { mailbox }], ['GET', 'draft_open', { mailbox, draft }],
+  ['POST', 'sync', { mailbox }], ['POST', 'mark', { mailbox, id }], ['POST', 'file', { mailbox, id, dest: 'Trash' }],
   ['POST', 'done', { mailbox, id }], ['POST', 'star', { mailbox, id }], ['POST', 'bulk', { mailbox, ids: [id], action: 'Trash' }], ['POST', 'signature', { mailbox, text: 'x' }],
   ['POST', 'send', { mailbox, mode: 'new', to: 'x@example.com', subject: 'hi', body: 'hi', confirmed: true }],
   ['POST', 'send', { mailbox, mode: 'forward', id, to: 'x@example.com', confirmed: true }],
+  ['GET', 'scheduled', { mailbox }], ['POST', 'schedule', { mailbox, mode: 'new', to: 'x@example.com', subject: 'later', body: 'later', confirmed: true, send_at: Date.now() + 3_600_000 }],
   ['GET', 'labels', { mailbox }], ['POST', 'label_save', { mailbox, name: 'Vendors' }], ['POST', 'label_apply', { mailbox, id, label: 'Label_1' }], ['POST', 'label_delete', { mailbox, label: 'Label_1' }],
   ['GET', 'blocks', { mailbox }], ['POST', 'block', { mailbox, addr: 'someone@example.com' }],
   ['GET', 'rules', { mailbox }], ['POST', 'rule_save', { mailbox, match: { from: 'someone@example.com' }, action: { archive: true } }], ['POST', 'rule_delete', { mailbox, id: '00000000-0000-4000-8000-000000000000' }],
@@ -133,10 +134,27 @@ describe('control: the same actions work for the person the mailbox belongs to',
       const r = await call(method, op, data)
       expect(r.status, `${op} on Ann's own mailbox`).toBe(200)
     }
-    expect(world.gmail.sent.length).toBe(2)
+    expect(world.gmail.sent.filter(s => !s.draft).length).toBe(2)          // the two sends; the scheduled one waits in Drafts
+    expect(world.db.t('rpmail_scheduled').map(r => r.status)).toEqual(['waiting'])
     expect((await call('POST', 'file', { mailbox: annBox, id: annMsg, dest: 'Trash' })).status).toBe(200)
     expect((await call('POST', 'disconnect', { mailbox: annBox })).status).toBe(200)
     expect(world.db.vault.has(annBox)).toBe(false)
+  })
+})
+
+describe('a search only runs from this site\'s own pages', () => {
+  it('refuses a search another website tries to start in a person\'s browser', async () => {
+    signInAs(ann)
+    const from = async (op: string, q: Record<string, string>, site: string) => {
+      const url = new URL('https://rpintelligence.app/api/rpmail/' + op)
+      for (const [k, v] of Object.entries(q)) url.searchParams.set(k, v)
+      return (await GET(new NextRequest(url, { headers: { 'sec-fetch-site': site } }), { params: Promise.resolve({ op }) })).status
+    }
+    expect(await from('search_all', { q: 'private' }, 'cross-site')).toBe(403)
+    expect(await from('messages', { mailbox: annBox, view: 'all', q: 'private' }, 'cross-site')).toBe(403)
+    expect(world.gmail.calls.filter(c => c.path === 'messages')).toEqual([])
+    expect(await from('search_all', { q: 'private' }, 'same-origin')).toBe(200)
+    expect(await from('messages', { mailbox: annBox, view: 'inbox' }, 'cross-site')).toBe(200)     // the plain list asks nothing of Gmail
   })
 })
 

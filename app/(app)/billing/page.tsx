@@ -1,5 +1,6 @@
 import Link from 'next/link'
-import { FileText, Receipt, Users, Package, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
+import { FileText, Receipt, Users, Package } from '@/components/icons/solar'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { requireBilling } from '@/lib/billing-guard'
 import { money, fmtDate } from '@/lib/billing'
@@ -7,7 +8,7 @@ import { ClickableRow } from '@/components/clickable-row'
 import { QuoteStatusBadge, InvoiceStatusBadge } from '@/components/construction/badges'
 
 export default async function BillingHubPage() {
-  const { company_id, canWrite } = await requireBilling()
+  const { company_id, canWrite, hidePricing } = await requireBilling()
   const admin = createAdminClient()
   const year = String(new Date().getFullYear())
   const [{ data: quotes }, { data: invoices }] = await Promise.all([
@@ -21,8 +22,8 @@ export default async function BillingHubPage() {
 
   const tiles = [
     { href: '/billing/quotes', icon: FileText, title: 'Quotes', body: `${openQuotes} open · REV19 twelve-category starting quotes` },
-    { href: '/billing/invoices', icon: Receipt, title: 'Invoices', body: `${money(ytd)} invoiced ${year}${ytdSvc ? ` · ${money(ytdSvc)} service` : ''}` },
-    { href: '/construction/customers', icon: Users, title: 'Customers & rate cards', body: '7-Eleven $78.50 · Global $82.50 · Sunoco $80 · Independent $95' },
+    { href: '/billing/invoices', icon: Receipt, title: 'Invoices', body: hidePricing ? 'Every invoice, construction and service' : `${money(ytd)} invoiced ${year}${ytdSvc ? ` · ${money(ytdSvc)} service` : ''}` },
+    { href: '/construction/customers', icon: Users, title: 'Customers & rate cards', body: hidePricing ? 'Customers, contacts and their sites' : '7-Eleven $78.50 · Global $82.50 · Sunoco $80 · Independent $95' },
     { href: '/inventory/parts', icon: Package, title: 'Price book', body: 'Catalog costs with source and date feed every material line' },
   ]
 
@@ -47,14 +48,14 @@ export default async function BillingHubPage() {
         <div className="rp-card overflow-hidden">
           <div className="px-5 py-3 border-b border-gray-100 flex items-center justify-between"><h2 className="font-semibold text-gray-900">Recent quotes</h2><Link href="/billing/quotes" className="text-xs text-blue-600">All →</Link></div>
           <table className="rp-table w-full text-sm"><tbody className="divide-y divide-gray-50">
-            {(quotes ?? []).map(q => <ClickableRow key={q.id} href={`/billing/quotes/${q.id}`}><td className="px-4 py-2.5 font-mono text-xs text-gray-700">{q.quote_number}</td><td className="px-2 py-2.5 text-gray-700">{(q as unknown as { con_customers: { name: string } | null }).con_customers?.name ?? '—'}<div className="text-xs text-gray-400">{q.store_label ?? ''} · {q.department}</div></td><td className="px-2 py-2.5"><QuoteStatusBadge status={q.status} /></td><td className="px-4 py-2.5 text-right tabular-nums font-medium">{money(q.final_total)}</td></ClickableRow>)}
+            {(quotes ?? []).map(q => <ClickableRow key={q.id} href={`/billing/quotes/${q.id}`}><td className="px-4 py-2.5 font-mono text-xs text-gray-700">{q.quote_number}</td><td className="px-2 py-2.5 text-gray-700">{(q as unknown as { con_customers: { name: string } | null }).con_customers?.name ?? '—'}<div className="text-xs text-gray-400">{q.store_label ?? ''} · {q.department}</div></td><td className="px-2 py-2.5"><QuoteStatusBadge status={q.status} /></td>{!hidePricing && <td className="px-4 py-2.5 text-right tabular-nums font-medium">{money(q.final_total)}</td>}</ClickableRow>)}
             {!(quotes ?? []).length && <tr><td className="px-5 py-6 text-sm text-gray-400">No quotes yet.</td></tr>}
           </tbody></table>
         </div>
         <div className="rp-card overflow-hidden">
           <div className="px-5 py-3 border-b border-gray-100 flex items-center justify-between"><h2 className="font-semibold text-gray-900">Recent invoices</h2><Link href="/billing/invoices" className="text-xs text-blue-600">All →</Link></div>
           <table className="rp-table w-full text-sm"><tbody className="divide-y divide-gray-50">
-            {(invoices ?? []).map(i => <ClickableRow key={i.id} href={`/billing/invoices/${i.id}`}><td className="px-4 py-2.5 font-mono text-xs text-gray-700">{i.invoice_number}</td><td className="px-2 py-2.5 text-gray-700">{(i as unknown as { con_customers: { name: string } | null }).con_customers?.name ?? '—'}<div className="text-xs text-gray-400">{i.store_label ?? ''} · {fmtDate(i.invoice_date)}</div></td><td className="px-2 py-2.5"><InvoiceStatusBadge status={i.status} /></td><td className="px-4 py-2.5 text-right tabular-nums font-medium">{money(i.invoice_grand_total)}</td></ClickableRow>)}
+            {(invoices ?? []).map(i => <ClickableRow key={i.id} href={`/billing/invoices/${i.id}`}><td className="px-4 py-2.5 font-mono text-xs text-gray-700">{i.invoice_number}</td><td className="px-2 py-2.5 text-gray-700">{(i as unknown as { con_customers: { name: string } | null }).con_customers?.name ?? '—'}<div className="text-xs text-gray-400">{i.store_label ?? ''} · {fmtDate(i.invoice_date)}</div></td><td className="px-2 py-2.5"><InvoiceStatusBadge status={i.status} /></td>{!hidePricing && <td className="px-4 py-2.5 text-right tabular-nums font-medium">{money(i.invoice_grand_total)}</td>}</ClickableRow>)}
             {!(invoices ?? []).length && <tr><td className="px-5 py-6 text-sm text-gray-400">No invoices yet.</td></tr>}
           </tbody></table>
         </div>

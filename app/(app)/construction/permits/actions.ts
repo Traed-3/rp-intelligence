@@ -321,3 +321,92 @@ export async function deleteDeliverable(id: string): Promise<void> {
   await admin.from('con_permit_deliverables').delete().eq('id', id).eq('company_id', profile.company_id)
   if (data?.site_id) revalidatePath(`/construction/permits/sites/${data.site_id}`)
 }
+
+// ── Close a permit by hand: "work completed" ──
+// For permits whose final passed but nobody moved them (no email, no portal
+// notice). Sets Complete, stamps the completion date (and the final inspection
+// date if known), adds a dated note, and writes a history entry.
+export async function closePermit(permitId: string, _state: ActionState, formData: FormData): Promise<ActionState> {
+  const profile = await getProfile()
+  if (!profile) return { error: 'Not authenticated.' }
+  if (!canWriteConstruction(profile)) return { error: 'No permission.' }
+
+  const isDate = (s: string | null) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s)
+  const completed = str(formData.get('date_completed'))
+  const inspected = str(formData.get('inspection_date'))
+  const note = str(formData.get('note'))
+  const today = iso(new Date())
+  if (!isDate(completed)) return { error: 'Pick the date the work was completed.' }
+  if (completed! > today) return { error: 'The completed date can’t be in the future.' }
+  if (inspected && (!isDate(inspected) || inspected > today)) return { error: 'Check the final inspection date.' }
+
+  const admin = createAdminClient()
+  const { data: permit } = await admin.from('con_permits')
+    .select('id, project_id, status, notes, inspection_date')
+    .eq('id', permitId).eq('company_id', profile.company_id).single()
+  if (!permit) return { error: 'Permit not found.' }
+
+  const md = (d: string) => { const [y, m, day] = d.split('-'); return `${Number(m)}/${Number(day)}/${y.slice(2)}` }
+  const line = `${md(today)}: Closed by ${profile.full_name || 'staff'} - work completed ${md(completed!)}`
+    + (inspected ? `, final inspection ${md(inspected)}` : '')
+    + (note ? `. ${note}` : '.')
+
+  const { error } = await admin.from('con_permits').update({
+    status: 'Complete',
+    date_completed: completed,
+    inspection_date: inspected ?? permit.inspection_date,
+    notes: permit.notes ? `${permit.notes}\n${line}` : line,
+  }).eq('id', permitId).eq('company_id', profile.company_id)
+  if (error) return { error: error.message }
+
+  await logEvent(admin, profile, permitId, permit.status, 'Complete', `closed by hand: work completed ${md(completed!)}${note ? ` - ${note}` : ''}`)
+
+  const { data: proj } = await admin.from('con_permit_projects').select('site_id').eq('id', permit.project_id).single()
+  if (proj?.site_id) revalidatePath(`/construction/permits/sites/${proj.site_id}`)
+  revalidatePath('/construction/permits')
+  revalidatePath('/construction')
+  return null
+}
+
+// ── Update a permit's notes ──
+// `add` appends one dated line ("11/30/26 Trae Dodson: …"); `notes` is the full
+// text as edited in the box (so old lines can be fixed or removed). Either or
+// both may change. Every save writes a history entry.
+export async function savePermitNotes(permitId: string, _state: ActionState, formData: FormData): Promise<ActionState> {
+  const profile = await getProfile()
+  if (!profile) return { error: 'Not authenticated.' }
+  if (!canWriteConstruction(profile)) return { error: 'No permission.' }
+
+  const admin = createAdminClient()
+  const { data: permit } = await admin.from('con_permits')
+    .select('id, project_id, status, notes')
+    .eq('id', permitId).eq('company_id', profile.company_id).single()
+  if (!permit) return { error: 'Permit not found.' }
+
+  const edited = ((formData.get('notes') as string | null) ?? '').replace(/\r\n/g, '\n').replace(/\s+$/, '')
+  const add = str(formData.get('add'))
+  const before = (permit.notes ?? '').replace(/\s+$/, '')
+
+  let next = edited
+  if (add) {
+    const t = new Date()
+    const stamp = `${t.getMonth() + 1}/${t.getDate()}/${String(t.getFullYear()).slice(2)}`
+    const line = `${stamp} ${profile.full_name || 'staff'}: ${add.replace(/\s+/g, ' ')}`
+    next = next ? `${next}\n${line}` : line
+  }
+  if (next === before) return null // nothing changed
+
+  const { error } = await admin.from('con_permits')
+    .update({ notes: next || null })
+    .eq('id', permitId).eq('company_id', profile.company_id)
+  if (error) return { error: error.message }
+
+  const editedOld = edited !== before
+  await logEvent(admin, profile, permitId, permit.status, permit.status,
+    add ? `note added: ${add}${editedOld ? ' (and notes edited)' : ''}` : 'notes edited')
+
+  const { data: proj } = await admin.from('con_permit_projects').select('site_id').eq('id', permit.project_id).single()
+  if (proj?.site_id) revalidatePath(`/construction/permits/sites/${proj.site_id}`)
+  revalidatePath('/construction/permits')
+  return null
+}

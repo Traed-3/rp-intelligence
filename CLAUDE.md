@@ -124,6 +124,54 @@ ROLE LOCKDOWN (Trae, 2026-11-13) — `lib/role-access.ts`, enforced in proxy.ts 
 - A NEW page or API route is closed to these roles until it is added to the lists in lib/role-access.ts. The menu
   (lib/nav-items.ts) filters through the same function. Check: `npx tsx scripts/role-access-check.mts`.
 
+FIELD TICKET ON THE PHONE, MADE USABLE (Trae, 2026-11-25: "I want it to be usable"):
+- Finding the call: /mobile/service-ticket has "Find a call" (WO #, store #, street, city; every word must match) over ALL open
+  calls, "Dispatched to me" (needs svc_technicians.profile_id = the login; 14 were linked by exact name on 11/25/26, logins with
+  no dispatch row still have none), "My open tickets" and "Turned in, last 14 days".
+- TURN IN is the last step (`turnInTicket`): Job complete or Return trip needed + why, same two answers as the paper ticket email.
+  Columns service_tickets.completion complete|rtn, rtn_reason, finished_at, finished_by (migration service_ticket_finish.sql,
+  APPLIED 2026-11-25). Needs store #, Work performed and at least one labor day (`turnInProblems`). Status goes to Work done
+  (stays Signed if both already signed). The tech can Reopen until both signed or the office invoiced. Office: Field Tickets ->
+  "Turned in by the tech".
+- SERVICE ONLY, ONE TICKET PER CALL (Trae, 2026-11-25: "one ticket per call is Service Department; multiple tickets with a
+  closeout and reconciliation cost summary is construction"). SERVICE_TICKET_WRITE_ROLES no longer has construction_tech or
+  mechanic; the phone tile shows only for people who can write one, and a construction tech who opens the page is pointed to
+  Daily Update. `createServiceTicket` opens the call's existing ticket instead of starting a second.
+- TURN-IN APPLIES TO THE CALL like an emailed ticket: lib/svc-reconcile.ts step 1b reads turned-in field tickets as tech-ticket
+  evidence (Job complete -> completed, Return trip needed -> rtn_needed with the reason; latest ticket of either kind decides;
+  a construction job still under way keeps its call open; completed archives the dispatch email, the standing rule).
+  `turnInTicket` runs the reconcile for that one call right away. `reopenTicket` puts the call back to in progress only when
+  the call's last "[auto ...]" note names that ticket (`fieldTicketSource`), then lets the other tickets on file decide.
+- Techs and mechanics (`fieldRole` on TicketForm) never see or type a sell price on a ticket: `loadTicket(..., { hideSell })`
+  nulls it before the page gets it, `addPart` ignores a price they post, the "Sell $" box is not drawn. They may only pick
+  Open / Dispatched / On site (`TECH_STATUSES`); Signed / Invoiced / Void are the office's.
+- Every ticket change goes through `ticketFor` in tickets/actions.ts (ticket must be the company's; not locked; not turned in for a tech).
+- Photos: several at once, camera or library.
+
+TECH ACCESS FIXES (Trae, 2026-11-25):
+- Daily Update from the phone (/mobile/daily-update) is open to construction techs: `canPostDailyUpdate` in lib/construction.ts
+  (the construction write roles + DAILY_UPDATE_TECH_ROLES). A tech may only post to a job in DAILY_UPDATE_ACTIVE_STAGES
+  (checked again in `addDailyUpdate`, which now also checks the job is the company's). Nothing else in Construction opens.
+  The phone home tile shows only for people who can post.
+- "Create invoice" on a field ticket is closed to techs and mechanics (`noAccountingOrHr`), on the page and in
+  `convertTicketToInvoice`. They still write, sign and finish tickets; the office builds the invoice.
+
+CONSTRUCTION SUPERINTENDENT (Trae, 2026-11-30; Ernie Lewis): role `construction_superintendent` = everything a construction
+manager has, EXCEPT manager access in Settings (owner / manager pages, as for every non-manager) and the money on quotes and
+invoices. `NO_PRICING_ROLES` / `hidesPricing(role)` in lib/role-access.ts is the one switch:
+- Quotes & Invoices: read-only (`canWriteBilling` false), no Total column, no priced PDFs (403), and the detail page draws
+  components/billing/doc-lines-no-pricing.tsx (lines, quantities, hours) instead of the face and breakdown.
+- The same dollars elsewhere: job Quotes / Invoices tabs, Cost Summary (no Invoice preview, "Bills at" or labor rates; vendor
+  cost stays), Construction reports (pipeline aging only) + CSV, dashboard and hub "Invoiced" figures, sell price / markup on
+  parts and field tickets, "Create invoice" on a ticket, emailing an invoice, and Ask RPS (`canSeeSellPrices`).
+- Database: restrictive policy `deny_no_pricing_roles` on the quote / invoice / rate card tables
+  (supabase/migrations/construction_superintendent_role.sql, APPLIED 2026-11-30 via Supabase MCP).
+- He gets the quotes from concrete finishers and rental companies (Trae, 11/30/26), so My Plate still gives him "Price needed"
+  rows for REV19 categories 5, 9 and 11 (`VENDOR_QUOTE_CATEGORIES` / `mayPriceQuoteLine`). `resolvePriceLine` lets him type the
+  vendor's number on such a line (draft quote, still price_needed) and never tells him the new quote total. On the quote page
+  those lines carry a "vendor quote needed" tag.
+- A NEW screen that shows a quote / invoice amount or a labor rate must check `hidesPricing`. Test: tests/construction-superintendent.test.ts.
+
 LOGIN, SETTINGS AND FORMS (Trae, 2026-11-13):
 - NO GOOGLE SIGN-IN. Email + password only. /api/auth/google and /auth/callback just redirect to /login?google=off, and
   proxy.ts signs out any session whose token says it was started by an outside provider (`amr` method `oauth`).
@@ -136,7 +184,8 @@ LOGIN, SETTINGS AND FORMS (Trae, 2026-11-13):
   owner, manager, construction_manager, construction_admin. Everyone else is redirected home.
 - Forms section: /forms (menu "Forms") is the hub for field forms. Tiles: ICON Boot Surveys (/construction/surveys),
   Hydrostatic Test Report and Spill Bucket & Overfill Tests (/construction/surveys/tests), Pre-Trip Inspection
-  (/forms/pre-trip), Accident Report (/forms/accident), Site Surveys (/forms/site-survey). Open to service_tech + construction_tech
+  (/forms/pre-trip), Accident Report (/forms/accident), Site Surveys (/forms/site-survey), Twist-Lok Survey (/forms/twist-lok), JSA (/forms/jsa),
+  Droptube Installation (/forms/droptube). Open to service_tech + construction_tech
   (SURVEY_TECH_ROLES) and the construction roles; not mechanics or shop employees. A Construction module block does
   not take Forms away. New forms: add the page, then a tile in app/(app)/forms/page.tsx.
 
@@ -159,7 +208,14 @@ MY PLATE FOR EVERYONE (Trae, 2026-11-13):
   construction_admin, shop_manager). The row is created on that person's plate with `action.assigned_by` /
   `assigned_by_name` ("From <name>" on the card). `handed_from` is NOT used for this: it stays reserved for the
   Trae <-> Starsky plate moves the routines learn from (~/rps-jobs/plate_ownership.md).
-- Phone home (/mobile) leads with My Plate (open count) and Forms; the default phone bar is Home, Plate, Tickets, Shop,
+- PHONE = THE COMPUTER'S MENU (Trae, 2026-11-30: audit the phone against the computer, drop the shop-and-maintenance-only
+  leftovers). Under the big buttons, /mobile shows one square per entry of the person's own side menu (`buildNav` sidebar,
+  their Personalize order and hidden entries), plus Daily Update. No Log Mileage square (Trae, 11/30/26: "we will never
+  use that"); do not bring it back. The old shop squares (Set Status, My Tasks,
+  Report Issue, Log Shop Time, repair Tickets) and the Tickets / Shop tabs show only for `SHOP_WORK_ROLES` (shop_employee,
+  mechanic, shop_manager) in lib/role-access.ts; everyone else reaches them under Maintenance, as on the computer. The
+  pages themselves were not removed. A new menu entry appears on the phone home by itself.
+- Phone home (/mobile) leads with My Plate (open count) and Forms; the default phone bar is Home, Plate, Service (shop roles: Tickets, Shop),
   then Build / Forms where the person has them.
 
 ---
@@ -212,6 +268,23 @@ employee, expense, etc.) MUST make the WHOLE row clickable — not just a "View 
 - Applied across: assets, tickets, expenses, shop, shop/employees, dashboard (Open Tickets +
   Employee Status), and all maintenance lists (oil-changes, brakes, tires, inspections,
   registrations). New tables must match this.
+
+**Round look on everything you click (Trae, 2026-11-25).** Buttons, button-like links, clickable labels, the filter chips
+(.rp-chip) and the navy icon boxes (.rp-icon-navy, .rp-title-chip, .rp-band-icon) are drawn raised and round: a highlight in
+the middle, a darker edge, a light top line, a soft shadow. It comes from ONE block in app/globals.css ("ROUND LOOK ON
+EVERYTHING YOU CLICK") that matches a clickable element by its own background class (bg-primary, bg-card, bg-emerald-600 ...),
+so new buttons get it with no extra class. A button in a color not on that list: add the class there. Keep something flat
+with `rp-flat` (the logo links do). Text links, see-through icon buttons, menu rows, `.rp-card` cards and big padded tiles
+(p-4 and up) stay flat. `.rp-round-button` + `rp-round-gold|green|red|navy` is the fuller version (New message, My plate,
+Done, Clock In/Out, Ask RPS).
+
+---
+
+**Icons (Trae, 2026-11-27).** The menu, page-title chips (`TitleIcon`) and navy icon squares (`rp-icon-navy`, `rp-band-icon`)
+use Solar Bold Duotone from `components/icons/solar.tsx`, which exports them under the Lucide names (import `HardHat` from
+there instead of `lucide-react`). Colors are "two ambers": #f6c453 with the second tone (`.rp-i2`) #a8740f, set in
+app/globals.css. Small button glyphs (plus, x, trash, arrows, checks) stay Lucide. Solar is CC BY 4.0: keep the credit in
+that file's header. A new menu or tile icon: add it to solar.tsx (body from @iconify-json/solar, `<name>-bold-duotone`).
 
 ---
 
@@ -420,6 +493,40 @@ module key `compliance`; roles owner/manager/construction_manager — `lib/compl
   and the audit stops asking for the inquiry, a stored copy, or the 30-day timing on that item. Unticking puts the item back
   to missing only if all it held was that note. Printable note (blank or filled for the driver):
   /api/compliance/forms/no-prior-dot-note[?employee=<id>] (lib/compliance-note-pdf.tsx, form no. RPS-DOT-SP-02).
+- 2026-12-01: NEW-HIRE PACKETS (Trae). Two downloads at the top of `/compliance/forms` (group `packet`) and on Add employee:
+  `new-hire-packet-experienced` (drove for a DOT-regulated employer in the last 3 years and holds a DOT card; 16 pages) and
+  `new-hire-packet-first-time` (never drove a truck over 10,001 lbs for work, no card yet; 14 pages). Each = a 2-page
+  instruction sheet ("NO BLANKS": write NONE / 0 / N/A; what must be filled in, form by form) + application, 7-day hours
+  statement, VA and WV driving record requests, road test, National Registry check. The only form that differs: Safety
+  Performance History (3 pages) for the experienced driver, the "No Previous DOT Employer" note for the first-time driver.
+  Company-practice forms (cover sheet, record card, license certificate) are NOT in the packets. Built by
+  `npx tsx scripts/build-dqf-packets.mts` (wording lives in that file; needs Chrome on the Mac; logo docs/dqf-forms/src/),
+  then `node --env-file=.env.local scripts/upload-dqf-forms.mjs`. Re-run both after replacing any form inside a packet.
+- 2026-12-01: TRUCK LOG GUIDE (Trae: "put it in a place in human resources so it can be printed with new hire"). Group `handout`
+  ("New-hire handouts") on `/compliance/forms`, right under the packets, and a second button on Add employee. Slug
+  `truck-log-guide` (2 pages): clock in by email to const.log.rp, L / @ lines, EOD, EOW with T=, pay week Thu-Wed, 7 back / 8
+  forward rounding. Source docs/dqf-forms/src/truck-log-guide.html (+ rp-logo-llc-navy.png); print it to
+  docs/dqf-forms/truck-log-guide.pdf with Chrome headless (`--no-pdf-header-footer --print-to-pdf`), then run the upload script.
+  It is NOT inside the driver packets (those are DOT forms only).
+- 2026-12-01: `/compliance/forms` has its own menu entry, **New Hire & Forms**, under Human Resources (lib/nav-items.ts), same
+  access as DQF & Certs. The page title is "New hire packets and forms". The Forms button on the DQF home still goes there.
+- 2026-12-01: COMPANY NEW HIRE PACKET (Trae sent the 22-page paper packet: "recreate this, jazz it up, fix anything that needs
+  fixed, add it to rpintel"; the company is not all in the app yet, so the email-based procedures stay as they are). Group
+  `company` at the TOP of `/compliance/forms`, and the first button on Add employee. `company-new-hire-packet` (24 pages since the I-9 / VA-4 add below) =
+  cover + Start Here (clinic, PPE, paperwork to return, 24-hour clock, rounding, who to call), Employee Handbook (3 pages +
+  acknowledgment), Workplace Drug Testing Policy (ack on page 2), Direct Deposit Authorization (RP's own form; the paper one
+  was United Bank's), the IRS W-4 unchanged (5 pages), Your DOT Physical, Field Procedures (Construction, from Starsky's
+  8/17/26 sheet), then the truck log guide. Each piece is also its own download: `employee-handbook`, `drug-testing-policy`,
+  `direct-deposit`, `w4`, `dot-physical-guide`, `field-procedures`. Wording: docs/dqf-forms/src/new-hire/*.html (shared look
+  packet.css; page headers / "Page x of y" are CSS page-margin boxes, so it needs a current Chrome). Build:
+  `npx tsx scripts/build-new-hire-packet.mts`, then the upload script. Rebuild after the truck log guide changes. Every
+  January replace src/new-hire/irs-fw4.pdf from irs.gov and the "(2026)" in the catalog title. Fixed from the paper: the
+  rounding table's "7:23 - 7:37 = 6:30" (7:30), "Skidsteer # 3: 304" (#4), doubled acknowledgment pages, the unfinished
+  conflict-of-interest sentence, "mess clothing" (mesh), spelling. The handbook names both truck log addresses (construction
+  const.log.rp, everyone else rptrucklog). Same day, Trae: "Yes, add both" -> Virginia Form VA-4 (`va4`, 2 pages, src/new-hire/va-4.pdf from tax.virginia.gov) and
+  USCIS Form I-9 (`i9`, 4 pages, src/new-hire/uscis-i-9.pdf; the packet carries only pages 1-2 via `first: 2` in the build
+  script; edition expires 05/31/2027) sit after the W-4 as sections 6 and 7; DOT physical / field procedures / truck log are
+  now 8 / 9 / 10. No WV or MD withholding form in the packet (the cover says to ask the office).
 
 
 ---
@@ -527,6 +634,43 @@ used Aug 2024). Same questions, plus injuries, witnesses, the other driver's pho
   (rpscentral@gmail.com, sdodson.rp@gmail.com) via Resend; a re-submit after a reopen sends again marked "(updated)".
   A failed email never blocks the submit: `emailed_at` stays empty and the submitted screen says in red that it did not
   go, with the "Email PDF" box pre-filled with the list. The same box sends it to anyone else (insurance agent).
+
+---
+
+## TWIST-LOK SURVEY + DROPTUBE INSTALLATION FORMS (added 2026-11-30)
+
+Two paper sheets Trae sent as scans, rebuilt as Forms in the app's navy and gold. Originals: docs/reference/
+PCI_Twist-Lok_Pre-Installation_Survey.pdf and RPS_Droptube_Installation_Procedure.pdf (the scan repeated the
+Instructions / Step 1 page three times; the copy kept has it once).
+- DRAWINGS ARE REDRAWN, NOT SCANNED: lib/form-diagram.ts holds each picture as a flat list of shapes with named colors
+  (navy outline, gold measurement arrows with the letter in a gold dot). components/forms/diagram.tsx draws it on screen
+  with the theme variables (follows dark mode; the measurement being typed goes bold, the others fade);
+  lib/form-diagram-pdf.tsx draws the same list in the PDF. A new form drawing goes there, not in an image file.
+- Shared pieces: components/forms/form-bits.tsx (`inp`, `box`, `DimDot`, `FormSignature`, `StartOnSite`),
+  app/(app)/forms/site-search.ts (`findFormSites`, the Site # search for any form) and lib/form-sites.ts (`siteByNumber`).
+  The email box is `PretripEmail` from the pre-trip form.
+- **Twist-Lok Survey** (`/forms/twist-lok`, `/forms/twist-lok/[id]`): Petroleum Containment, Inc. "Twist-Lok Retrofit Kit
+  Pre-Installation Survey" (REV 02-19). ONE SURVEY PER SUMP; "Add another sump at this site" copies the store, sump type
+  and contact block. lib/twistlok.ts: `DIMS` (A manhole opening I.D., B cover to top of riser, C cover to top of canopy,
+  D / E sump opening I.D. at two positions), `inches()` (36, 36.5, 36 1/2), `dimWarnings` (A under 36", C not larger than
+  B, D and E more than 1/2" apart; warnings never block), `missingForFinish` (all five, survey by, store, sump id, sump
+  type, contact name + phone, signature). The contact block starts as the tech's name / email over the office address,
+  then follows that person's last survey. PDF lib/twistlok-pdf.tsx: one page in the paper's order. PCI takes it by FAX
+  with the purchase order ((904) 358-1702, printed on the PDF and the finished screen); there is no PCI email on file.
+- **Droptube Installation** (`/forms/droptube`, `/forms/droptube/[id]`): the "Droptube Installation Procedure" (June 2023).
+  ONE PER TANK. lib/droptube.ts: `STEPS` (the five steps, RPS's own wording), `CHECKS` (step 5's three checks, all must be
+  ticked), `PHOTO_SLOTS` (the five required photos; the paper's sixth, "picture of the completed results sheet", is the
+  form itself and is not asked for), `ullageGallons` (max gallons x .93 rounded DOWN, as the paper's 12,044 -> 11,200
+  example; the tech can type over it), `OPW_FIELDS` / `opwCalc` (optional OPW 71SO complete shut-off worksheet from the
+  packet's last page: X = B - D + 1.5", shut-off % = X capacity / Y capacity, flagged above 95%). Photos: up to 4 per
+  slot in `construction-docs/<company>/droptube-installs/<id>/`, listed in `photos` jsonb [{slot, path}], thumbnails at
+  GET /forms/droptube/[id]/photo/[n]. PDF lib/droptube-pdf.tsx: results page (+ OPW worksheet when filled), then the
+  photos two to a page under the procedure's caption. No signature on this one (the paper has none).
+- Tables `twistlok_surveys`, `droptube_installs` (migration supabase/migrations/twistlok_droptube_forms.sql, APPLIED
+  2026-11-30 via Supabase MCP), service-role only like the other Forms tables. Measurements are text so "36 1/2" stays as typed.
+- Same access as the rest of Forms (`requireFieldSurveys`; techs see their own, construction office roles see all).
+  Email: the finished screen's box, no default address, nothing sends unless someone types one.
+- Not done: neither PDF is filed on a job's Documents; the OPW worksheet has no drawing (OPW's own figure was not redrawn).
 
 ---
 
@@ -756,6 +900,42 @@ is never changed from here). PER USER, NEVER PER ROLE.
   with `body_of`. Helper checks: `python3 -I scripts/rpmail-relay/test_relay.py` (stand-in Bridge, no real mail).
   After changing relay.py: `cp scripts/rpmail-relay/relay.py ~/rpmail-relay/ && launchctl kickstart -k gui/$(id -u)/com.trae.rpmail-relay`.
   The helper only works while the Mac Studio is on and Proton Bridge is running.
+- MAIL WINDOW (2026-11-25, Trae: "a seperate window open for mail so it does not have to keep loading" + "look more like this screenshot"
+  of his local RPMail): app/mail (OUTSIDE the (app) group, so the main menu is not drawn; '/mail' is in SHOP_PAGES in lib/role-access.ts).
+  `RpmailApp windowed` renders `MailSidebar` in the navy space (same `dark rp-sidebar` classes as components/app-nav.tsx): New message,
+  Dashboard (needs count), each mailbox (status dot, unread, arrow to open) with its folders: Inbox, Needs you, the label tree
+  (`folderTree` splits names on "/"; Proton folders come through as "RPS/Project Folders"), Sent, Drafts, Scheduled, Snoozed, Filed,
+  All mail. Counts = `labelList` now returns total / unread per label from SQL `rpmail_label_counts(p_mailbox)` (migration
+  rpmail_label_counts.sql, APPLIED). Opened / folded state is per browser (localStorage rpmail:tree:*). The RPMail entry in AppNav calls
+  `openMailWindow()` (lib/rpmail/window.ts): window.open('', 'rpmail', popup) finds the open window WITHOUT reloading it and only loads
+  /mail into a fresh one; blocked pop-ups fall back to /rpmail in the page. In the window, Settings / Help / the logo open in the main
+  window (`showInMain`), and Google sign-ins come back to /mail (`back=mail` sets a 15-minute `rpmail_back` cookie read by the OAuth
+  callback). Dashboard blocks: `Tile` (status dot, read-only pill, numbers whose labels wrap word by word) and every block is draggable
+  and closable; `prefs.order` / `prefs.hidden` take mailbox ids AND the keys in `TILE_KEYS` (prefs.ts): plate, jobs, needs, summary.
+  Try-out: add #window to the address (image-shim.tsx stands in for next/image; build.mjs copies the logo).
+- SEARCH EVERY MAILBOX (2026-11-25; an Anthropic email to finance.trae@ was filed by a Proton filter into RPS / Claude Anthropic, so it
+  was Work Proton mail and not in any inbox, and the per-mailbox search in Personal Proton could not see it): lib/rpmail/search.ts.
+  `searchAll` (GET op `search_all?q=`) searches the index across `myMailboxes(who)` (every word must match subject / from / to / snippet /
+  site / PO), groups by mailbox + thread, and tags each result `where` = Inbox / Sent / its deepest folder name (from `userLabels`, now
+  exported from organize.ts) / Filed. `searchAllFurther` (POST `search_all_further`) asks each connected mailbox itself (Gmail search /
+  Proton through the helper, 25 each, `tries: 2`), loads the hits into the index, and returns `missed` = mailboxes that did not answer.
+  UI: "Search every mailbox" box (id rp-search-all; "/" focuses it outside a mailbox), results as `view.kind === 'search'`, and a
+  "Back to the search" link after opening a result (cleared when the person moves on through the menu).
+- SCHEDULE SEND (2026-11-24, Trae: "Yes, build it"): lib/rpmail/schedule.ts. Schedule in the message box (compose.tsx `laterChoices`,
+  `whenText`) -> op `schedule` -> `scheduleMail` -> `sendMail(..., schedule: true)` runs EVERY send check (confirm, addresses, maySend,
+  pricing + blocked-content rules), then saves the message as a draft in that mailbox (Gmail Drafts / Proton Drafts) and returns its id;
+  table `rpmail_scheduled` (migration rpmail_schedule.sql) only holds draft id, send_at, to, subject, status
+  waiting|sending|sent|failed|cancelled. The message text is NEVER stored in RP Intelligence. pg_cron `rpmail-scheduled` every minute ->
+  /api/rpmail/cron?part=scheduled -> `sendDue` (also at the start of each 5-minute round): claims a row (waiting -> sending in one step),
+  `meById` (still active + RPMail on), then `sendScheduled` in mail-ops.ts re-checks mailbox access, maySend, that the draft is still
+  there, and the pricing / blocked-content rules on the draft AS IT IS NOW, then drafts/send with `tries: 1`. Never repeated by itself:
+  a row stuck in `sending` 10+ minutes is marked failed ("look in Sent"); `Unconfirmed` (Proton send not confirmed in time) and any
+  unexpected Gmail error are failed, never retried. NotConnected / Busy are retried each minute for 2 hours. Failed = the person is told
+  (notifications row type rpmail_schedule_failed, push, email to their login address); the draft stays in Drafts. Sending, saving or
+  scheduling a reopened draft cancels its waiting schedule (`unschedule` in sendMail). Ops: GET `scheduled`, POST `schedule`,
+  `schedule_cancel`, `schedule_now` (needs confirmed: true). UI: Scheduled tab per mailbox (`ScheduledList` in rpmail-app.tsx), drafts
+  list / opened draft show `scheduled_at`. At most 50 waiting per person; a time 1 minute to 180 days ahead. A Proton scheduled draft
+  sent after the helper restarted goes from Proton's stored copy, which has Proton's own thread headers.
 - Tests: `npm test` (vitest, tests/rpmail). tests/rpmail/fakes.ts holds an in-memory stand-in for the Supabase admin client (rpmail tables,
   the token / counts / needs functions, the outbox bucket) and a stand-in Gmail behind a replaced `fetch`; nothing reaches the real
   project or Google. access.test.ts drives the real API route and must list every op that takes a mailbox (`everyAction`): ADD NEW OPS THERE.
@@ -777,9 +957,10 @@ Settings → Users can email people a sign-in invite with ONE CLICK (login is em
   `supabase/migrations/company_invite_email.sql`, APPLIED 2026-11-20). NULL = standard text in `lib/invite-email.ts`.
 - Each email: "Hi first name", the message, a What's new list (one per line), a login box (site, email, temporary password),
   a Sign in button, a phone "Add to Home Screen" tip, and the sender's name/title. Reply-to = sender.
-- Password: someone who has never signed in gets a fresh server-made temporary password (sets `must_change_password`);
-  someone who has signed in keeps theirs (email says to use it) unless the bulk "also give a new password" box is ticked.
-  Never stored, returned or logged.
+- Password: the row's **Send invite** button ALWAYS makes a fresh server-made temporary password (sets
+  `must_change_password`) and the email carries numbered "How to sign in" steps (Trae 11/30/26); it asks first when the
+  person has signed in before, since it replaces the password they use. The bulk **Send invites** dialog still leaves a
+  signed-in person's password alone unless its "also give a new password" box is ticked. Never stored, returned or logged.
 - Code: builder `lib/invite-email.ts` (pure; shared by preview and server), sender `sendInviteEmail` in `lib/email.ts`
   (Resend; optional `RESEND_INVITE_FROM`), actions `sendUserInvite(userId, {newPassword?})`, `saveInviteMessage`,
   `sendInviteTest` in `app/(app)/settings/users/actions.ts` (saveInviteMessage is OWNER ONLY; typed text may not contain web
@@ -798,12 +979,13 @@ the shop. Trae, 11/24/26: "I want it to encompass the entire app."
 - RULE: Ask RPS may only look into a part of the app the person could open as a page. `lib/assistant/access.ts`
   `canUseArea(who, area)` copies each page's own check (roleMayVisit, module blocks from profile_module_blocks,
   canReadConstruction, BILLING_READ_ROLES, canReadCompliance + the DQF access list). Areas: assets, tickets, shop,
-  construction, sites, service, billing, inventory, compliance, expenses, calendar, plate. Techs / mechanics / shop never
+  construction, sites, service, billing, inventory, compliance, expenses, calendar, plate, time, payroll, mail. Techs / mechanics / shop never
   get billing, compliance or expenses, and never see sell prices or markups (`canSeeSellPrices`).
 - Tools live in lib/assistant/tools/*.ts (maintenance, construction, service, office, everyday), one `ToolDef` each with
   its `area`. `lib/assistant/registry.ts`: `toolsFor(ctx)` hands the model ONLY the person's tools, and `runTool` checks
   again before running (a refused tool never touches the database). Every query filters on company_id (admin client).
-- Changes are still only the four ticket changes (owner / manager / shop_manager, preview first, then confirm:true).
+- Changes are still only the four ticket changes (owner / manager / shop_manager, preview first, then confirm:true);
+  everything else it "does" is a button for the person to press (see DOING THINGS below).
 - What it knows about using the app: `lib/assistant/knowledge.ts` (one block per area; a person is only told about the
   parts they can open). WHEN A PAGE OR BUTTON IS ADDED OR RENAMED, UPDATE THE LINE THERE. New module = new area in
   access.ts + a tools file + a knowledge block + a row in tests/assistant/access.test.ts.
@@ -820,7 +1002,193 @@ the shop. Trae, 11/24/26: "I want it to encompass the entire app."
   too low" — the ticket reader (479 tickets failed 11/16–11/24), receipt photo reading and Ask RPS. Ask RPS now says so in
   plain words. After credit is added, re-queue the failed tickets:
   `update svc_work_order_documents set extract_status='pending' where extract_status='failed' and extract_error ilike '%credit balance%'`.
+  Done 11/24/26: credit added, 1,628 tickets and 676 receipts re-read (temporary pg_cron catch-up jobs, since removed), and the
+  expenses imported during the outage got their vendor / receipt date / total note filled in from the reads. The receipt reader
+  (lib/billing-inbox-sync.ts `preparePhoto`) now shrinks and re-saves photos as JPEG like the ticket reader, so a phone photo
+  over 10 MB or a JPEG named .png no longer fails.
+- DOING THINGS (Trae, 12/1/26: "actually do things for me or the user - send an email in rpmail, tell me my total hours
+  last week, print out a new hire drivers packet"). RULE: ASK RPS NEVER PRINTS OR SENDS BY ITSELF. A tool may put a CARD
+  under the answer (`ctx.cards`, type `ChatCard` in lib/assistant/types.ts; the route returns `cards`, the chat keeps them
+  on the message in sessionStorage and re-checks them with `cleanCards` in lib/assistant/cards.ts / `safeCardHref` in
+  links.ts) and the PERSON presses the button. Cards are drawn by components/assistant/chat-cards.tsx.
+  - Hours (lib/assistant/tools/time.ts): `my_hours` (area `time` = whoever can open /time; own hours only) and
+    `payroll_hours` (area `payroll` = PAYROLL_ROLES; everyone or one named person). Same sums as the Payroll report
+    (`summarize`: closed shifts, Eastern days, `splitOvertime`). "this week / last week" = PAY week, Thu-Wed (`hoursRange`).
+  - Forms (tools/forms.ts): `get_form` (area compliance) -> an `open` card with Print for any form in `DQF_FORMS`, the two
+    new-hire packets included. Print fetches /api/compliance/forms/<slug> (which checks DQF access itself), loads the PDF
+    in a zero-size frame and calls the browser's print window; on a phone, or if that fails, Open shows it in a new tab.
+    A website cannot print with no print window. "New hire packet" with no driver type = the assistant asks which of the two.
+  - Email (tools/mail.ts): area `mail` = RPMail turned on for THAT PERSON (`AssistantWho.mail`, from rpmail_users.enabled).
+    `find_email_address` (staff logins + the person's own RPMail address book) and `write_email`, which runs RPMail's own
+    checks early (`cleanRecipients`, `pricingGuard`, `contentGuard`), picks the From mailbox (`pickBox`: the one named, else
+    prefs.default_from, else their own, else the first they can send from), adds a plain signature, and returns an `email`
+    card. Send -> "Send now" posts to /api/rpmail/send with `confirmed: true` from the browser, so `sendMail` re-runs every
+    check and writes the activity log. "Edit in RPMail" stores it as that mailbox's unsent new message (localStorage
+    `rpmail:draft:new:<mailbox>:new`, never over one already there) and opens /rpmail?compose=<mailbox> (rpmail-app.tsx).
+    New messages only: no replies, no attachments (those are done in RPMail). After a send the chat appends
+    "(Sent to ... from ...)" to the answer so the next question carries it.
+  - Tests: tests/assistant/actions.test.ts. A new tool that should DO something for the person: return a card, never act.
 - Still to do (plan agreed 11/24/26): (2) more changes with the same preview/confirm rule — add a My Plate to-do (own, or
   for someone when canAssignPlate), add a note to a job, post a daily update; never the master schedule or service-call
-  status. (3) Answers that type out as they come (streaming), voice input on the phone. (4) Hours / payroll questions for
-  owners and managers (Reports & Payroll area).
+  status. (3) Answers that type out as they come (streaming), voice input on the phone.
+
+---
+
+## JOB COSTS: MATERIALS TAB + COST SUMMARY (added 2026-11-25)
+
+Trae, 11/25/26: every job that had materials ordered must show them on its Materials tab, any invoice or order with a
+total must be in the Cost Summary, and the Cost Summary must show labor and the other expenses charged to the job.
+Nobody types materials in, so both tabs are now built from the paperwork already in the system.
+- Link: `billing_inbox_documents.con_job_id` (+ `job_link_source` auto|manual), migration
+  `supabase/migrations/job_purchase_links.sql` (APPLIED 2026-11-25 via Supabase MCP). A trigger works out the job when an
+  email is filed or re-read: `con_pick_job_for_doc()` reads the site out of the subject, then the PO / job box
+  (`con_doc_site_keys`: SU-8001, "SU 8001", "TEC 14765" = SU-14765, "WAWA-6609", "HDP-33266", bare 5-digit stores; never a
+  "PO 24296", and never a street number or ZIP in a long PO box), then picks among that site's jobs: PO number match, a job
+  from the paper's own year (33453-26, never 33453-16), a job open on that date, working jobs ahead of quotes, newest.
+  No site at all = follow the PO number to the job other paperwork with that PO went to. `con_site_key()` is the one
+  spelling of a site ("SU -1800 (80015635)" = SU1800, "1600-CPG" = CPG1600).
+- `lib/job-costs.ts`: `buildJobCosts` (pure; tests/job-costs.test.ts), `loadJobCosts` (job page), `loadAllJobCosts`
+  (Construction reports + CSV; `jobCostRows` now pages past the 1,000-row cap that was dropping a third of the jobs).
+  Purchases = `expenses` on the job + linked vendor invoices / receipts that never became an expense (Jan to June 2026)
+  + packing slips. Rules: the same order / receipt number is one purchase ("Sent in twice, counted once"); a packing slip
+  marks its invoice Received, and a slip with no invoice shows with "no total yet" and is NOT in the cost; an expense
+  decides the job when it disagrees with its paper; typed-in materials count once Ordered. `classifyPurchase` splits
+  Materials from Other expenses (Lodging, Permits & inspections, Subcontractor, Disposal & pump-out, Fuel, Meals, Rental).
+- Labor = man-hours x rate. Hours: field tickets on the job (`svc_work_order_documents.con_job_id`, on-site hours x crew;
+  same day + same hours = the office's forward of the same ticket, counted once), daily-update tech hours on days with no
+  ticket, and the labor log. Rate: `companies.labor_cost_rate` (owner / manager set it in the box on the Cost Summary,
+  `saveLaborCostRate`); until it is set, the customer's billing rate (invoice rate, else rate card) and the page says so.
+  Invoice labor is revenue, not cost: it shows under Invoiced, and is no longer added to cost.
+- UI: components/construction/job-costs-view.tsx (`JobMaterialOrders`, `JobCostBreakdown`), labor-rate-form.tsx. The
+  Materials tab keeps the typed-in list under "Materials typed in". Purchases on the site's other projects are linked
+  at the foot of both tabs.
+- The receipt importer (lib/receipt-expense-import.ts) takes the job from the paper's `con_job_id` first.
+- 11/25/26 clean-up: 77 expenses ($54,372) had been filed on old-year jobs (2026 receipts on 33453-16) and were moved to
+  that site's 2026 job; before values are in `expenses_job_bak_20261125`.
+- Check: `npx tsx --env-file=.env.local scripts/job-costs-report.mts [--open] [--job <job number or site>] [--json]`.
+- To move one paper to another job by hand: set `con_job_id` and `job_link_source = 'manual'` (the trigger then leaves it
+  alone). No button for this yet.
+- INVOICE PREVIEW (Trae, 11/25/26: "leave the billing rate - I would like to use this cost summary as a sneak peak into
+  what the invoice is going to look like"). The Cost Summary leads with an Invoice preview, priced the way Starsky builds
+  an invoice (same rules as ~/rps-jobs/jobctl.py): labor = man-hours x the customer's rate, one trip per tech per day
+  (two tickets on one day = the bigger crew), ONE disposables line for the job (`disposablesFor`: $17.50 / $35 / $75),
+  materials from parts vendors at cost +20% and everything else at cost +15% (`PARTS_VENDOR`, `PART_MARKUP`,
+  `OTHER_MARKUP`), other expenses (hotels, permits, subcontractors) at cost +15% (Trae confirmed 11/25/26: "Yes, keep 15%"). Rates: `INVOICE_RATES` in lib/job-costs.ts (7-Eleven $78 / trip $102.50,
+  Sunoco $80 / $120, Global $82.50 / $82.50, Wawa $78 / $102.50, Independent $95 / $110), picked by the job's brand.
+  There is NO labor-cost-per-hour box and no margin on the page: do not bring them back. (`companies.labor_cost_rate`
+  still exists and is unused.) Not in the preview: equipment lines (compressor, lift), tax, and bid jobs' approved price.
+
+---
+
+## SHOP MAILBOX: ARCHIVED = DONE, REVIEW QUEUE INCLUDED (added 2026-11-25)
+
+Trae, 11/25/26: "anything that has been archived from inbox on eshoptasks or maintenance.rps has been completed."
+- Tickets already followed this (`refreshArchivedOpenTickets` in lib/gmail-sync.ts). The Email Review queue did not, so 63
+  unmatched emails (861 / 211 / office jobs since March) sat in the daily summary forever. `closeArchivedReviewItems` now
+  runs in the same step of every sync: a `pending` gmail_imports row whose thread is no longer in the Inbox becomes
+  `reviewed` with `raw_payload.archived_done_at`. An empty Inbox read does nothing (treated as a bad read).
+- Daily summary "Still needs attention" is built by lib/summary-attention.ts (tests/summary-attention.test.ts): new
+  unassigned tickets first, then review emails grouped by place (861, 211, 225 / office, Trucks and equipment), a job and
+  its replies as one line with date and initials, 8 lines per group then "and N older". Add a property to `PLACES` there.
+- Maintenance & Fleet filters (Trae, 11/25/26): only **Service Due** (the shop's OCD, oil change due: everything is serviced
+  off that one measurement), **Inspections**, **Registrations**. /maintenance/service-due replaced oil-changes, brakes and
+  tires (old addresses redirect). "Coming Due" on the page no longer lists brake / tire dates. Not changed: the brake and
+  tire service records on an asset page, and lib/notifications.ts + lib/auto-tickets.ts, which still look at brake / tire dates.
+
+---
+
+## TIME CLOCK: FORGOTTEN CLOCK-OUTS, MANAGER FIXES, PAYROLL BY PAY WEEK (added 2026-11-27)
+
+Trae, 11/27/26: "some kind of reminder or auto clock out to catch when someone forgets to clock out and a way to fix their
+time - maybe thru a manager", plus his own reminder at 7 PM Mon-Fri, plus two weeks of truck-log hours loaded to test payroll.
+- Rules are pure functions in lib/time-clock.ts (tests/time-clock.test.ts): Eastern-time helpers (`nyDay`, `nyTime`,
+  `nyToUtc`, `nyRange`; the server is UTC, so NEVER format a clock time or pick "today" without them), `payWeekOf`
+  (pay week = THURSDAY THROUGH WEDNESDAY, the crews' "EOW" day; checked against every tech's typed T= for 11/12-11/18),
+  `splitOvertime` (past 40 h in a pay week), `buildFix` (a typed day / in / out / break -> stored values; an earlier
+  clock-out = past midnight), `guardAction`.
+- Guard: lib/clock-guard.ts `runClockGuard`, GET /api/time/clock-guard (public path in proxy.ts; Vault token or CRON_SECRET),
+  pg_cron job `time-clock-guard` every 10 minutes (migration supabase/migrations/time_clock_guard.sql). For each open entry:
+  18 h (`AUTO_OUT_HOURS`) -> `autoClockOut`: closed, total_minutes 0, `needs_review`, `auto_clocked_out_at`; the person is told,
+  managers get a bell row. The person's own reminder (`profiles.ui_prefs.clock_reminder` {time, days}, set on /shop/clock;
+  Trae's is 19:00 Mon-Fri) -> push + email, repeated hourly. 12 h -> push, repeated every 2 h. Push goes to every device
+  the person registered unless they unticked push for "Forgot to Clock Out" in Alerts.
+  The old `checkForgotClockOut` only ran when someone opened /maintenance; it is gone.
+- BUG FIXED: `clockOut` selected `active_labor_entry_id` from time_clock_entries (no such column), so the lookup failed and the
+  entry was NEVER closed while the status flipped to clocked out. That is where the stale open entries came from. `clockIn` now
+  closes any stale open entry (flagged) before starting a new one; a clock-out 18+ hours late is held like an auto clock-out.
+- Fix & Approve Time (/time/approvals; `TIME_MANAGER_ROLES` = owner, manager, shop_manager, construction_manager): On the clock
+  now, Needs fixing, Add a day someone never clocked in for, Waiting for approval by person. `fixTimeEntry` needs a reason, keeps
+  `original_clock_in/out` from before the first fix, un-approves, tells the employee. `needs_review` entries cannot be approved
+  (single or Approve All). Delete = owner / manager, un-approved only, logged in activity_log (`time_entry_deleted`).
+- Employee side (/time): "My time is wrong" on their own un-approved shift -> `fix_requested_*` -> the manager presses
+  "Use these times" or "Leave it as it was".
+- Payroll report: everyone with time (it used to list shop roles only), Eastern days, pay-week buttons + any date range,
+  Regular / Overtime / Total, a red "Not ready for payroll" box while shifts need fixing or are still open, Site column.
+  CSV: same range, break, site, source, plus a per-person per-pay-week summary block.
+- Columns added to time_clock_entries: needs_review, review_reason, auto_clocked_out_at, reminded_at, remind_count,
+  fix_requested_at/_in/_out/_break, fix_request_note, original_clock_in/_out, source (app|manager|truck_log), site_log jsonb.
+- Truck-log import (11/9-11/25/26, 170 days, 14 people): ~/rps-timeclock on the Work Mac (parse_trucklog.py -> build.py ->
+  load.py --apply; raw logs trucklog.txt). const.log.rp is read in Chrome profile "RP Gmail - Claude" (Profile 4). One entry per
+  person per day from the last EOD / EOW line (a later line in the thread is a correction); break = span minus typed hours;
+  job = the job with a crew update that day, else the site's only open job; `site_log` holds every site with minutes on site.
+  Donald Sutphin and Anthony Rowe log hours but have no login, so theirs are parsed (entries.json "skipped") and not loaded.
+
+## TRAINING: WATCH-THROUGH + SIGN-OFF (11/30/26)
+- `/training` videos are listed in `lib/training.ts` (pure). Every video must be watched all the way through and then signed; the record is `training_records` (migration training_records.sql, APPLIED; service role only), one row per person per video per `version`.
+- The player (components/training/training-player.tsx) blocks skipping ahead and speeding up until the video has been watched once, and reports progress every 10 s (`saveTrainingProgress`). The server is the real check: `nextFurthest` only lets the mark advance as fast as the clock, whatever the browser reports. `signTraining` refuses until `watched_at` is set; a signed row is never changed.
+- `/training/records` (TRAINING_OFFICE_ROLES) shows every active person against every video with the date and signature.
+- `review: true` on a video keeps it office-only until Trae approves it. Lockout / Tagout (slug `lockout-tagout`) was released to everyone 11/30/26 (Trae). Replacing a video with new content: bump `version` so everyone signs again.
+- The LOTO video is built from `~/Developer/loto-training/build` (content.py = script, make_video.py; narration ElevenLabs). Source: RP's October 2026 Electrical Safety / LOTO presentation and the RP LOTO form.
+---
+
+## JSA: JOB SAFETY ANALYSIS FORM (added 2026-11-30)
+
+Trae: "set up a JSA Job Safety Analysis in forms; go through the JSA folder in Dropbox to see how they were done."
+The paper way: Tony Baker's 19 JSA sheets (2022, one per kind of work, PDFs in Dropbox `Construction Department/
+1-Master Schedule/1 - Schedule/Shared/Operating Folder/JSA Job Safety Analysis`), printed, gone over with the crew, and
+everyone signed the last page under "I have reviewed and understand the above Job Safety Analysis Plan"; a photo of the
+sign-in page went to `2024-Shared Folder/JSA : Sign in/<site>/JSA <site> <date>`. One per site per day.
+- **Library** lib/jsa-library.ts (`JSA_LIBRARY`, DATA ONLY): the 19 sheets word for word, pulled from the PDFs by text
+  position. Each = ref (the sheet's Ref. Number: 001-011, 014-020, 5033 = Service), title, tasks -> hazards (+ notes) ->
+  controls (+ notes), Required PPE, Required Training, Chemicals. Sheets 012/013 were not in the folder. Two rows the PDF
+  text ran together were fixed by hand against the paper (017 tasks 4-5, 018 tasks 8-9). 020's title is cut off on the
+  paper ("...Rebar/Concre"); it reads "...Rebar/Concrete" here. The hazard pictures on the paper are not carried over.
+- **Rules** lib/jsa.ts (pure): `sheetsFor(refs)`, `requiredPpe` (each sheet's own list PLUS every "PPE: ..." control in
+  its table and in site rows, because some sheets, e.g. Tank Installation, print an empty PPE list), `requiredTraining`,
+  `chemicalsFor` (one line per chemical), `cleanExtra`, `missingForFinish` (site, prepared by, at least one sheet or
+  site row, at least one crew signature), `jsaFileName` ("JSA 16335 2026-11-30.pdf", the name the crews used).
+- **Screens** `/forms/jsa` (list + start on a site) and `/forms/jsa/[id]`: Job block, "Today's work" (tap every sheet
+  that applies), the tasks / hazards / controls to go over (one fold per sheet), site-specific hazard rows (task, hazard,
+  control; hazard and control suggest the library's wording), Required today (PPE chips, training, chemicals), notes,
+  then **Crew sign-in**: each person types their name (suggests active employees) and signs on the screen; saved right
+  away with the time; "Remove" while open. Finished screen: PDF, email box (no default address), "Same job, new day"
+  (copies site, sheets, site rows, notes; today's date; nobody signed), Reopen (for someone who shows up late).
+  components/forms/jsa-form.tsx (`JsaForm`, `JsaSheetView`, `JsaCrewSignIn`), actions in app/(app)/forms/jsa/actions.ts.
+- **PDF** lib/jsa-pdf.tsx, GET /forms/jsa/[id]/pdf: the paper's order (# / Task / Hazard / Control per sheet, Required
+  PPE / Training, Chemicals, the sign-in table Name / Signature / Date). A draft prints with blank sign-in lines, so
+  "Preview / print PDF" also gives a paper sheet to sign by hand.
+- Table `jsa_forms` (migration supabase/migrations/jsa_forms.sql, APPLIED 2026-11-30 via Supabase MCP), service-role
+  only. `templates` = refs picked; `sheets` = those sheets copied onto the row at every save, so a finished JSA keeps the
+  wording that was signed even if the library changes; `crew` = [{name, signature (PNG data URL), signed_at}];
+  `crew_count` is a generated column so the list never reads the signature images.
+- Same access as the rest of Forms (`requireFieldSurveys`; techs see their own, construction office roles see all).
+- Not done: the JSA is not tied to a con_job or filed on a job's Documents; there is no "no JSA today" reminder; the
+  library is edited in code, not on a settings screen.
+
+---
+
+## EXPENSES: DISPOSABLES - STOCK, CLICK-THROUGH REPORT, SOURCE EMAIL (added 2026-11-30)
+
+- **Disposables - Stock** (Trae, 11/30/26) is its own overhead bucket, apart from Shop Stock. Stored as `expenses.category_custom
+  = 'Disposables'` on a `general` expense; `bucket()` in lib/expense-display.ts shows it as "Disposables - Stock". The Expenses
+  list has a chip for it (`type=disposables`; the Shop Stock chip leaves them out), Add Receipt asks "Which stock?", and the
+  emailed-receipt importer checks disposables wording before shop-stock wording. Truck and job receipts stay on the truck / job.
+- **Spending report**: every line in all four lists is a link (`groupBy` in expenses/report/page.tsx). One receipt = that
+  receipt; several = Receipts by payment type filtered to them. That page takes `type=` (expense_type) and `charged=` (the exact
+  "charged to" label, lower case) for this. "By what it was charged to" lists each overhead bucket on its own line (`chargeGroupLabel`).
+- **Receipt page** shows "Email it came in with" (sender, time, subject, message, attachment names, replies) from
+  `billing_inbox_documents` through `expenses.source_document_id`.
+- **Paper never lands on a job that did not exist yet** (migration job_link_not_before_job_existed.sql): `con_pick_job_for_doc`
+  and the receipt importer skip a job received more than 45 days after the paper's date (jobs copied in before July 2026 are
+  exempt: their received date is the copy date). Found on SU-700-26A, which was showing February and March receipts that belonged
+  to WOT0063070 and WOT0073106 (added as SU-700-26B / 26C).

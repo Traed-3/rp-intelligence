@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { mayPriceQuoteLine, hidesPricing } from '@/lib/role-access'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
@@ -58,6 +59,7 @@ export default async function MyPlatePage({ searchParams }: { searchParams: Prom
   const { data: conBlock } = await admin.from('profile_module_blocks').select('module').eq('profile_id', user.id).eq('module', 'construction').maybeSingle()
   if (!canReadConstruction(who) || conBlock) return <SimplePlate profile={who as { id: string; company_id: string; role: string }} />
   const profile = { ...(who as { id: string; company_id: string; role: string }), canWrite: canWriteConstruction(who) }
+  const vendorQuoteOnly = hidesPricing(profile.role)   // enters vendor quotes only; never writes the catalog
   const assignPeople = canAssignPlate(profile.role) ? await platePeople(profile.company_id) : []
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' })
   const since120 = new Date(Date.now() - 120 * 86_400_000).toISOString()
@@ -78,7 +80,7 @@ export default async function MyPlatePage({ searchParams }: { searchParams: Prom
 
   const [{ data: rows }, { data: needed }, { data: bids }, { data: stale }, { data: quoting }, { data: quoted }, { data: slips }] = await Promise.all([
     admin.from('con_tasks').select('*').eq('owner_id', profile.id).neq('status', 'dropped').or(`status.neq.done,done_at.gte.${today}T00:00:00`).order('created_at'),
-    admin.from('con_quote_line_items').select('id, description, quote_id, con_quotes!inner(quote_number, site_number, status, company_id)').eq('price_flag', 'price_needed').eq('con_quotes.status', 'draft').eq('con_quotes.company_id', profile.company_id),
+    admin.from('con_quote_line_items').select('id, description, category, quote_id, con_quotes!inner(quote_number, site_number, status, company_id)').eq('price_flag', 'price_needed').eq('con_quotes.status', 'draft').eq('con_quotes.company_id', profile.company_id),
     admin.from('con_quotes').select('id, quote_number, site_number, bid_due').eq('company_id', profile.company_id).eq('status', 'draft').not('bid_due', 'is', null).lte('bid_due', new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10)),
     admin.from('con_job_materials').select('description, ordered_date, created_at, job_id, con_jobs!inner(site_number, company_id)').eq('status', 'ordered').eq('con_jobs.company_id', profile.company_id).lt('created_at', new Date(Date.now() - 10 * 86_400_000).toISOString()),
     admin.from('con_jobs').select('id, site_number, work_order_number, status_detail').eq('company_id', profile.company_id).eq('stage', 'quoting').not('status_detail', 'ilike', '%waiting%').not('status_detail', 'ilike', '%sent to%'),
@@ -109,7 +111,7 @@ export default async function MyPlatePage({ searchParams }: { searchParams: Prom
     return !s.note && !stock && !packingSlipSiteKey(s.subject ?? '', s.body_preview, replies)
   }).length
   const signals = buildSignals({
-    neededLines: (needed ?? []).map(l => { const q = l.con_quotes as unknown as { quote_number: string; site_number: string | null }; return { quote_number: q.quote_number, quote_id: l.quote_id, line_id: l.id, site_number: q.site_number, description: l.description } }),
+    neededLines: (needed ?? []).filter(l => mayPriceQuoteLine(profile.role, l.category)).map(l => { const q = l.con_quotes as unknown as { quote_number: string; site_number: string | null }; return { quote_number: q.quote_number, quote_id: l.quote_id, line_id: l.id, site_number: q.site_number, description: l.description } }),
     bidsDue: (bids ?? []).map(b => ({ quote_number: b.quote_number, quote_id: b.id, site_number: b.site_number, bid_due: b.bid_due as string })),
     staleOrders: (stale ?? []).map(m => ({ site_number: (m.con_jobs as unknown as { site_number: string }).site_number, description: m.description ?? '', ordered_date: m.ordered_date, job_id: m.job_id })),
     quotingNoQuote: (quoting ?? []).filter(j => !quotedJobs.has(j.id) && /^\d{5}$|^(SU|IP)-/i.test(j.site_number ?? '')).slice(0, 12),
@@ -129,10 +131,11 @@ export default async function MyPlatePage({ searchParams }: { searchParams: Prom
           <p className="rp-subtitle">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'America/New_York' })} · top card is the next thing to do</p>
         </div>
         <div className="flex flex-wrap gap-2 font-mono text-xs">
-          <span className="px-2 py-1 rounded border border-info/25 bg-info-soft text-info"><b className="tabular-nums">{openCount}</b> your move</span>
-          <span className="px-2 py-1 rounded border border-warning/25 bg-warning-soft text-warning"><b className="tabular-nums">{plate.waiting.length}</b> waiting</span>
-          {overCount > 0 && <span className="px-2 py-1 rounded border border-red-200 bg-red-50 text-red-700"><b className="tabular-nums">{overCount}</b> overdue</span>}
-          <span className="px-2 py-1 rounded border border-success/25 bg-success-soft text-success"><b className="tabular-nums">{plate.doneToday.length}</b> done today</span>
+          {/* Numbers lit like the RPMail dashboard (Trae, 11/25/26): blue = yours to do, amber = waiting, red = overdue, green = done. */}
+          <span className="px-2 py-1 rounded border border-info/30 bg-card text-muted-foreground"><b className="tabular-nums rp-led rp-led-blue">{openCount}</b> your move</span>
+          <span className="px-2 py-1 rounded border border-warning/30 bg-card text-muted-foreground"><b className="tabular-nums rp-led rp-led-amber">{plate.waiting.length}</b> waiting</span>
+          {overCount > 0 && <span className="px-2 py-1 rounded border border-danger/30 bg-card text-muted-foreground"><b className="tabular-nums rp-led rp-led-red">{overCount}</b> overdue</span>}
+          <span className="px-2 py-1 rounded border border-success/30 bg-card text-muted-foreground"><b className="tabular-nums rp-led rp-led-green">{plate.doneToday.length}</b> done today</span>
         </div>
       </header>
 
@@ -143,12 +146,12 @@ export default async function MyPlatePage({ searchParams }: { searchParams: Prom
       <div className="flex flex-wrap items-center gap-2 mb-3" role="group" aria-label="Filter">
         <Link href={filterHref({ ...filters, sd: false, over: false })} className={chip(!filters.sd && !filters.over)}>Everything open</Link>
         <Link href={filterHref({ ...filters, sd: !filters.sd })} className={chip(filters.sd)}>From {PLATE_PARTNER_NAME} <span className="tabular-nums opacity-70">{sdCount}</span></Link>
-        <Link href={filterHref({ ...filters, over: !filters.over })} className={chip(filters.over)}>Overdue <span className="tabular-nums opacity-70">{overCount}</span></Link>
+        <Link href={filterHref({ ...filters, over: !filters.over })} className={chip(filters.over)}>Overdue <span className="tabular-nums rp-led rp-led-red">{overCount}</span></Link>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
         <div className="flex flex-wrap gap-1.5 text-xs">
-          <Link href={filterHref({ ...filters, kind: null })} className={`px-2.5 py-1 rounded-full border ${!kindFilter ? 'bg-foreground text-background border-foreground' : 'border-gray-300 text-gray-600 bg-card hover:bg-gray-50'}`}>All types {allCount}</Link>
+          <Link href={filterHref({ ...filters, kind: null })} className={`px-2.5 py-1 rounded-full border ${!kindFilter ? 'bg-foreground text-background border-foreground' : 'border-gray-300 text-gray-600 bg-card hover:bg-gray-50'}`}>All types {/* the count in the bright LED green (Trae, 11/25/26), a lighter shade on the navy chip */}<span className={`tabular-nums rp-led ${!kindFilter ? 'text-[#3ee58a] dark:text-[#12a150]' : 'text-[#1fbf6a] dark:text-[#3edc8a]'}`}>{allCount}</span></Link>
           {(Object.keys(KIND_LABEL) as TaskKind[]).filter(k => kindCounts.get(k)).map(k => (
             <Link key={k} href={filterHref({ ...filters, kind: k })} className={`px-2.5 py-1 rounded-full border ${kindFilter === k ? 'ring-2 ring-offset-1 ring-gray-900 ' : ''}${KIND_CLASS[k]}`}>{KIND_LABEL[k]} {kindCounts.get(k)}</Link>
           ))}
@@ -160,27 +163,27 @@ export default async function MyPlatePage({ searchParams }: { searchParams: Prom
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-7 min-w-0">
           <Lane title="Your move" hint="needs an answer or action from you" count={openCount} empty="Nothing on you right now. Add what is on your mind.">
-            {plate.now.map(t => <TaskCard key={t.id} t={t} today={today} urls={ticketUrls} partner={partner} />)}
+            {plate.now.map(t => <TaskCard key={t.id} t={t} today={today} urls={ticketUrls} partner={partner} vendorQuoteOnly={vendorQuoteOnly} />)}
             {plate.now.length > 0 && plate.next.length > 0 && (
               <li className="flex items-center gap-3 pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground" aria-hidden>
                 <span>Then, in order</span><span className="h-px flex-1 bg-border" />
               </li>
             )}
-            {plate.next.map(t => <TaskCard key={t.id} t={t} today={today} urls={ticketUrls} partner={partner} />)}
+            {plate.next.map(t => <TaskCard key={t.id} t={t} today={today} urls={ticketUrls} partner={partner} vendorQuoteOnly={vendorQuoteOnly} />)}
           </Lane>
 
           <Lane tone="warning" title="Waiting on" hint="we sent it, no answer yet · longest wait first" count={plate.waiting.length} empty="Nobody owes you anything right now.">
-            {plate.waiting.map(t => <TaskCard key={t.id} t={t} today={today} urls={ticketUrls} partner={partner} waiting />)}
+            {plate.waiting.map(t => <TaskCard key={t.id} t={t} today={today} urls={ticketUrls} partner={partner} vendorQuoteOnly={vendorQuoteOnly} waiting />)}
           </Lane>
 
           {plate.snoozed.length > 0 && (
             <Folded title="Snoozed" count={plate.snoozed.length}>
-              {plate.snoozed.map(t => <TaskCard key={t.id} t={t} today={today} urls={ticketUrls} partner={partner} />)}
+              {plate.snoozed.map(t => <TaskCard key={t.id} t={t} today={today} urls={ticketUrls} partner={partner} vendorQuoteOnly={vendorQuoteOnly} />)}
             </Folded>
           )}
 
           {plate.doneToday.length > 0 && (
-            <Folded title="Done today" count={plate.doneToday.length}>
+            <Folded title="Done today" tone="success" count={plate.doneToday.length}>
               {plate.doneToday.map(t => (
                 <li key={t.id} className="rounded-lg border border-border border-l-[6px] border-l-emerald-600 bg-card px-3 py-2.5 flex items-center gap-3 opacity-70">
                   <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -255,7 +258,7 @@ function LaneHeading({ title, count, hint, tone }: { title: string; count?: numb
   return (
     <h2 className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-lg font-bold uppercase tracking-wide text-blue-700">
       {title}
-      {count !== undefined && <span className={`rounded-md px-2 text-sm tabular-nums ${tone === 'warning' ? 'bg-warning-soft text-warning' : 'bg-blue-50'}`}>{count}</span>}
+      {count !== undefined && <span className={`rounded-md bg-raised px-2 text-sm tabular-nums rp-led ${tone === 'warning' ? 'rp-led-amber' : 'rp-led-blue'}`}>{count}</span>}
       {hint && <small className="text-xs font-medium normal-case tracking-normal text-muted-foreground">{hint}</small>}
     </h2>
   )
@@ -272,12 +275,12 @@ function Lane({ title, hint, count, empty, tone, children }: { title: string; hi
 }
 
 /** A lane that starts closed (Snoozed, Done today). */
-function Folded({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
+function Folded({ title, count, tone, children }: { title: string; count: number; tone?: 'success'; children: React.ReactNode }) {
   return (
     <details className="group">
       <summary className="cursor-pointer list-none select-none flex items-baseline gap-2.5 text-lg font-bold uppercase tracking-wide text-muted-foreground hover:text-blue-700">
         <span className="inline-block w-3 text-sm transition-transform group-open:rotate-90">▸</span>{title}
-        <span className="rounded-md bg-gray-200/70 px-2 text-sm tabular-nums">{count}</span>
+        <span className={`rounded-md px-2 text-sm tabular-nums ${tone === 'success' ? 'bg-raised rp-led rp-led-green' : 'bg-gray-200/70'}`}>{count}</span>
       </summary>
       <ul className="mt-2.5 flex flex-col gap-2.5">{children}</ul>
     </details>
@@ -311,7 +314,7 @@ const ghost = 'px-2 py-1 rounded-md border border-border bg-card text-gray-600 h
 
 type Partner = { id: string; name: string }
 
-function TaskCard({ t, today, urls, partner = null, waiting = false }: { t: TaskRow; today: string; urls: TicketUrls; partner?: Partner | null; waiting?: boolean }) {
+function TaskCard({ t, today, urls, partner = null, waiting = false, vendorQuoteOnly = false }: { t: TaskRow; today: string; urls: TicketUrls; partner?: Partner | null; waiting?: boolean; vendorQuoteOnly?: boolean }) {
   const d = dueDelta(t, today)
   const waitDays = waiting && t.waiting_since ? businessDaysSince(t.waiting_since, today) : 0
   const a = (t.action ?? {}) as { type?: string }
@@ -349,13 +352,13 @@ function TaskCard({ t, today, urls, partner = null, waiting = false }: { t: Task
         )}
         <MaterialLists lists={materialLists(t.action)} />
         <Tickets refs={ticketRefs(t)} urls={urls} />
-        {richResolver && <Resolver t={t} />}
+        {richResolver && <Resolver t={t} vendorQuoteOnly={vendorQuoteOnly} />}
         <details className="group/more pt-0.5">
           <summary className="cursor-pointer list-none select-none inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:underline">
             <span className="inline-block transition-transform group-open/more:rotate-90">▸</span>{plainAnswer ? 'Answer · snooze · more' : 'Snooze · more'}
           </summary>
           <div className="mt-2 space-y-2 rounded-md border border-border bg-gray-50/70 p-2 text-xs">
-            {plainAnswer && <Resolver t={t} />}
+            {plainAnswer && <Resolver t={t} vendorQuoteOnly={vendorQuoteOnly} />}
             <div className="flex flex-wrap items-center gap-1.5">
               {waiting
                 ? <form action={reopenTask.bind(null, t.id)}><button className={ghost}>Back to me</button></form>
@@ -377,7 +380,7 @@ function TaskCard({ t, today, urls, partner = null, waiting = false }: { t: Task
             <form action={answerTask.bind(null, t.id)}><input type="hidden" name="answer" value="No" /><button title="Answer No and close" className="min-w-[4.25rem] px-4 py-2 sm:py-1.5 rounded-md bg-card border border-gray-400 text-foreground text-[13px] font-semibold hover:bg-gray-100">No</button></form>
           </div>
         )}
-        <form action={completeTask.bind(null, t.id)}><button className="px-4 py-2 sm:py-1.5 rounded-md bg-emerald-600 border border-emerald-700 text-white text-[13px] font-semibold hover:bg-emerald-600/90">Done</button></form>
+        <form action={completeTask.bind(null, t.id)}><button className="rp-round-button rp-round-green px-4 py-2 sm:py-1.5 rounded-md text-[13px] font-semibold">Done</button></form>
       </div>
       <div className="sm:col-span-2 border-t border-border pt-1.5 flex flex-wrap items-start gap-x-4 gap-y-1.5">
         {partner && <AssignTo action={assignTask.bind(null, t.id)} people={[partner]} />}
@@ -397,11 +400,12 @@ function TaskCard({ t, today, urls, partner = null, waiting = false }: { t: Task
 
 /** My plate / partner's plate switch. */
 function PlateSwitch({ partner, count, mine }: { partner: Partner; count: number; mine: boolean }) {
-  const tab = (on: boolean) => `px-3.5 py-1.5 text-[13px] font-semibold ${on ? 'bg-violet-700 text-white' : 'bg-card text-foreground hover:bg-violet-50'}`
+  // The open side is the rounded amber button, like RPMail's New message (Trae, 11/25/26; it was purple).
+  const tab = (on: boolean) => `px-3.5 py-1.5 text-[13px] font-semibold ${on ? 'rp-round-button rp-round-gold' : 'bg-card text-foreground hover:bg-raised'}`
   return (
-    <div className="mb-4 inline-flex overflow-hidden rounded-md border border-violet-300" role="group" aria-label="Whose plate">
+    <div className="mb-4 inline-flex overflow-hidden rounded-md border border-[#c8901f]" role="group" aria-label="Whose plate">
       <Link href="/my" className={tab(mine)}>My plate</Link>
-      <Link href="/my?who=partner" className={`${tab(!mine)} border-l border-violet-300`}>{partner.name}&apos;s plate <span className="tabular-nums opacity-70">{count}</span></Link>
+      <Link href="/my?who=partner" className={`${tab(!mine)} border-l border-[#c8901f]`}>{partner.name}&apos;s plate <span className="tabular-nums opacity-70">{count}</span></Link>
     </div>
   )
 }
@@ -444,11 +448,11 @@ function PartnerPlate({ partner, meId, tasks, today }: { partner: Partner; meId:
         <Lane title={`${partner.name}'s move`} hint="his to handle" count={open.length} empty={`Nothing on ${partner.name} right now.`}>
           {open.map(t => card(t))}
         </Lane>
-        <Lane title="Waiting on" hint="sent, no answer yet" count={plate.waiting.length} empty="Nothing waiting.">
+        <Lane tone="warning" title="Waiting on" hint="sent, no answer yet" count={plate.waiting.length} empty="Nothing waiting.">
           {plate.waiting.map(t => card(t, true))}
         </Lane>
         {plate.doneToday.length > 0 && (
-          <Folded title="Done today" count={plate.doneToday.length}>
+          <Folded title="Done today" tone="success" count={plate.doneToday.length}>
             {plate.doneToday.map(t => (
               <li key={t.id} className="rounded-lg border border-border border-l-[6px] border-l-emerald-600 bg-card px-3 py-2.5 flex flex-wrap items-center gap-2 opacity-70">
                 {t.site_number && <SiteTag site={t.site_number} />}
@@ -491,23 +495,23 @@ function Tickets({ refs, urls }: { refs: TicketRef[]; urls: TicketUrls }) {
 }
 
 /** The control that handles the need from the row: price a quote line, draft the order mail, or just answer and close. */
-function Resolver({ t }: { t: TaskRow }) {
+function Resolver({ t, vendorQuoteOnly = false }: { t: TaskRow; vendorQuoteOnly?: boolean }) {
   const a = (t.action ?? {}) as { type?: string; vendor?: OrderVendorKey; draft?: OrderDraft; draft_status?: string; site_name?: string; address?: string; work_order?: string; takeoff?: string; items?: string; attachments?: { name: string }[]; survey_id?: string }
   const input = 'rounded border border-gray-300 px-1.5 py-0.5 text-[11px]'
   if (a.type === 'quote_line_price') {
     return (
       <form action={resolvePriceLine.bind(null, t.id)} className="mt-1.5 rounded-md border border-amber-200 bg-amber-50/60 p-2 text-[11px] space-y-1.5">
-        <div className="font-semibold text-amber-900">Price it</div>
+        <div className="font-semibold text-amber-900">{vendorQuoteOnly ? 'Enter the vendor quote' : 'Price it'}</div>
         <div className="flex flex-wrap items-center gap-1.5">
           <span>$</span><input name="unit_cost" required inputMode="decimal" placeholder="275" className={`${input} w-20`} />
           <span>per</span>
           <select name="unit" defaultValue="job" className={input}><option value="job">job</option><option value="day">day</option><option value="each">each</option><option value="hour">hour</option><option value="load">load</option></select>
           <input name="note" placeholder="where the number came from" className={`${input} w-44`} />
         </div>
-        <label className="flex flex-wrap items-center gap-1.5"><input type="checkbox" name="add_to_catalog" defaultChecked /> save to RPS catalog as
+        {!vendorQuoteOnly && <label className="flex flex-wrap items-center gap-1.5"><input type="checkbox" name="add_to_catalog" defaultChecked /> save to RPS catalog as
           <input name="part_number" placeholder="WALK-BEHIND SAW" className={`${input} w-36`} />
           <select name="category" defaultValue="9" className={input}><option value="9">9 equipment</option><option value="10">10 disposables</option><option value="5">5 concrete / disposal</option><option value="11">11 sub</option><option value="12">12 permit</option></select>
-        </label>
+        </label>}
         <button className="px-2 py-0.5 rounded bg-amber-600 text-white hover:bg-amber-600/90">Apply to quote</button>
       </form>
     )

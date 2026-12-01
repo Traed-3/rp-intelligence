@@ -5,21 +5,23 @@
 //     every call with the account it was made as, which is how the tests show one mailbox's sign-in is never used
 //     for another mailbox.
 import { randomUUID } from 'node:crypto'
+import { STAR_CODES } from '@/lib/rpmail/sync'
 
 type Row = Record<string, unknown>
 type Filter = (r: Row) => boolean
 const like = (v: unknown, pat: string) => new RegExp('^' + pat.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*').replace(/_/g, '.') + '$', 'i').test(String(v ?? ''))
 const cmp = (a: unknown, b: unknown) => (a == null && b == null ? 0 : a == null ? -1 : b == null ? 1 : a < b ? -1 : a > b ? 1 : 0)
 
-const SERIAL = new Set(['rpmail_moves', 'rpmail_sent', 'rpmail_snoozes', 'rpmail_activity', 'rpmail_relay_jobs'])
+const SERIAL = new Set(['rpmail_moves', 'rpmail_sent', 'rpmail_snoozes', 'rpmail_activity', 'rpmail_relay_jobs', 'rpmail_scheduled'])
 const UUID_PK = new Set(['rpmail_mailboxes', 'rpmail_templates', 'con_tasks', 'rpmail_rules'])
 const DEFAULTS: Record<string, Row> = {
   rpmail_mailboxes: { crew_reads: false, token_secret_id: null, scope: null, connected_at: null, history_id: null, sync: {}, last_sync_at: null, last_error: null, owner_id: null, failing_since: null, fail_alerted_at: null, notify_mark: null },
   rpmail_moves: { undone: false },
   rpmail_relay_jobs: { status: 'new', params: {}, body: null, code: null, parts: null },
-  rpmail_messages: { unread: false, in_inbox: false, sent: false, starred: false, has_att: false, bulk: false, asks: false, labels: [], quiet: false },
+  rpmail_messages: { unread: false, in_inbox: false, sent: false, starred: false, star_kind: null, has_att: false, bulk: false, asks: false, labels: [], quiet: false },
   rpmail_rules: { enabled: true, position: 0, match: {}, action: {} },
   rpmail_snoozes: { woke_at: null },
+  rpmail_scheduled: { status: 'waiting', tries: 0, claimed_at: null, sent_at: null, gmail_id: null, error: null, thread_id: null },
 }
 
 class Query implements PromiseLike<{ data: unknown; error: { message: string } | null; count?: number }> {
@@ -144,6 +146,13 @@ export class FakeDb {
       return { data: null, error: null }
     }
     if (name === 'rpmail_outbox_stale') return { data: [...this.files.keys()].filter(k => this.stale.has(k)), error: null }
+    if (name === 'rpmail_label_counts') {
+      const by = new Map<string, { label: string; total: number; unread: number }>()
+      for (const m of this.t('rpmail_messages').filter(m => m.mailbox_id === a.p_mailbox)) for (const l of (m.labels as string[] | undefined) ?? []) {
+        const c = by.get(l) ?? { label: l, total: 0, unread: 0 }; c.total++; if (m.unread) c.unread++; by.set(l, c)
+      }
+      return { data: [...by.values()], error: null }
+    }
     const mine = this.t('rpmail_messages').filter(m => this.allowed(String(a.p_profile), String(m.mailbox_id)))
     if (name === 'rpmail_counts') {
       const by = new Map<string, { mailbox_id: string; inbox: number; unread: number; newest: string | null }>()
@@ -170,7 +179,9 @@ export class FakeDb {
 
 // ── Gmail ─────────────────────────────────────────────────────────────────────────────────────────────────────
 export type FakeMsg = { id: string; threadId: string; labelIds: string[]; from: string; to: string; cc?: string; subject: string; body: string; date: number; html?: string
-  files?: { name: string; type: string; data: Buffer; cid?: string }[]; headers?: Record<string, string> }
+  files?: { name: string; type: string; data: Buffer; cid?: string }[]; headers?: Record<string, string>
+  /** Which of Gmail's stars or marks it carries (Gmail only shows this through search: has:purple-question). */
+  star?: string }
 export type GCall = { account: string; method: string; path: string }
 export type SentMail = { account: string; raw: string; threadId?: string; draft: boolean }
 
@@ -181,6 +192,7 @@ export class FakeGmail {
   calls: GCall[] = []
   sent: SentMail[] = []
   revoked = new Set<string>()              // addresses whose sign-in Google has ended
+  slow = new Set<string>()                 // addresses Google is telling to slow down (every call refused with a rate limit)
   metadataReads = 0
   threadReads = 0
   /** Set to make Gmail refuse to list a conversation, to check the fall-back. */
@@ -220,6 +232,7 @@ export class FakeGmail {
   /** Answers one Gmail API request made as `account`. */
   handle(account: string, method: string, path: string, query: URLSearchParams, body: Record<string, unknown> | null): { status: number; json: unknown } {
     this.calls.push({ account, method, path })
+    if (this.slow.has(account)) return { status: 403, json: { error: { message: 'User-rate limit exceeded', errors: [{ reason: 'rateLimitExceeded' }] } } }
     const list = this.boxes.get(account) ?? []
     const ok = (json: unknown) => ({ status: 200, json })
     const labels = (ms: FakeMsg[]) => { for (const m of ms) { m.labelIds = [...new Set([...m.labelIds.filter(l => !((body?.removeLabelIds as string[] | undefined) ?? []).includes(l)), ...((body?.addLabelIds as string[] | undefined) ?? [])])] } }
@@ -239,7 +252,14 @@ export class FakeGmail {
     if (path === 'messages' && method === 'GET') {
       const q = query.get('q') ?? ''
       const vis = list.filter(x => !x.labelIds.some(l => l === 'TRASH' || l === 'SPAM'))
-      const hit = q.includes('in:inbox') ? vis.filter(x => x.labelIds.includes('INBOX')) : /newer_than|^$/.test(q) ? vis : vis.filter(x => (x.subject + ' ' + x.body + ' ' + x.from).toLowerCase().includes(q.toLowerCase()))
+      // Like Gmail: every word must be somewhere in the message; -in:drafts leaves drafts out.
+      // Like Gmail's API: a star or mark is asked for by its inner code (l:^ss_cp); the names (has:purple-question) find nothing.
+      const words = q.split(/\s+/).filter(w => w && !/^-?in:|^newer_than:|^has:|^l:/.test(w)).map(w => w.toLowerCase())
+      const code = q.match(/(?:^|\s)l:(\^ss_[a-z]{2})/)?.[1]
+      const kind = code ? Object.entries(STAR_CODES).find(([, c]) => c === code)?.[0] ?? 'none' : /(?:^|\s)has:[a-z]+-[a-z]+/.test(q) ? 'none' : undefined
+      const pool = (q.includes('-in:drafts') ? vis.filter(x => !x.labelIds.includes('DRAFT')) : vis)
+        .filter(x => !kind || (x.labelIds.includes('STARRED') && (x.star ?? 'blue-star') === kind))   // Gmail's plain star is the blue one
+      const hit = q.includes('in:inbox') && !q.includes('-in:inbox') ? pool.filter(x => x.labelIds.includes('INBOX')) : !words.length ? pool : pool.filter(x => words.every(w => (x.subject + ' ' + x.body + ' ' + x.from).toLowerCase().includes(w)))
       return ok({ messages: hit.map(x => ({ id: x.id })) })
     }
     if (path === 'history') {
@@ -268,8 +288,18 @@ export class FakeGmail {
     }
     if (path === 'messages/send' || path === 'drafts') {
       const msg = (path === 'drafts' ? (body?.message as Record<string, unknown>) : body) ?? {}
-      this.sent.push({ account, raw: Buffer.from(String(msg.raw), 'base64url').toString('utf8'), threadId: msg.threadId as string | undefined, draft: path === 'drafts' })
-      if (path === 'drafts') return ok({ id: 'draft1' })
+      const raw = Buffer.from(String(msg.raw), 'base64url').toString('utf8')
+      this.sent.push({ account, raw, threadId: msg.threadId as string | undefined, draft: path === 'drafts' })
+      if (path === 'drafts') {
+        // Kept as a real draft (as Gmail does), so it can be opened, listed and sent later.
+        const head = (n: string) => raw.split(/\r\n\r\n/)[0].match(new RegExp('^' + n + ': (.*)$', 'mi'))?.[1] ?? ''
+        const plain = raw.match(/Content-Type: text\/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n([A-Za-z0-9+/=\r\n]+?)(?:\r\n--|\r\n$)/)
+        const d = this.addDraft(account, { subject: head('Subject'), to: head('To'), ...(head('Cc') ? { cc: head('Cc') } : {}), body: plain ? Buffer.from(plain[1].replace(/\r\n/g, ''), 'base64').toString('utf8') : '',
+          ...(msg.threadId ? { threadId: msg.threadId as string } : {}) })
+        const kept = (this.drafts.get(account) ?? []).find(x => x.id === d.id)!
+        kept.raw = raw
+        return ok({ id: d.id, message: { id: d.msg.id, threadId: d.msg.threadId } })
+      }
       const made = this.add(account, { from: account, to: 'someone@example.com', subject: 'sent', labelIds: ['SENT'], threadId: msg.threadId as string | undefined })
       return ok({ id: made.id, threadId: made.threadId })
     }
@@ -281,6 +311,7 @@ export class FakeGmail {
       this.metadataReads++
       return ok({ ...full, payload: { headers: [...full.payload.headers, { name: 'Content-Type', value: x.files?.length ? 'multipart/mixed; boundary=x' : 'multipart/alternative; boundary=x' }] } })
     }
+    if ((m = path.match(/^messages\/([0-9a-f]+)\/untrash$/))) { const x = list.find(y => y.id === m![1]); if (!x) return { status: 404, json: {} }; x.labelIds = x.labelIds.filter(l => l !== 'TRASH'); return ok({}) }
     if ((m = path.match(/^messages\/([0-9a-f]+)\/trash$/))) { const x = list.find(y => y.id === m![1]); if (!x) return { status: 404, json: {} }; x.labelIds = [...x.labelIds.filter(l => l !== 'INBOX'), 'TRASH']; return ok({}) }
     if ((m = path.match(/^messages\/([0-9a-f]+)\/modify$/))) { const x = list.find(y => y.id === m![1]); if (!x) return { status: 404, json: {} }; labels([x]); return ok({}) }
     if ((m = path.match(/^messages\/([0-9a-f]+)\/attachments\/att(\d+)$/))) { const f = list.find(y => y.id === m![1])?.files?.[Number(m[2])]; return f ? ok({ data: f.data.toString('base64url') }) : { status: 404, json: {} } }

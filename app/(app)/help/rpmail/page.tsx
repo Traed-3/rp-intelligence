@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { RPMAIL_GUIDE } from '@/lib/help'
-import { Mail } from 'lucide-react'
+import { Mail } from '@/components/icons/solar'
 import { TitleIcon } from '@/components/ui/title-icon'
 
 // Technical Help > Using RPMail. Plain steps for staff, in the words the screens use. Open to everyone who signs in,
@@ -26,13 +26,30 @@ const PARTS: Part[] = [
     <>Opening a message does <b>not</b> mark it read. Press <b>Mark read</b> when you are done with it.</>,
     <>Pictures from the internet are hidden until you press <b>Show pictures</b>. Under a reply, the mail it answered is folded away: press <b>Show the quoted mail</b> to see it.</>,
   ] },
+  { id: 'window', title: 'RPMail in its own window', steps: [
+    <>Press <b>RPMail</b> in the menu on the left. Mail opens in a window of its own, so it stays open while you use the rest of RP Intelligence.</>,
+    <>Press <b>RPMail</b> again any time to bring that window back to the front. It does not load again, so your mail is where you left it.</>,
+    <>In the mail window the menu on the left is your mail: <b>New message</b>, <b>Dashboard</b>, then each mailbox. Press the arrow beside a mailbox to see its folders, with how many are unread and how many there are.</>,
+    <>On the dashboard, drag a block to move it, or press its <b>X</b> to close it. Closed blocks are listed under the blocks, to put back.</>,
+  ], note: <>If nothing opens, your browser stopped the new window: allow pop-ups for rpintelligence.app and press RPMail again. On a phone RPMail opens in the page as before.</> },
+  { id: 'search', title: 'Find an email', steps: [
+    <>Type in <b>Search every mailbox</b> at the top and press Enter. Each mailbox is searched the same way Gmail searches it: the whole email, every folder, Sent and old mail too, so you get what Gmail would show you.</>,
+    <>Each result says which mailbox it is in and where: <b>Inbox</b>, <b>Sent</b>, or its folder (for example <b>RPS / Claude Anthropic</b>). Press one to open it; <b>Back to the search</b> takes you back to the list.</>,
+    <>To search one mailbox, open it and use the search box beside the filters. It searches the whole mailbox like Gmail, whatever folder you are in; then press <b>Inbox</b>, <b>Sent</b> or another filter to narrow what it found, or <b>Clear search</b> to go back.</>,
+  ], note: <>The first search for something older can take a few seconds while RPMail brings those emails in; the list fills in as they arrive. Gmail&rsquo;s search words work too, for example <b>from:</b> or <b>has:attachment</b>.</> },
   { id: 'write', title: 'Write, reply and forward', steps: [
     <>Press <b>New message</b>, or <b>Reply</b>, <b>Reply all</b> or <b>Forward</b> on a message.</>,
     <>Type a name in <b>To</b>; RPMail offers people you have emailed. Pick a group to add everyone in it.</>,
     <>Use the bar over the message for <b>bold</b>, <i>italic</i>, underline, lists and links (or Ctrl / Cmd with B, I, U, K).</>,
     <>To put a picture in the text, paste it or press the picture button. To attach a file, press <b>Attach files</b> or drag it onto the box.</>,
     <>Press <b>Send</b>, check who it is going to, then <b>Yes, send</b>. For a few seconds a bar lets you <b>Undo</b>.</>,
-  ], note: <>Mail never goes out by itself: only when you press Send and confirm. Pricing can never go to or from a mailbox the crew reads; RPMail stops the send and tells you why.</> },
+  ], note: <>Mail never goes out by itself: only when you press Send (or Schedule) and confirm. Pricing can never go to or from a mailbox the crew reads; RPMail stops the send and tells you why.</> },
+  { id: 'schedule', title: 'Send it later', steps: [
+    <>Write the message, then press <b>Schedule</b> instead of Send.</>,
+    <>Pick <b>Tomorrow morning</b>, <b>Tomorrow afternoon</b> or <b>Monday morning</b>, or pick any day and time and press <b>Use this time</b>.</>,
+    <>Check who it is going to and when, then press <b>Yes, schedule it</b>. It waits in your Drafts and goes out within about a minute of that time, even with RPMail closed.</>,
+    <>To change your mind, open the mailbox and press <b>Scheduled</b>: <b>Send now</b>, <b>Edit</b> (opens the draft) or <b>Stop it</b> (it stays in Drafts).</>,
+  ], note: <>Just before it goes out, RPMail checks again that you can still send from that mailbox and that it carries no pricing to a crew mailbox. If anything stops it, it stays in Drafts and you get a notice, so it never goes out unchecked or twice.</> },
   { id: 'drafts', title: 'Drafts', steps: [
     <>Press <b>Save to Gmail Drafts</b> to keep a message for later. It is in Gmail Drafts, so you can finish it in Gmail too.</>,
     <>To finish it in RPMail, open the mailbox and press <b>Drafts</b>, then the draft. Send it, or save it again.</>,
@@ -53,6 +70,7 @@ const PARTS: Part[] = [
   { id: 'settings', title: 'Your settings', steps: [
     <>Press <b>Settings</b> at the top of RPMail.</>,
     <>Set the name people see on your mail, a signature for each mailbox (with formatting), which mailbox new mail starts from, and how long you have to undo a send.</>,
+    <>For a signature with a logo and layout, copy it from Proton or Gmail settings and paste it in the box under <b>Designed signature</b>. It goes under every message from that mailbox; each message has a tick to leave it off.</>,
     <>Pick your time zone, the page RPMail opens on, compact lists, and address groups (a name for several people you email together).</>,
     <>Under <b>Mailboxes in my lists</b>, choose which mailboxes count toward your Needs you, Your jobs, the mail on your My Plate cards, and your morning summary.</>,
   ] },

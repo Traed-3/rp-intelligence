@@ -1,21 +1,48 @@
-import {
-  LayoutDashboard, Truck, Wrench, ClipboardList, Users, BarChart3, Settings, Receipt, FileText, Home, HardHat,
-  CalendarDays, Fuel, Package, ListChecks, ClipboardCheck, ShieldCheck, Search, LifeBuoy, Mail, GraduationCap, type LucideIcon,
-} from 'lucide-react'
+import { LayoutDashboard, Truck, Wrench, ClipboardList, Users, BarChart3, Settings, Receipt, FileText, Home, HardHat, CalendarDays, Fuel, Package, ListChecks, ClipboardCheck, ShieldCheck, Search, LifeBuoy, Mail, GraduationCap, ScrollText, Clock, CalendarClock, Contact, FileCheck2, CalendarCheck, ChartColumn, UserPlus, type AppIcon } from '@/components/icons/solar'
 import { canReadConstruction } from '@/lib/construction'
 import { canUseFieldSurveys, isSurveyOnly } from '@/lib/field-surveys'
 import { BILLING_READ_ROLES } from '@/lib/billing'
 import { canReadCompliance } from '@/lib/compliance'
-import { roleMayVisit, isFieldRole, noAccountingOrHr } from '@/lib/role-access'
+import { PAYROLL_ROLES } from '@/lib/time-clock'
+import { roleMayVisit, isFieldRole, isShopWorkRole, noAccountingOrHr } from '@/lib/role-access'
 
 /**
  * The one place that decides which menu entries a person is allowed to see.
  * Used by the sidebar / phone bar (components/app-nav.tsx) and by
  * Settings → Personalize, so the two can never disagree.
  */
-export type NavItem = { key: string; href: string; label: string; short?: string; icon: LucideIcon; match?: string[]; construction?: boolean; billing?: boolean; compliance?: boolean; module?: string; gold?: boolean }
+export type NavItem = { key: string; href: string; label: string; short?: string; icon: AppIcon; match?: string[]; construction?: boolean; billing?: boolean; compliance?: boolean; module?: string; gold?: boolean; roles?: readonly string[]; children?: NavItem[]; toggle?: boolean }
 
 const item = (i: Omit<NavItem, 'key'>): NavItem => ({ key: i.href, ...i })
+
+/**
+ * Drop-down entries (Trae, 11/30/26). `children` are pages listed under an entry once it is opened: Quotes & Invoices
+ * under Construction. `toggle: true` is a heading with no page of its own that only opens and closes its list:
+ * Human Resources. Its href is a name, never an address.
+ */
+export const HR_KEY = '#hr'
+/** The same entries as one plain list (phone bar, phone menu): a heading is left out, its pages are kept. */
+export const flatNav = <T extends { toggle?: boolean; children?: T[] }>(items: T[]): T[] =>
+  items.flatMap(i => (i.toggle ? i.children ?? [] : [i, ...(i.children ?? [])]))
+
+const surveysLink = item({ href: '/construction/surveys', label: 'Field Surveys', short: 'Surveys', icon: ClipboardCheck })
+/** Forms: site surveys, ICON boot surveys, hydrostatic and spill bucket test reports (and later pre-trip, accident report). */
+const formsLink = item({ href: '/forms', label: 'Forms', icon: ClipboardCheck, gold: true, match: ['/forms', '/construction/surveys'] })
+
+/**
+ * The sidebar comes in three groups with an amber line between them (Trae, 11/28/26):
+ * 1) Dashboard, RPMail, My Plate  2) the departments: Maintenance, Service Dispatch, Construction, Inventory,
+ *    Human Resources (Inventory and Human Resources added 11/30/26)  3) everything else.
+ * The first two groups keep this order; a person's own order (Settings → Personalize) applies to the rest.
+ */
+const NAV_GROUPS: Record<string, number> = { '/dashboard': 1, '/rpmail': 1, '/my': 1, '/maintenance': 2, '/service': 2, '/construction': 2, '/inventory': 2, [HR_KEY]: 2 }
+export const navGroup = (i: { href: string }) => NAV_GROUPS[i.href] ?? 3
+/** Puts items in group order without disturbing the order inside a group. */
+// The first two groups always keep this exact order (Trae, 11/28/26); a person's own order applies only to the rest.
+const PINNED = ['/dashboard', '/rpmail', '/my', '/maintenance', '/service', '/construction', '/inventory', HR_KEY]
+export const byNavGroup = <T extends { href: string }>(items: T[]): T[] =>
+  items.map((it, at) => ({ it, at: PINNED.includes(it.href) ? PINNED.indexOf(it.href) : 100 + at }))
+    .sort((a, b) => navGroup(a.it) - navGroup(b.it) || a.at - b.at).map(x => x.it)
 
 const navItems: NavItem[] = [
   item({ href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard }),
@@ -26,15 +53,36 @@ const navItems: NavItem[] = [
   // Shop/Tickets can be blocked separately from Maintenance itself (see lib/modules.ts),
   // so this hub link only disappears if the Maintenance & Assets module specifically is blocked.
   item({ href: '/maintenance', label: 'Maintenance', short: 'Maint.', icon: Wrench, match: ['/maintenance', '/assets', '/tickets', '/shop'], module: 'maintenance' }),
-  // `construction: true` marks a link as gated to the Construction roles.
-  item({ href: '/construction', label: 'Construction', short: 'Build', icon: HardHat, construction: true, module: 'construction' }),
-  // Find any site by number, street, city or brand (Trae, 11/18/26: straight from the main menu, not only the Construction hub).
-  item({ href: '/construction/sites', label: 'Site Lookup', short: 'Sites', icon: Search, construction: true, module: 'construction' }),
   // 7-Eleven / Wawa / Sunoco service calls, synced from rpdispatcher + rpinvoicing.
   item({ href: '/service', label: 'Service Dispatch', short: 'Service', icon: Fuel, module: 'service_dispatch' }),
-  item({ href: '/billing', label: 'Quotes & Invoices', short: 'Quotes', icon: FileText, billing: true, module: 'billing' }),
+  // `construction: true` marks a link as gated to the Construction roles.
+  item({ href: '/construction', label: 'Construction', short: 'Build', icon: HardHat, construction: true, module: 'construction', children: [
+    // Listed under Construction once Construction is opened. A person with billing but no Construction keeps it in the main list (see buildNav).
+    item({ href: '/billing', label: 'Quotes & Invoices', short: 'Quotes', icon: FileText, billing: true, module: 'billing' }),
+    // Construction's own pages, one click from the menu (Trae, 12/1/26). Same pages as the tiles on the Construction hub.
+    item({ href: '/construction/permits', label: 'Permits', icon: FileCheck2, construction: true, module: 'construction' }),
+    item({ href: '/construction/vendors', label: 'Vendors', icon: Truck, construction: true, module: 'construction' }),
+    item({ href: '/construction/schedule', label: 'Schedule', icon: CalendarCheck, construction: true, module: 'construction' }),
+    item({ href: '/construction/jobs', label: 'Jobs', icon: ClipboardList, construction: true, module: 'construction' }),
+    item({ href: '/construction/reports', label: 'Reports', icon: ChartColumn, construction: true, module: 'construction' }),
+  ] }),
+  // Find any site by number, street, city or brand (Trae, 11/18/26: straight from the main menu, not only the Construction hub).
+  item({ href: '/construction/sites', label: 'Site Lookup', short: 'Sites', icon: Search, construction: true, module: 'construction' }),
+  // Forms only shows for people who fill out field forms (see buildNav).
+  formsLink,
+  // Every ticket the techs emailed in, typed out and searchable (Trae, 11/25/26: one click from the main menu).
+  item({ href: '/service/tickets/log', label: 'All Tickets', short: 'Tickets', icon: ScrollText, module: 'service_dispatch' }),
   item({ href: '/inventory', label: 'Inventory', short: 'Stock', icon: Package, module: 'inventory' }),
-  item({ href: '/compliance', label: 'DQF & Certs', short: 'DQF', icon: ShieldCheck, compliance: true, module: 'compliance' }),
+  // Human Resources: a heading that opens a list. Each page keeps its own rule for who may open it.
+  item({ href: HR_KEY, label: 'Human Resources', short: 'HR', icon: Users, toggle: true, children: [
+    item({ href: '/compliance', label: 'DQF & Certs', short: 'DQF', icon: ShieldCheck, compliance: true, module: 'compliance' }),
+    // New-hire packets, the truck log guide and the blank DOT forms (Trae, 12/01/26: its own entry under Human Resources).
+    item({ href: '/compliance/forms', label: 'New Hire & Forms', short: 'New Hire', icon: UserPlus, compliance: true, module: 'compliance' }),
+    item({ href: '/reports/payroll', label: 'Payroll Hours', short: 'Payroll', icon: Clock, roles: PAYROLL_ROLES, module: 'reports_payroll' }),
+    item({ href: '/time', label: 'Time Entries', short: 'Time', icon: CalendarClock, module: 'shop' }),
+    // Everyone at the company in one searchable list (app/(app)/employees). Open to the office and manager roles.
+    item({ href: '/employees', label: 'Employee Lookup', short: 'Employees', icon: Contact }),
+  ] }),
   // Company-wide calendar that overlays Maintenance and Construction items.
   item({ href: '/calendar', label: 'Calendar', icon: CalendarDays }),
   item({ href: '/expenses', label: 'Expenses', icon: Receipt }),
@@ -49,9 +97,6 @@ const navItems: NavItem[] = [
 /** Techs and mechanics cannot open Expenses; they get a straight link to the receipt form instead. */
 const receiptLink = item({ href: '/expenses/new', label: 'Submit Receipt', short: 'Receipt', icon: Receipt })
 
-const surveysLink = item({ href: '/construction/surveys', label: 'Field Surveys', short: 'Surveys', icon: ClipboardCheck })
-/** Forms: site surveys, ICON boot surveys, hydrostatic and spill bucket test reports (and later pre-trip, accident report). */
-const formsLink = item({ href: '/forms', label: 'Forms', icon: ClipboardCheck, gold: true, match: ['/forms', '/construction/surveys'] })
 
 /** RPMail: a person's own mail. Shown only to a person who turned it on (rpmail_users) or has their own linked one (rpmail_links). Per user, never per role. */
 const rpmailLink = item({ href: '/rpmail', label: 'RPMail', short: 'Mail', icon: Mail })
@@ -68,22 +113,39 @@ export function buildNav({ role, userId, blockedModules, complianceGranted, hasR
   const canSeeBilling = canSeeConstruction || (BILLING_READ_ROLES as readonly string[]).includes(role ?? '')
 
   /** Sidebar entries this person may see, in the default order. */
-  const sidebar: NavItem[] = surveyOnly ? [surveysLink] : navItems.flatMap(i => (i.href === '/service' && canForms ? [i, formsLink] : [i])).filter(i =>
+  const ok = (i: NavItem) =>
     (canSeeConstruction || !i.construction) &&
     (canSeeBilling || !i.billing) &&
     (canReadCompliance({ id: userId, role }, !!complianceGranted) || !i.compliance) &&
+    (!i.roles || i.roles.includes(role ?? '')) &&
     !(i.module && blocked.has(i.module)) &&
     roleMayVisit(role, i.href)   // techs, mechanics, shop employees: only what lib/role-access.ts lists
+  const sidebar: NavItem[] = (surveyOnly ? [surveysLink] : navItems.filter(i => i !== formsLink || canForms).flatMap(i => {
+    const kids = (i.children ?? []).filter(ok)
+    // A heading shows when at least one of its pages does. Human Resources never shows for techs, mechanics and shop employees.
+    if (i.toggle) return kids.length && !noAccountingOrHr(role) ? [{ ...i, children: kids }] : []
+    // A person who may not open the entry itself still gets the pages under it, in the main list.
+    return ok(i) ? [{ ...i, children: kids }] : kids
+  })
   ).flatMap(i => (i.href === '/calendar' && isFieldRole(role) ? [i, receiptLink] : [i]))
     .flatMap(i => (i.href === '/dashboard' && hasRpmail ? [i, rpmailLink] : [i]))
+
+  // Repair Tickets and Shop as phone tabs are from when the app was shop and maintenance only. They stay on the bar for
+  // the people whose work is the shop (Trae, 11/30/26); everyone else reaches them the way the computer does, under
+  // Maintenance, and gets Service Dispatch on the bar instead.
+  const shopTabs: NavItem[] = [
+    item({ href: '/tickets',   label: 'Tickets',   icon: ClipboardList }),
+    item({ href: '/shop',      label: 'Shop',      icon: Users }),
+  ].filter(t => roleMayVisit(role, t.href))
+  const shopWork = isShopWorkRole(role)
+  const serviceTab = sidebar.find(s => s.href === '/service')
 
   /** The phone bottom bar when the person has not picked their own tabs. */
   const defaultTabs: NavItem[] = surveyOnly ? [{ ...surveysLink, label: 'Surveys' }] : [
     // Kept short so it fits a phone: Dashboard, Assets and the rest are under More.
     item({ href: '/mobile',    label: 'Home',      icon: Home }),
     item({ href: '/my', label: 'Plate', icon: ListChecks }),
-    item({ href: '/tickets',   label: 'Tickets',   icon: ClipboardList }),
-    item({ href: '/shop',      label: 'Shop',      icon: Users }),
+    ...(shopWork ? shopTabs : serviceTab ? [{ ...serviceTab, label: 'Service' }] : []),
     ...(canSeeConstruction ? [item({ href: '/construction', label: 'Build', icon: HardHat })] : []),
     ...(canForms ? [item({ href: '/forms', label: 'Forms', icon: ClipboardCheck, gold: true })] : []),
   ].filter(t => roleMayVisit(role, t.href))
@@ -91,7 +153,9 @@ export function buildNav({ role, userId, blockedModules, complianceGranted, hasR
   /** Everything this person could put on the phone bar: the default tabs plus every sidebar entry, short labels. */
   const tabChoices: NavItem[] = surveyOnly ? defaultTabs : [
     ...defaultTabs,
-    ...sidebar.filter(s => !defaultTabs.some(t => t.href === s.href)).map(s => ({ ...s, label: s.short ?? s.label })),
+    ...flatNav(sidebar).filter(s => !defaultTabs.some(t => t.href === s.href)).map(s => ({ ...s, label: s.short ?? s.label })),
+    // Still there to pick in Settings -> Personalize, so a bar someone already built keeps its tabs.
+    ...(shopWork ? [] : shopTabs),
   ]
 
   return { sidebar, defaultTabs, tabChoices, surveyOnly }
