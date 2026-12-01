@@ -56,6 +56,8 @@ describe('forms to print', () => {
     expect(matchForms('new hire driver packet').map(f => f.slug).sort()).toEqual([PACKET_EXPERIENCED_SLUG, PACKET_FIRST_TIME_SLUG].sort())
     expect(matchForms(COMPANY_PACKET_SLUG).map(f => f.slug)).toEqual([COMPANY_PACKET_SLUG])
     expect(matchForms('handbook').map(f => f.slug)).toEqual(['employee-handbook'])
+    expect(matchForms('i9').map(f => f.slug)).toEqual(['i9'])
+    expect(matchForms('va4').map(f => f.slug)).toEqual(['va4'])
     expect(matchForms('')).toEqual([])
     expect(matchForms('no such form anywhere')).toEqual([])
   })

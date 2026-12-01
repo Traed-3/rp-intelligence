@@ -55,8 +55,8 @@ export const TRUCK_LOG_GUIDE_SLUG = 'truck-log-guide'
 export const COMPANY_PACKET_SLUG = 'company-new-hire-packet'
 
 export const DQF_FORMS: DqfForm[] = [
-  { slug: COMPANY_PACKET_SLUG, title: 'New Hire Packet (complete)', filename: 'RP - New Hire Packet.pdf', group: 'company', pages: 20, who: 'Employee + office', regulation: null,
-    note: 'Everything a new hire gets on day one: welcome and first-week steps, employee handbook, drug testing policy, direct deposit form, W-4, DOT physical guide, field procedures and the truck log guide. The new hire signs and returns the handbook and drug policy acknowledgments, the direct deposit form and page 1 of the W-4.',
+  { slug: COMPANY_PACKET_SLUG, title: 'New Hire Packet (complete)', filename: 'RP - New Hire Packet.pdf', group: 'company', pages: 24, who: 'Employee + office', regulation: null,
+    note: 'Everything a new hire gets on day one: welcome and first-week steps, employee handbook, drug testing policy, direct deposit form, W-4, Virginia VA-4, Form I-9, DOT physical guide, field procedures and the truck log guide. The new hire signs and returns the handbook and drug policy acknowledgments, the direct deposit form, page 1 of the W-4, the VA-4 and Section 1 of the I-9, and shows the office their ID for the I-9.',
     types: [] },
   { slug: 'employee-handbook', title: 'Employee Handbook', filename: 'RP - Employee Handbook.pdf', group: 'company', pages: 4, who: 'Employee', regulation: null,
     note: 'Pay, time off, conduct and timekeeping. The last page is the acknowledgment the employee signs; it goes in the personnel file.',
@@ -69,6 +69,12 @@ export const DQF_FORMS: DqfForm[] = [
     types: [] },
   { slug: 'w4', title: 'Form W-4 (2026): Employee\'s Withholding Certificate', filename: 'IRS Form W-4 (2026).pdf', group: 'company', pages: 5, who: 'Employee', regulation: 'IRS',
     note: 'The IRS form, unchanged. Page 1 comes back signed; pages 2 to 5 are instructions and worksheets the employee keeps.',
+    types: [] },
+  { slug: 'va4', title: 'Form VA-4: Virginia Withholding Exemption Certificate', filename: 'Virginia Form VA-4.pdf', group: 'company', pages: 2, who: 'Employee', regulation: 'Virginia Tax',
+    note: 'The Virginia form, unchanged. The bottom half of page 1 comes back signed. Someone who lives in West Virginia or Maryland and drives in to work may be exempt from Virginia withholding (they mark that on the VA-4) and needs their home state form.',
+    types: [] },
+  { slug: 'i9', title: 'Form I-9: Employment Eligibility Verification', filename: 'USCIS Form I-9.pdf', group: 'company', pages: 4, who: 'Employee + office', regulation: 'USCIS',
+    note: 'The USCIS form, unchanged (edition good through 05/31/2027). The employee fills in Section 1 by the first day; the office looks at their original ID (list on page 2) and fills in Section 2 within 3 business days. Pages 3 and 4 are only for a preparer or a rehire, so the packet carries pages 1 and 2. Kept by the office, not sent in.',
     types: [] },
   { slug: 'dot-physical-guide', title: 'Your DOT Physical (guide)', filename: 'RP - Your DOT Physical.pdf', group: 'company', pages: 1, who: '', regulation: null,
     note: 'Where to go for the physical and drug screen, what to bring, what the exam covers and how to get ready. Nothing to fill out.',
