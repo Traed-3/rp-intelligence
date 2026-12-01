@@ -15,9 +15,10 @@ export const NO_PRIOR_DOT_SLUG = 'no-prior-dot-note'
 /** The requirement the "no previous DOT employer" check mark satisfies (hr_requirement_types.name). */
 export const SPH_TYPE_NAME = 'Safety Performance History (prior employers)'
 
-export type FormGroup = 'packet' | 'handout' | 'hire' | 'current' | 'annual' | 'office' | 'reference'
+export type FormGroup = 'company' | 'packet' | 'handout' | 'hire' | 'current' | 'annual' | 'office' | 'reference'
 export const FORM_GROUPS: { value: FormGroup; label: string; note: string }[] = [
-  { value: 'packet',    label: 'New-hire packets',      note: 'One download for a new driver: an instruction sheet, then every form in the order it is filled out.' },
+  { value: 'company',   label: 'Company new-hire packet', note: 'For every new hire, driver or not. Print the whole packet, or one piece of it.' },
+  { value: 'packet',    label: 'New-hire driver packets',      note: 'One download for a new driver: an instruction sheet, then every form in the order it is filled out.' },
   { value: 'handout',   label: 'New-hire handouts',     note: 'Printed for every new hire, driver or not. Nothing to fill out.' },
   { value: 'hire',      label: 'At hire (once)',        note: 'Filled out when a driver starts. Keep for employment + 3 years.' },
   { value: 'current',   label: 'Kept current',          note: 'Redo each time a new DOT medical card comes in.' },
@@ -34,7 +35,7 @@ export type DqfForm = {
   group: FormGroup
   pages: number
   /** Who fills it out. */
-  who: 'Driver' | 'Office' | 'Driver + office' | ''
+  who: 'Driver' | 'Office' | 'Driver + office' | 'Employee' | 'Employee + office' | ''
   regulation: string | null
   note: string
   /** hr_requirement_types.name values this form belongs to — the form shows on those items in a driver's file. */
@@ -50,7 +51,32 @@ export const PACKET_FIRST_TIME_SLUG = 'new-hire-packet-first-time'
 /** The truck log guide every new hire gets (source: docs/dqf-forms/src/truck-log-guide.html, printed to PDF with Chrome). */
 export const TRUCK_LOG_GUIDE_SLUG = 'truck-log-guide'
 
+/** The company new-hire packet and its pieces (built by scripts/build-new-hire-packet.mts from docs/dqf-forms/src/new-hire). */
+export const COMPANY_PACKET_SLUG = 'company-new-hire-packet'
+
 export const DQF_FORMS: DqfForm[] = [
+  { slug: COMPANY_PACKET_SLUG, title: 'New Hire Packet (complete)', filename: 'RP - New Hire Packet.pdf', group: 'company', pages: 20, who: 'Employee + office', regulation: null,
+    note: 'Everything a new hire gets on day one: welcome and first-week steps, employee handbook, drug testing policy, direct deposit form, W-4, DOT physical guide, field procedures and the truck log guide. The new hire signs and returns the handbook and drug policy acknowledgments, the direct deposit form and page 1 of the W-4.',
+    types: [] },
+  { slug: 'employee-handbook', title: 'Employee Handbook', filename: 'RP - Employee Handbook.pdf', group: 'company', pages: 4, who: 'Employee', regulation: null,
+    note: 'Pay, time off, conduct and timekeeping. The last page is the acknowledgment the employee signs; it goes in the personnel file.',
+    types: [] },
+  { slug: 'drug-testing-policy', title: 'Workplace Drug Testing Policy', filename: 'RP - Workplace Drug Testing Policy.pdf', group: 'company', pages: 2, who: 'Employee', regulation: null,
+    note: 'When testing happens and what a positive test or a refusal means. Signed on page 2.',
+    types: [] },
+  { slug: 'direct-deposit', title: 'Direct Deposit Authorization', filename: 'RP - Direct Deposit Authorization.pdf', group: 'company', pages: 1, who: 'Employee + office', regulation: null,
+    note: 'Bank, routing and account number, with a voided check or deposit slip attached. Also used when someone changes banks.',
+    types: [] },
+  { slug: 'w4', title: 'Form W-4 (2026): Employee\'s Withholding Certificate', filename: 'IRS Form W-4 (2026).pdf', group: 'company', pages: 5, who: 'Employee', regulation: 'IRS',
+    note: 'The IRS form, unchanged. Page 1 comes back signed; pages 2 to 5 are instructions and worksheets the employee keeps.',
+    types: [] },
+  { slug: 'dot-physical-guide', title: 'Your DOT Physical (guide)', filename: 'RP - Your DOT Physical.pdf', group: 'company', pages: 1, who: '', regulation: null,
+    note: 'Where to go for the physical and drug screen, what to bring, what the exam covers and how to get ready. Nothing to fill out.',
+    types: [] },
+  { slug: 'field-procedures', title: 'Field Procedures (Construction)', filename: 'RP - Field Procedures.pdf', group: 'company', pages: 3, who: '', regulation: null,
+    note: 'Job ticket photos, truck log rules, fuel emails and PIN codes, receipts and vendor codes, trailers, spare trucks, shop tasks and tools. Nothing to fill out; it stays in the truck.',
+    types: [] },
+
   { slug: PACKET_EXPERIENCED_SLUG, title: 'New-hire packet: driver who has driven before and has a DOT card', filename: 'RP DOT - New-Hire Packet (Experienced Driver).pdf', group: 'packet', pages: 16, who: 'Driver + office', regulation: '49 CFR 391.51',
     note: 'For someone who drove a truck over 10,001 lbs for another company in the last 3 years. Instruction sheet, application, 7-day hours statement, driving record request, Safety Performance History (previous employers), road test, National Registry check for the card they already hold.',
     types: [] },

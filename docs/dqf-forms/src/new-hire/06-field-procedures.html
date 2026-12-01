@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RP - Field Procedures</title>
+<link rel="stylesheet" href="packet.css">
+<style>
+  @page { @top-right { content: "Field Procedures"; } } @page :first { @top-right { content: none; } }
+  body { font-size: 8.7pt; line-height: 1.32; }
+  h2 { margin: 8px 0 4px; padding: 4px 10px; font-size: 11.5pt; }
+  .note, .warn { padding: 5px 9px; margin: 5px 0; }
+  h3 { margin-top: 6px; }
+  .keep { break-inside: avoid; }
+  table.grid { font-size: 8.7pt; }
+  .fmt { border: 1.5px solid #0A1F44; border-radius: 6px; padding: 7px 10px 6px; margin: 6px 0; break-inside: avoid; }
+  .fmt .line { font-family: Menlo, Consolas, monospace; font-size: 12.5pt; font-weight: 700; text-align: center; margin-bottom: 6px; }
+  .fmt .line span { padding: 1px 5px; border-radius: 4px; }
+  .fmt .keys { display: flex; gap: 6px; font-size: 8.2pt; }
+  .fmt .keys div { flex: 1; padding: 3px 6px; border-radius: 4px; }
+  .fmt .keys b { display: block; font-size: 8.5pt; }
+  .a1 { background: #dfe6f5; } .a2 { background: #d9f0df; } .a3 { background: #fde6c8; } .a4 { background: #f3dcf0; } .a5 { background: #ffe0e0; }
+  table.codes td { padding: 2.4px 6px; white-space: nowrap; }
+  .abc { font-family: Menlo, Consolas, monospace; font-size: 8.4pt; line-height: 1.7; }
+  .abc span { display: inline-block; background: #eef1f6; border-radius: 3px; padding: 0 4px; margin: 0 2px 2px 0; }
+</style>
+</head>
+<body>
+
+<header class="lh">
+  <img src="../rp-logo-llc-navy.png" alt="Rappahannock Petroleum LLC">
+  <div class="t"><h1>Field Procedures</h1><div class="sub">Construction Department &nbsp;|&nbsp; Keep this in your truck &nbsp;|&nbsp; Rev. 12/01/2026</div></div>
+</header>
+
+<div class="lead"><b>Everything runs on email.</b> Tickets, time, fuel, receipts and shop problems each have their own address and their own subject-line format.
+This table is the cheat sheet; the details follow.</div>
+
+<table class="grid">
+  <tr><th style="width:21%">What</th><th style="width:25%">Send to</th><th style="width:26%">Subject line</th><th>Example</th></tr>
+  <tr><td><b>Job ticket photos</b></td><td class="mono">const.inv.rp@gmail.com</td><td>Work order # - store # - billable hours</td><td class="mono">79689776-33453-.75</td></tr>
+  <tr><td><b>Truck log</b> (your time)</td><td class="mono">const.log.rp@gmail.com</td><td>Date and your initials</td><td class="mono">06/27/24 SP</td></tr>
+  <tr><td><b>Fuel</b>, company truck</td><td class="mono">fuel.rp@gmail.com</td><td>Truck - mileage - gallons - oil level (- 1 if a quart was added)</td><td class="mono">J10-569825-14.308-1-1</td></tr>
+  <tr><td><b>Fuel</b>, anything else</td><td class="mono">fuel.rp@gmail.com</td><td>Test PIN code - site # or shop - gallons</td><td class="mono">600-34512-18.00</td></tr>
+  <tr><td><b>Receipts</b></td><td class="mono">const.receipt.rp@gmail.com</td><td>Amount, code, job or truck, what it was</td><td class="mono">5.24 TEC 11181 Fuses for crind</td></tr>
+  <tr><td><b>Trailer or spare truck</b> taken</td><td class="mono">etrailerlog@gmail.com</td><td colspan="2">Every time a trailer or spare truck leaves the lot</td></tr>
+  <tr><td><b>Broken, missing</b> or needs repair</td><td class="mono">eshoptasks@gmail.com</td><td colspan="2">One email per problem, sent right away</td></tr>
+</table>
+
+<h2><span class="n">1</span>Job tickets and paperwork photos</h2>
+<div class="cols">
+  <div>
+    <h3>Rappahannock job ticket (RJT)</h3>
+    <p>Place the parts tags on the <b>back</b> of the RJT, upside down, at the bottom. Fold the bottom copy up so the parts tags show at the top of the ticket. Take <b>one</b> picture.</p>
+    <h3>7-Eleven GERF form</h3>
+    <p>Take one picture of the GERF form. It is required at every 7-Eleven site.</p>
+  </div>
+  <div>
+    <h3>Taking a good picture</h3>
+    <ul>
+      <li>Turn the phone sideways (top to the left, bottom to the right). The camera button should be on the right side and the camera symbol should not be on its side.</li>
+      <li>Clear and readable, not blurry. Retake it if you need to.</li>
+    </ul>
+    <h3>Sending it</h3>
+    <p>Email the pictures to <span class="m">const.inv.rp@gmail.com</span>. Subject: work order number, store number, billable hours for the call, with dashes between: <span class="m">79689776-33453-.75</span></p>
+  </div>
+</div>
+
+<h2><span class="n">2</span>Electronic truck log (ETL)</h2>
+<p>Your truck log is your time clock. The full how-to, with real examples, is the <b>Truck Log: Clocking In and Out</b> guide at the back of this packet. The short version:</p>
+<ul>
+  <li><b>New email every day</b> to <span class="m">const.log.rp@gmail.com</span>. Subject = date and initials (<span class="m">06/27/24 SP</span>). Body = <span class="m">@ shop</span>. All times are in 24-hour format.</li>
+  <li><b>Reply to your own sent email</b> all day: <span class="m">L shop to 33339</span> when you leave, <span class="m">@ 33339</span> when you arrive. Always reply off the most recent message in your sent box.</li>
+  <li><b>Last message of the day</b> is your <b>EOD</b>: <span class="m">EOD 8:00-16:00-8 @ shop</span>. On Wednesday (end of the pay week) it is <b>EOW</b> with your week total: <span class="m">EOW 8:00-16:00-8 T=40</span>. Use <span class="m">T=</span> only on the EOW.</li>
+  <li><b>New truck log every day.</b> If you work more than one shift in a day, start a new truck log when the next shift starts.</li>
+</ul>
+<div class="cols">
+  <div>
+    <div class="note" style="margin-top:2px"><b>Working past midnight on Wednesday?</b> Stop your time at midnight and send your EOW. Then start a new truck log with Thursday's date and run it for the rest of the shift.</div>
+    <div class="note"><b>Not working Wednesday?</b> Forward the truck log from your last day worked, re-enter that day's EOD line as an EOW, and add <span class="m">T=</span> with your total for the week.
+    Example: last day was <span class="m">EOD 8:00-17:00-9</span>, so you send <span class="m">EOW 8:00-17:00-9 T=40</span>.</div>
+  </div>
+  <div>
+    <div class="warn" style="margin-top:2px"><b>30 minutes at the shop.</b> When you come in to turn in paperwork and parts, be organized enough to be done within 30 minutes. If you are there longer, say why in your "L shop to..." line:
+    <span class="m">L shop to 32240 gathering parts off of hill</span>. Check the time stamp on your <span class="m">@ shop</span> email before you leave.</div>
+    <div class="note"><b>Every morning before you leave home:</b> check your math on yesterday's time and fix any error then. If you got a reminder email from the office about your log, take care of it before you start your day.
+    Archiving everything except your EOD / EOW keeps your sent box clean.</div>
+  </div>
+</div>
+
+<h3>Changing trucks during the day</h3>
+<p>Breakdown, oil change, construction truck or spare truck: <b>each truck gets its own truck log.</b></p>
+<ul>
+  <li>End the log on the first truck where you leave it (<span class="m">@ shop</span>, or <span class="m">@ Rt. 66 mile marker 48 (truck pick up)</span>).</li>
+  <li>Start a new log on the second truck from that same spot (<span class="m">L shop</span>...), with the truck number, date and your initials, just like a morning start.</li>
+  <li>If you pick your regular truck back up later, <b>continue its log from earlier in the day</b> and run it to <span class="m">@ home</span>.</li>
+  <li>Your time equation (EOD / EOW) goes on the last entry of the truck you take home.</li>
+</ul>
+
+<h2><span class="n">3</span>Fuel</h2>
+<div class="cols">
+  <div>
+    <h3>At the pump</h3>
+    <ul>
+      <li><b>Your company truck:</b> use your assigned <b>truck PIN</b> (emailed to you), and only for that truck. Enter the real odometer mileage when the dispenser asks.</li>
+      <li><b>Anything else</b> (dispenser tests, gas cans, equipment, rentals): use your assigned <b>test PIN</b> (emailed to you) and the code from the table below.</li>
+      <li><b>Spare truck:</b> use your alternate PIN on the WEX fuel card and enter the spare truck's correct mileage.</li>
+    </ul>
+  </div>
+  <div>
+    <h3>After you fuel: email <span class="m" style="font-weight:400">fuel.rp@gmail.com</span></h3>
+    <p>Everything goes in the <b>subject line</b>, with dashes between. Leave the last <span class="m">-1</span> off unless you added a quart of oil.</p>
+    <div class="fmt" style="margin:4px 0">
+      <div class="line" style="font-size:11pt"><span class="a1">J10</span>-<span class="a2">569825</span>-<span class="a3">14.308</span>-<span class="a4">1</span>-<span class="a5">1</span></div>
+      <div class="keys"><div class="a1"><b>Truck</b></div><div class="a2"><b>Mileage</b></div><div class="a3"><b>Gallons</b></div><div class="a4"><b>Oil level</b></div><div class="a5"><b>Quart added</b></div></div>
+    </div>
+  </div>
+</div>
+<div class="cols keep">
+  <div>
+    <h3>Oil level: check it every time you fuel</h3>
+    <table class="grid codes">
+      <tr><th class="c">1</th><th class="c">3</th><th class="c">5</th><th class="c">7</th><th class="c">9</th></tr>
+      <tr><td class="c">Add line</td><td class="c">1/4</td><td class="c">1/2</td><td class="c">3/4</td><td class="c">Full line</td></tr>
+    </table>
+    <p>The number is where the oil sits between the <b>add</b> and <b>full</b> marks on the dipstick. When it reaches <b>add (1)</b>, add one quart. Do not add oil before it gets down to the add line.</p>
+  </div>
+  <div>
+    <h3>Truck numbers get a letter</h3>
+    <p>Put the letter of the alphabet that matches the truck number in front of it: truck 1 is <span class="m">A1</span>, truck 2 is <span class="m">B2</span>, truck 10 is <span class="m">J10</span>. Use this any time you write a truck number.</p>
+    <div class="abc"><span>A=1</span><span>B=2</span><span>C=3</span><span>D=4</span><span>E=5</span><span>F=6</span><span>G=7</span><span>H=8</span><span>I=9</span><span>J=10</span><span>K=11</span><span>L=12</span><span>M=13</span><span>N=14</span><span>O=15</span><span>P=16</span><span>Q=17</span><span>R=18</span><span>S=19</span><span>T=20</span><span>U=21</span><span>V=22</span><span>W=23</span><span>X=24</span><span>Y=25</span><span>Z=26</span></div>
+  </div>
+</div>
+
+<div class="sec">
+<h3>Test PIN codes (fuel that is not going in your company truck)</h3>
+<div class="cols">
+  <div>
+    <table class="grid codes">
+      <tr><th>What you fueled</th><th class="c" style="width:22%">Code</th></tr>
+      <tr><td>Dispenser test</td><td class="c mono"><b>100</b></td></tr>
+      <tr><td>Air compressor</td><td class="c mono"><b>201</b></td></tr>
+      <tr><td>Skid steer #1</td><td class="c mono"><b>301</b></td></tr>
+      <tr><td>Skid steer #2</td><td class="c mono"><b>302</b></td></tr>
+      <tr><td>Skid steer #3</td><td class="c mono"><b>303</b></td></tr>
+      <tr><td>Skid steer #4</td><td class="c mono"><b>304</b></td></tr>
+    </table>
+  </div>
+  <div>
+    <table class="grid codes">
+      <tr><th>What you fueled</th><th class="c" style="width:22%">Code</th></tr>
+      <tr><td>Concrete saw #1</td><td class="c mono"><b>401</b></td></tr>
+      <tr><td>Concrete saw #2</td><td class="c mono"><b>402</b></td></tr>
+      <tr><td>Concrete saw #3</td><td class="c mono"><b>403</b></td></tr>
+      <tr><td>Gas can</td><td class="c mono"><b>500</b></td></tr>
+      <tr><td>Rented equipment</td><td class="c mono"><b>600</b></td></tr>
+      <tr><td colspan="2" style="font-size:8.6pt">Not on the list, or not sure? Ask your supervisor before you fuel.</td></tr>
+    </table>
+  </div>
+</div>
+<p style="margin-bottom:0">Then email <span class="m">fuel.rp@gmail.com</span>, subject <b>code - site # or "shop" - gallons</b>: <span class="m">600-34512-18.00</span> &nbsp;or&nbsp; <span class="m">500-shop-5.0</span></p>
+</div>
+
+<h2><span class="n">4</span>Receipts and company cards</h2>
+<div class="warn"><b>Company credit cards are for work purchases only. No personal use.</b> Every purchase needs a receipt photo, sent the same day.</div>
+<p>Send a receipt for <b>every</b> purchase that belongs to Rappahannock Petroleum to <span class="m">const.receipt.rp@gmail.com</span>. That includes trip tickets for dumpsters and pump trucks (gravel / water), fuel that is not on a truck log, permits and certifications.
+Take the picture the same way you take a job ticket picture: sideways, clear, readable.</p>
+<div class="fmt">
+  <div class="line"><span class="a1">115.23</span> <span class="a2">ADV</span> <span class="a3">B2</span> <span class="a4">Spark plugs and air filter</span></div>
+  <div class="keys"><div class="a1"><b>Dollar amount</b></div><div class="a2"><b>Code</b>vendor or card, from the table</div><div class="a3"><b>Job, store or truck</b>what it was bought for</div><div class="a4"><b>What it was</b>short description</div></div>
+</div>
+<p>Put a space between each part. More examples: &nbsp;<span class="m">5.24 TEC 11181 Fuses for crind</span> &nbsp; <span class="m">28.95 TEC shop stock anchor bolts</span></p>
+
+<div class="sec">
+<h3>Vendor and card codes</h3>
+<div class="cols" style="gap:8px">
+  <div><table class="grid codes">
+    <tr><th>Vendor</th><th class="c" style="width:22%">Code</th></tr>
+    <tr><td>Action Concrete</td><td class="c mono">ANC</td></tr>
+    <tr><td>Advance Auto</td><td class="c mono">ADV</td></tr>
+    <tr><td>Battery Mart</td><td class="c mono">BTM</td></tr>
+    <tr><td>Beutener Tire</td><td class="c mono">BTD</td></tr>
+    <tr><td>Blue Ridge Auto Glass</td><td class="c mono">BAG</td></tr>
+    <tr><td>Car Quest</td><td class="c mono">CRQ</td></tr>
+  </table></div>
+  <div><table class="grid codes">
+    <tr><th>Vendor</th><th class="c" style="width:22%">Code</th></tr>
+    <tr><td>Clem's Garage</td><td class="c mono">CMG</td></tr>
+    <tr><td>Doyle's Equipment</td><td class="c mono">DYE</td></tr>
+    <tr><td>Electrical Equipment</td><td class="c mono">ELE</td></tr>
+    <tr><td>Fabritek</td><td class="c mono">FAB</td></tr>
+    <tr><td>Ferguson</td><td class="c mono">FER</td></tr>
+    <tr><td>Home Depot</td><td class="c mono">HDP</td></tr>
+  </table></div>
+  <div><table class="grid codes">
+    <tr><th>Vendor</th><th class="c" style="width:22%">Code</th></tr>
+    <tr><td>Interstate Truck</td><td class="c mono">IST</td></tr>
+    <tr><td>Lowe's</td><td class="c mono">LWS</td></tr>
+    <tr><td>Manual Check</td><td class="c mono">MCW</td></tr>
+    <tr><td>Midas</td><td class="c mono">MDS</td></tr>
+    <tr><td>Petro Supply</td><td class="c mono">PTS</td></tr>
+    <tr><td>Roberts Oxygen</td><td class="c mono">RBO</td></tr>
+  </table></div>
+  <div><table class="grid codes">
+    <tr><th>Vendor</th><th class="c" style="width:22%">Code</th></tr>
+    <tr><td>Shelly's Truck Caps</td><td class="c mono">STC</td></tr>
+    <tr><td>Shenandoah Ford</td><td class="c mono">SHF</td></tr>
+    <tr><td>Solenberger</td><td class="c mono">SOL</td></tr>
+    <tr><td>Source</td><td class="c mono">SNA</td></tr>
+    <tr><td>Spatco</td><td class="c mono">SPT</td></tr>
+    <tr class="tot"><td>Tech Card (Chase)</td><td class="c mono">TEC</td></tr>
+  </table></div>
+</div>
+</div>
+
+<div class="keep">
+<h2><span class="n">5</span>Trailers, spare trucks, shop tasks and tools</h2>
+<div class="cols">
+  <div>
+    <h3>Trailer log</h3>
+    <p>Any time a trailer or spare truck is taken from the lot, send an email to <span class="m">etrailerlog@gmail.com</span>.</p>
+    <h3>Spare trucks</h3>
+    <ul>
+      <li><b>Taking one:</b> check the oil and unplug the cord from the truck.</li>
+      <li><b>Bringing it back:</b> fuel it on the way in, make sure it is clean, and plug it back in.</li>
+      <li>Stop at the gas building and put cores in the gray bin. Add <span class="m">cores in gas building</span> to your <span class="m">@ shop</span> truck log entry.</li>
+    </ul>
+  </div>
+  <div>
+    <h3>Shop tasks</h3>
+    <p>Any maintenance problem with any equipment (vehicle, skid steer, tools) gets emailed <b>immediately</b> to <span class="m">eshoptasks@gmail.com</span>. <b>One email per problem.</b> Do not put several problems in one email.</p>
+    <h3>Tools</h3>
+    <p>Tools are the technician's responsibility once they are placed on a tech truck.</p>
+    <ul>
+      <li>Missing or broken on site? Email <span class="m">eshoptasks@gmail.com</span> <b>as soon as you notice</b>. If you do not report it right away, you are responsible for replacing the tool.</li>
+      <li>For <b>any</b> broken tool, bring the core to the office the next time you are in.</li>
+    </ul>
+  </div>
+</div>
+
+</div>
+<p style="margin-top:8px;font-size:8.4pt;color:#5a5f68">Procedures set by Starsky Dodson. Questions about any of this: ask Starsky or your foreman, or call the office at (540) 869-5033.</p>
+
+</body>
+</html>

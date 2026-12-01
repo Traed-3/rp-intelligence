@@ -2,7 +2,7 @@
 // The files are the ones on DQF & Certs → New Hire & Forms (lib/compliance-forms.ts); the button opens the same
 // address that page uses (/api/compliance/forms/<slug>), which checks DQF access again on its own.
 
-import { DQF_FORMS, FORM_GROUPS, PACKET_EXPERIENCED_SLUG, PACKET_FIRST_TIME_SLUG, TRUCK_LOG_GUIDE_SLUG, formBySlug, type DqfForm } from '@/lib/compliance-forms'
+import { COMPANY_PACKET_SLUG, DQF_FORMS, FORM_GROUPS, PACKET_EXPERIENCED_SLUG, PACKET_FIRST_TIME_SLUG, TRUCK_LOG_GUIDE_SLUG, formBySlug, type DqfForm } from '@/lib/compliance-forms'
 import { type ToolDef, out, str } from '../types'
 
 export const formHref = (slug: string) => `/api/compliance/forms/${slug}`
@@ -26,7 +26,7 @@ export const formTools: ToolDef[] = [
   {
     name: 'get_form', area: 'compliance',
     description: `Put a Print button under your answer for a blank RP form or a new-hire driver packet (the files on DQF & Certs → New Hire & Forms). Use when the person asks to print, open, get or pull up a form or packet. Up to 4 forms at once.
-NEW-HIRE DRIVER PACKET: there are two. "${PACKET_EXPERIENCED_SLUG}" is for someone who drove a truck over 10,001 lbs for another company in the last 3 years and has a DOT medical card; "${PACKET_FIRST_TIME_SLUG}" is for a first-time driver with no DOT card yet. If the person did not say which kind of driver, ask that one question first. Every new hire, driver or not, also gets "${TRUCK_LOG_GUIDE_SLUG}": add it when they ask for a new-hire packet.
+NEW-HIRE DRIVER PACKET: there are two. "${PACKET_EXPERIENCED_SLUG}" is for someone who drove a truck over 10,001 lbs for another company in the last 3 years and has a DOT medical card; "${PACKET_FIRST_TIME_SLUG}" is for a first-time driver with no DOT card yet. If the person did not say which kind of driver, ask that one question first. COMPANY NEW HIRE PACKET: "${COMPANY_PACKET_SLUG}" is the packet EVERY new hire gets, driver or not (welcome sheet, employee handbook, drug testing policy, direct deposit form, W-4, DOT physical guide, field procedures, truck log guide; 20 pages). Its pieces can be printed alone: "employee-handbook", "drug-testing-policy", "direct-deposit", "w4", "dot-physical-guide", "field-procedures", "${TRUCK_LOG_GUIDE_SLUG}". "New hire packet" with no word about a driver = the company packet; if the new hire will drive a company truck, offer the matching driver packet as well.
 Call with no form to list every form.`,
     input_schema: { type: 'object', properties: { forms: { type: 'array', items: { type: 'string' }, description: 'Form names from the list (e.g. "road-test"), or a few words of the title.' } } },
     async run(input, ctx) {

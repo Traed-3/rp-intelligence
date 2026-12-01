@@ -4,7 +4,7 @@ import { matchForms, formHref, formTools } from '@/lib/assistant/tools/forms'
 import { pickBox } from '@/lib/assistant/tools/mail'
 import { cleanCards } from '@/lib/assistant/cards'
 import { safeCardHref } from '@/lib/assistant/links'
-import { PACKET_EXPERIENCED_SLUG, PACKET_FIRST_TIME_SLUG, TRUCK_LOG_GUIDE_SLUG, DQF_FORMS } from '@/lib/compliance-forms'
+import { PACKET_EXPERIENCED_SLUG, PACKET_FIRST_TIME_SLUG, TRUCK_LOG_GUIDE_SLUG, DQF_FORMS, COMPANY_PACKET_SLUG } from '@/lib/compliance-forms'
 import type { AssistantCtx, ChatCard } from '@/lib/assistant/types'
 import type { BoxInfo } from '@/lib/rpmail/overview'
 
@@ -50,8 +50,12 @@ describe('forms to print', () => {
     expect(matchForms(PACKET_FIRST_TIME_SLUG).map(f => f.slug)).toEqual([PACKET_FIRST_TIME_SLUG])
     expect(matchForms('road test').map(f => f.slug)).toEqual(['road-test'])
     expect(matchForms('truck log').map(f => f.slug)).toEqual([TRUCK_LOG_GUIDE_SLUG])
-    // "new hire packet" alone is two different packets: the assistant has to ask which driver.
-    expect(matchForms('new hire packet').map(f => f.slug).sort()).toEqual([PACKET_EXPERIENCED_SLUG, PACKET_FIRST_TIME_SLUG].sort())
+    // "new hire packet" alone is three different packets (the company one and the two driver ones): by words alone it is
+    // never guessed. The tool's description tells the assistant which name to ask for.
+    expect(matchForms('new hire packet').map(f => f.slug).sort()).toEqual([COMPANY_PACKET_SLUG, PACKET_EXPERIENCED_SLUG, PACKET_FIRST_TIME_SLUG].sort())
+    expect(matchForms('new hire driver packet').map(f => f.slug).sort()).toEqual([PACKET_EXPERIENCED_SLUG, PACKET_FIRST_TIME_SLUG].sort())
+    expect(matchForms(COMPANY_PACKET_SLUG).map(f => f.slug)).toEqual([COMPANY_PACKET_SLUG])
+    expect(matchForms('handbook').map(f => f.slug)).toEqual(['employee-handbook'])
     expect(matchForms('')).toEqual([])
     expect(matchForms('no such form anywhere')).toEqual([])
   })
@@ -70,7 +74,7 @@ describe('forms to print', () => {
     const c2 = ctx()
     const vague = JSON.parse(await getForm.run({ forms: ['new hire packet'] }, c2))
     expect(vague.ready).toEqual([])
-    expect(vague.unclear[0].could_be).toHaveLength(2)
+    expect(vague.unclear[0].could_be).toHaveLength(3)
     expect(c2.cards).toEqual([])
   })
 

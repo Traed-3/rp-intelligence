@@ -510,6 +510,20 @@ module key `compliance`; roles owner/manager/construction_manager — `lib/compl
   It is NOT inside the driver packets (those are DOT forms only).
 - 2026-12-01: `/compliance/forms` has its own menu entry, **New Hire & Forms**, under Human Resources (lib/nav-items.ts), same
   access as DQF & Certs. The page title is "New hire packets and forms". The Forms button on the DQF home still goes there.
+- 2026-12-01: COMPANY NEW HIRE PACKET (Trae sent the 22-page paper packet: "recreate this, jazz it up, fix anything that needs
+  fixed, add it to rpintel"; the company is not all in the app yet, so the email-based procedures stay as they are). Group
+  `company` at the TOP of `/compliance/forms`, and the first button on Add employee. `company-new-hire-packet` (20 pages) =
+  cover + Start Here (clinic, PPE, paperwork to return, 24-hour clock, rounding, who to call), Employee Handbook (3 pages +
+  acknowledgment), Workplace Drug Testing Policy (ack on page 2), Direct Deposit Authorization (RP's own form; the paper one
+  was United Bank's), the IRS W-4 unchanged (5 pages), Your DOT Physical, Field Procedures (Construction, from Starsky's
+  8/17/26 sheet), then the truck log guide. Each piece is also its own download: `employee-handbook`, `drug-testing-policy`,
+  `direct-deposit`, `w4`, `dot-physical-guide`, `field-procedures`. Wording: docs/dqf-forms/src/new-hire/*.html (shared look
+  packet.css; page headers / "Page x of y" are CSS page-margin boxes, so it needs a current Chrome). Build:
+  `npx tsx scripts/build-new-hire-packet.mts`, then the upload script. Rebuild after the truck log guide changes. Every
+  January replace src/new-hire/irs-fw4.pdf from irs.gov and the "(2026)" in the catalog title. Fixed from the paper: the
+  rounding table's "7:23 - 7:37 = 6:30" (7:30), "Skidsteer # 3: 304" (#4), doubled acknowledgment pages, the unfinished
+  conflict-of-interest sentence, "mess clothing" (mesh), spelling. The handbook names both truck log addresses (construction
+  const.log.rp, everyone else rptrucklog). NOT in the packet (Trae has not asked): Form I-9 and a state withholding form.
 
 
 ---
