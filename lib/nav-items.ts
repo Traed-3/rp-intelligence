@@ -1,4 +1,4 @@
-import { LayoutDashboard, Truck, Wrench, ClipboardList, Users, BarChart3, Settings, Receipt, FileText, Home, HardHat, CalendarDays, Fuel, Package, ListChecks, ClipboardCheck, ShieldCheck, Search, LifeBuoy, Mail, GraduationCap, ScrollText, Clock, CalendarClock, Contact, type AppIcon } from '@/components/icons/solar'
+import { LayoutDashboard, Truck, Wrench, ClipboardList, Users, BarChart3, Settings, Receipt, FileText, Home, HardHat, CalendarDays, Fuel, Package, ListChecks, ClipboardCheck, ShieldCheck, Search, LifeBuoy, Mail, GraduationCap, ScrollText, Clock, CalendarClock, Contact, UserPlus, type AppIcon } from '@/components/icons/solar'
 import { canReadConstruction } from '@/lib/construction'
 import { canUseFieldSurveys, isSurveyOnly } from '@/lib/field-surveys'
 import { BILLING_READ_ROLES } from '@/lib/billing'
@@ -70,6 +70,8 @@ const navItems: NavItem[] = [
   // Human Resources: a heading that opens a list. Each page keeps its own rule for who may open it.
   item({ href: HR_KEY, label: 'Human Resources', short: 'HR', icon: Users, toggle: true, children: [
     item({ href: '/compliance', label: 'DQF & Certs', short: 'DQF', icon: ShieldCheck, compliance: true, module: 'compliance' }),
+    // New-hire packets, the truck log guide and the blank DOT forms (Trae, 12/01/26: its own entry under Human Resources).
+    item({ href: '/compliance/forms', label: 'New Hire & Forms', short: 'New Hire', icon: UserPlus, compliance: true, module: 'compliance' }),
     item({ href: '/reports/payroll', label: 'Payroll Hours', short: 'Payroll', icon: Clock, roles: PAYROLL_ROLES, module: 'reports_payroll' }),
     item({ href: '/time', label: 'Time Entries', short: 'Time', icon: CalendarClock, module: 'shop' }),
     // Everyone at the company in one searchable list (app/(app)/employees). Open to the office and manager roles.

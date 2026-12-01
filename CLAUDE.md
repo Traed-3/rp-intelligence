@@ -508,6 +508,8 @@ module key `compliance`; roles owner/manager/construction_manager — `lib/compl
   forward rounding. Source docs/dqf-forms/src/truck-log-guide.html (+ rp-logo-llc-navy.png); print it to
   docs/dqf-forms/truck-log-guide.pdf with Chrome headless (`--no-pdf-header-footer --print-to-pdf`), then run the upload script.
   It is NOT inside the driver packets (those are DOT forms only).
+- 2026-12-01: `/compliance/forms` has its own menu entry, **New Hire & Forms**, under Human Resources (lib/nav-items.ts), same
+  access as DQF & Certs. The page title is "New hire packets and forms". The Forms button on the DQF home still goes there.
 
 
 ---
