@@ -1,6 +1,9 @@
 /**
  * DQF Manager — blank RP-letterhead DOT forms people can download (DQF & Certs → Forms, and on each DQF item).
  *
+ * The two new-hire packets (group 'packet') are the forms a new driver needs behind a 2-page instruction sheet; rebuild
+ * them with scripts/build-dqf-packets.mts whenever one of the forms inside changes.
+ *
  * The PDFs live in the private `hr-compliance` bucket under `_forms/` (source copies: docs/dqf-forms/, uploaded with
  * scripts/upload-dqf-forms.mjs). `no-prior-dot-note` is not a stored file — it is generated (lib/compliance-note-pdf.tsx),
  * blank or filled in for one driver.
@@ -12,8 +15,9 @@ export const NO_PRIOR_DOT_SLUG = 'no-prior-dot-note'
 /** The requirement the "no previous DOT employer" check mark satisfies (hr_requirement_types.name). */
 export const SPH_TYPE_NAME = 'Safety Performance History (prior employers)'
 
-export type FormGroup = 'hire' | 'current' | 'annual' | 'office' | 'reference'
+export type FormGroup = 'packet' | 'hire' | 'current' | 'annual' | 'office' | 'reference'
 export const FORM_GROUPS: { value: FormGroup; label: string; note: string }[] = [
+  { value: 'packet',    label: 'New-hire packets',      note: 'One download for a new driver: an instruction sheet, then every form in the order it is filled out.' },
   { value: 'hire',      label: 'At hire (once)',        note: 'Filled out when a driver starts. Keep for employment + 3 years.' },
   { value: 'current',   label: 'Kept current',          note: 'Redo each time a new DOT medical card comes in.' },
   { value: 'annual',    label: 'Every 12 months',       note: 'The yearly driving-record check and review.' },
@@ -38,7 +42,18 @@ export type DqfForm = {
   generated?: boolean
 }
 
+/** The two new-hire packets (built by scripts/build-dqf-packets.mts from the single forms below). */
+export const PACKET_EXPERIENCED_SLUG = 'new-hire-packet-experienced'
+export const PACKET_FIRST_TIME_SLUG = 'new-hire-packet-first-time'
+
 export const DQF_FORMS: DqfForm[] = [
+  { slug: PACKET_EXPERIENCED_SLUG, title: 'New-hire packet: driver who has driven before and has a DOT card', filename: 'RP DOT - New-Hire Packet (Experienced Driver).pdf', group: 'packet', pages: 16, who: 'Driver + office', regulation: '49 CFR 391.51',
+    note: 'For someone who drove a truck over 10,001 lbs for another company in the last 3 years. Instruction sheet, application, 7-day hours statement, driving record request, Safety Performance History (previous employers), road test, National Registry check for the card they already hold.',
+    types: [] },
+  { slug: PACKET_FIRST_TIME_SLUG, title: 'New-hire packet: first-time driver (no DOT card yet)', filename: 'RP DOT - New-Hire Packet (First-Time Driver).pdf', group: 'packet', pages: 14, who: 'Driver + office', regulation: '49 CFR 391.51',
+    note: 'For someone who has never driven a truck over 10,001 lbs for work. Same as above, except the one-page "No Previous DOT Employer" note takes the place of the Safety Performance History, and the driver is sent for a DOT physical before driving.',
+    types: [] },
+
   { slug: 'application', title: "Driver's Application for Employment", filename: "RP DOT - Driver's Application for Employment.pdf", group: 'hire', pages: 3, who: 'Driver', regulation: '49 CFR 391.21',
     note: '3 years of addresses, licenses, driving experience, accidents/tickets and every employer. Signed by the driver. An Indeed or general job application does not count.',
     types: ["Driver's Application for Employment"] },

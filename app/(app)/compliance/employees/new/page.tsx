@@ -5,6 +5,8 @@ import { EmployeeForm } from '@/components/compliance/employee-form'
 import { createEmployee } from '../../actions'
 import { UserPlus } from '@/components/icons/solar'
 import { TitleIcon } from '@/components/ui/title-icon'
+import { Download } from 'lucide-react'
+import { PACKET_EXPERIENCED_SLUG, PACKET_FIRST_TIME_SLUG } from '@/lib/compliance-forms'
 
 export default async function NewEmployeePage() {
   const me = await requireCompliance()
@@ -14,6 +16,21 @@ export default async function NewEmployeePage() {
       <Link href="/compliance" className="text-sm text-gray-500 hover:text-gray-700">← DQF &amp; Certifications</Link>
       <h1 className="rp-title mt-2 mb-1"><TitleIcon icon={UserPlus} tone="info" />Add employee</h1>
       <p className="text-sm text-gray-500 mb-5">Tick “DOT driver” and the full Driver Qualification File checklist is added automatically. Certifications are added from their file page.</p>
+      <div className="rp-card p-4 mb-5">
+        <p className="text-sm font-semibold text-gray-900">Hiring a DOT driver? Print the new-hire packet first.</p>
+        <p className="text-xs text-gray-500 mt-0.5 mb-3">One PDF: an instruction sheet, then every form that driver has to fill out. Pick the one that fits.</p>
+        <div className="flex flex-col gap-2">
+          {[
+            { slug: PACKET_EXPERIENCED_SLUG, label: 'Has driven before and has a DOT card', pages: 16 },
+            { slug: PACKET_FIRST_TIME_SLUG, label: 'First-time driver, no DOT card yet', pages: 14 },
+          ].map(p => (
+            <a key={p.slug} href={`/api/compliance/forms/${p.slug}?download=1`} className="inline-flex items-center justify-between gap-3 px-3 py-2 rounded-lg border border-gray-300 bg-card text-sm font-semibold text-gray-700 hover:border-blue-300">
+              <span className="inline-flex items-center gap-2"><Download className="w-4 h-4" />{p.label}</span>
+              <span className="text-xs font-normal text-gray-400">{p.pages} pages</span>
+            </a>
+          ))}
+        </div>
+      </div>
       <div className="rp-card p-5">
         <EmployeeForm action={createEmployee} submitLabel="Add employee" />
       </div>
