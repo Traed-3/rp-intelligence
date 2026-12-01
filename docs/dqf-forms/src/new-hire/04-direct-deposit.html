@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RP - Direct Deposit Authorization</title>
+<link rel="stylesheet" href="packet.css">
+<style>
+  @page { @top-right { content: "Direct Deposit Authorization"; } } @page :first { @top-right { content: none; } }
+  body { font-size: 9.9pt; }
+  h2 { margin: 9px 0 4px; }
+  .office { margin-top: 8px; padding: 5px 12px; }
+  .auth { margin: 6px 0; padding: 7px 13px; }
+  .f { display: flex; gap: 18px; margin-top: 4px; }
+  .f > div { flex: 1; margin-top: 16px; border-top: 1px solid #1b1f27; padding-top: 3px; font-size: 8.3pt; color: #5a5f68; }
+  .f > div.sm { flex: .45; }
+  .pick { display: flex; gap: 26px; margin: 12px 0 2px; font-size: 10.4pt; }
+  .pick span:before { content: ""; display: inline-block; width: 12px; height: 12px; border: 1.5px solid #0A1F44; border-radius: 2px; margin-right: 7px; vertical-align: -1.5px; }
+  .auth { background: #f7f8fb; border: 1px solid #c3c9d4; border-radius: 6px; padding: 9px 13px; margin: 10px 0; }
+  .staple { border: 2px dashed #8b93a3; border-radius: 8px; height: 0.62in; break-inside: avoid; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #5a5f68; margin-top: 10px; text-align: center; font-size: 8.8pt; }
+  .staple b { font-size: 11.5pt; color: #0A1F44; letter-spacing: .6px; }
+  .check { display: flex; gap: 14px; align-items: center; margin-top: 10px; }
+  .check svg { flex: none; }
+</style>
+</head>
+<body>
+
+<header class="lh">
+  <img src="../rp-logo-llc-navy.png" alt="Rappahannock Petroleum LLC">
+  <div class="t"><h1>Direct Deposit Authorization</h1><div class="sub">Automatic payroll deposit (ACH credit) &nbsp;|&nbsp; Fill out and return to the office</div></div>
+</header>
+
+<div class="lead"><b>Get paid without a trip to the bank.</b> Fill in your account below, attach a voided check or a deposit slip, sign, and return this page. Your pay goes straight into your account every Friday.</div>
+
+<h2><span class="n">1</span>Employee</h2>
+<div class="f"><div>Employee name (as it appears on your account)</div><div class="sm">Phone</div></div>
+
+<h2><span class="n">2</span>Your bank account</h2>
+<div class="f"><div>Bank or credit union name</div><div>Branch / office</div></div>
+<div class="f"><div>City</div><div class="sm">State</div></div>
+<div class="f"><div>Routing number (9 digits)</div><div>Account number</div></div>
+<div class="pick"><b>Account type:</b><span>Checking</span><span>Savings</span></div>
+
+<div class="check">
+  <svg width="250" height="92" viewBox="0 0 250 92">
+    <rect x="1" y="1" width="248" height="90" rx="5" fill="#f7f8fb" stroke="#0A1F44" stroke-width="1.5"/>
+    <line x1="14" y1="22" x2="110" y2="22" stroke="#9aa3b2" stroke-width="2"/><line x1="14" y1="31" x2="86" y2="31" stroke="#9aa3b2" stroke-width="2"/>
+    <line x1="14" y1="52" x2="170" y2="52" stroke="#c3c9d4"/><rect x="186" y="42" width="50" height="14" fill="#fff" stroke="#c3c9d4"/>
+    <rect x="12" y="68" width="72" height="14" rx="3" fill="#fde6c8"/><rect x="92" y="68" width="88" height="14" rx="3" fill="#d9f0df"/>
+    <text x="48" y="78.5" font-family="Menlo,monospace" font-size="8.5" text-anchor="middle" fill="#1b1f27">&#9286;123456789&#9286;</text>
+    <text x="136" y="78.5" font-family="Menlo,monospace" font-size="8.5" text-anchor="middle" fill="#1b1f27">000123456789&#9288;</text>
+    <text x="210" y="78.5" font-family="Menlo,monospace" font-size="8.5" text-anchor="middle" fill="#5a5f68">1001</text>
+  </svg>
+  <div style="font-size:9.2pt">
+    <b>Where to find the numbers</b> (bottom of a check):<br>
+    <span style="background:#fde6c8;padding:0 5px;border-radius:3px">Routing number</span> is the first 9 digits on the left.<br>
+    <span style="background:#d9f0df;padding:0 5px;border-radius:3px">Account number</span> comes next. The last short number is the check number; leave it off.
+  </div>
+</div>
+
+<h2><span class="n">3</span>Authorization</h2>
+<div class="auth">
+  <p>I authorize <b>Rappahannock Petroleum, LLC</b> (the Company) and the financial institution named above to automatically deposit to the account indicated all net pay amounts payable to me by the Company.</p>
+  <p>If funds to which I am not legally entitled are deposited to my account, I authorize the Company to direct the financial institution to return those funds.</p>
+  <p style="margin-bottom:0">This authorization stays in effect until the Company has received written notice from me that I am ending or changing it, in time and in a manner that gives the Company and the financial institution a reasonable opportunity to act on it.</p>
+</div>
+<div class="f"><div>Employee signature</div><div class="sm">Date</div></div>
+
+<div class="staple"><b>ATTACH A VOIDED CHECK OR DEPOSIT SLIP HERE</b><span>Write VOID across the front of the check. A bank letter with your routing and account number also works.</span></div>
+
+<div class="office">
+  <b class="tag">Office use only</b><br>
+  Received: <span class="fill" style="min-width:90px"></span> &nbsp;&nbsp; Entered in payroll by: <span class="fill" style="min-width:150px"></span> &nbsp;&nbsp; First deposit date: <span class="fill" style="min-width:90px"></span>
+</div>
+
+</body>
+</html>
