@@ -1138,6 +1138,7 @@ time - maybe thru a manager", plus his own reminder at 7 PM Mon-Fri, plus two we
 - The player (components/training/training-player.tsx) blocks skipping ahead and speeding up until the video has been watched once, and reports progress every 10 s (`saveTrainingProgress`). The server is the real check: `nextFurthest` only lets the mark advance as fast as the clock, whatever the browser reports. `signTraining` refuses until `watched_at` is set; a signed row is never changed.
 - `/training/records` (TRAINING_OFFICE_ROLES) shows every active person against every video with the date and signature.
 - `review: true` on a video keeps it office-only until Trae approves it. Lockout / Tagout (slug `lockout-tagout`) was released to everyone 11/30/26 (Trae). Replacing a video with new content: bump `version` so everyone signs again.
+- Skid Steer Safety (slug `skid-steer`, 12/01/26) is built the same way from `~/Developer/skid-steer-training/build` (male ElevenLabs voice "Chris", set in its content.py). Keep the uploaded video.mp4 under 50 MB: larger uploads fail.
 - The LOTO video is built from `~/Developer/loto-training/build` (content.py = script, make_video.py; narration ElevenLabs). Source: RP's October 2026 Electrical Safety / LOTO presentation and the RP LOTO form.
 ---
 
