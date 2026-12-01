@@ -72,7 +72,8 @@ const navItems: NavItem[] = [
     item({ href: '/compliance', label: 'DQF & Certs', short: 'DQF', icon: ShieldCheck, compliance: true, module: 'compliance' }),
     item({ href: '/reports/payroll', label: 'Payroll Hours', short: 'Payroll', icon: Clock, roles: PAYROLL_ROLES, module: 'reports_payroll' }),
     item({ href: '/time', label: 'Time Entries', short: 'Time', icon: CalendarClock, module: 'shop' }),
-    item({ href: '/shop/employees', label: 'Employee Lookup', short: 'Employees', icon: Contact, roles: ['owner', 'manager', 'shop_manager'], module: 'shop' }),
+    // Everyone at the company in one searchable list (app/(app)/employees). Open to the office and manager roles.
+    item({ href: '/employees', label: 'Employee Lookup', short: 'Employees', icon: Contact }),
   ] }),
   // Company-wide calendar that overlays Maintenance and Construction items.
   item({ href: '/calendar', label: 'Calendar', icon: CalendarDays }),
