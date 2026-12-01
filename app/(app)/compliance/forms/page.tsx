@@ -19,10 +19,6 @@ export default async function DqfFormsPage() {
             Click a form to open it, or Download to save it. The same forms are on each item inside a driver&apos;s file.
           </p>
         </div>
-        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- file download from an API route, not a page */}
-        <a href="/api/compliance/forms/complete-form-set?download=1" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary text-sm font-semibold text-primary-foreground hover:bg-primary/90">
-          <Download className="w-4 h-4" />Download the whole set
-        </a>
       </div>
 
       {FORM_GROUPS.map(g => {
