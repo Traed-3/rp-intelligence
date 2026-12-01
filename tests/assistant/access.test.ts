@@ -105,7 +105,8 @@ describe('Ask RPS areas follow the page rules', () => {
 
   it('a module block in Settings → Users takes the area away', () => {
     const blocks: [string, AssistantArea][] = [['construction', 'construction'], ['service_dispatch', 'service'], ['billing', 'billing'],
-      ['inventory', 'inventory'], ['compliance', 'compliance'], ['maintenance', 'assets'], ['tickets', 'tickets'], ['shop', 'shop']]
+      ['inventory', 'inventory'], ['compliance', 'compliance'], ['maintenance', 'assets'], ['tickets', 'tickets'], ['shop', 'shop'],
+      ['reports_payroll', 'payroll'], ['shop', 'time']]
     for (const [module, area] of blocks) {
       expect(canUseArea(who('owner'), area)).toBe(true)
       expect(canUseArea(who('owner', { blockedModules: [module] }), area), `block ${module}`).toBe(false)

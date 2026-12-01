@@ -79,10 +79,10 @@ export function canUseArea(who: AssistantWho, area: AssistantArea): boolean {
     case 'plate':
       return roleMayVisit(role, '/my')
     case 'time':
-      return roleMayVisit(role, '/time')
+      return roleMayVisit(role, '/time') && !blocked(who, 'shop')   // /time belongs to the Shop & Time Clock module
     case 'payroll':
       // Same list the Payroll report checks before it shows anyone's hours.
-      return PAYROLL_ROLES.includes(role) && roleMayVisit(role, '/reports/payroll')
+      return PAYROLL_ROLES.includes(role) && roleMayVisit(role, '/reports/payroll') && !blocked(who, 'reports_payroll')
     case 'mail':
       return who.mail === true && roleMayVisit(role, '/rpmail')
   }
