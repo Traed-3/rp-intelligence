@@ -61,15 +61,22 @@ are set, so Ask RPS, emailing, receipt reading and mailbox sign-in are off. `CRO
 
 The demo deploys the branch set as **Production Branch** in the Vercel project (Settings -> Environments -> Production).
 
-- **Now:** `feat/demo-mode` = `main` + the demo-mode code. To update by hand: in a checkout of that branch run
-  `git fetch origin && git merge origin/main && git push` (resolve conflicts if any; there was one in 161 commits).
-- **Once the demo-mode code is merged into `main` (PR #227):** set the Production Branch to `main`. From then on every
+- **Now:** `feat/demo-mode` = `main` + the demo-mode code. A small job on the Work Mac (Mac Studio) checks every
+  30 minutes: when `main` has moved it merges `main` into `feat/demo-mode` and pushes, and Vercel builds the demo.
+  LaunchAgent `com.trae.rp-demo-sync`, script and log in `~/Library/Application Support/rp-demo-sync/` (`sync.sh`,
+  `sync.log`). It only runs while that Mac is on. If `main` ever stops merging cleanly it changes nothing, shows a
+  notification on the Mac and writes MERGE CONFLICT to the log; fix by hand in a checkout of the branch:
+  `git fetch origin && git merge origin/main`, resolve, `git push`.
+- **Once the demo-mode code is merged into `main` (PR #227):** set the Production Branch to `main`, change the project's Ignored Build Step
+  (it names `feat/demo-mode`) to name `main`, and remove the Mac job. From then on every
   push to `main` deploys the real app and the demo together, with nothing to sync. The demo code does nothing in the
   real app: it is all behind `NEXT_PUBLIC_DEMO_MODE=1`, which only the demo project has, and the two scripts above are
   only called by the demo project's Build Command.
 
 ### Turning it off
 
+- Pause the 30-minute sync: `touch ~/Library/Application\\ Support/rp-demo-sync/OFF` (delete the file to resume).
+  Remove it: `launchctl bootout gui/$(id -u)/com.trae.rp-demo-sync` and delete `~/Library/LaunchAgents/com.trae.rp-demo-sync.plist`.
 - Stop the demo updating: Vercel -> rp-intelligence-demo -> Settings -> Git -> turn off deployments for the production
   branch (or set Ignored Build Step to "Don't build anything"). The demo stays up on its last version.
 - Take the demo down: remove the `demo.rpintelligence.app` domain from that project.
