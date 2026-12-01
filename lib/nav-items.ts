@@ -1,4 +1,4 @@
-import { LayoutDashboard, Truck, Wrench, ClipboardList, Users, BarChart3, Settings, Receipt, FileText, Home, HardHat, CalendarDays, Fuel, Package, ListChecks, ClipboardCheck, ShieldCheck, Search, LifeBuoy, Mail, GraduationCap, ScrollText, Clock, CalendarClock, Contact, UserPlus, type AppIcon } from '@/components/icons/solar'
+import { LayoutDashboard, Truck, Wrench, ClipboardList, Users, BarChart3, Settings, Receipt, FileText, Home, HardHat, CalendarDays, Fuel, Package, ListChecks, ClipboardCheck, ShieldCheck, Search, LifeBuoy, Mail, GraduationCap, ScrollText, Clock, CalendarClock, Contact, FileCheck2, CalendarCheck, ChartColumn, UserPlus, type AppIcon } from '@/components/icons/solar'
 import { canReadConstruction } from '@/lib/construction'
 import { canUseFieldSurveys, isSurveyOnly } from '@/lib/field-surveys'
 import { BILLING_READ_ROLES } from '@/lib/billing'
@@ -59,6 +59,12 @@ const navItems: NavItem[] = [
   item({ href: '/construction', label: 'Construction', short: 'Build', icon: HardHat, construction: true, module: 'construction', children: [
     // Listed under Construction once Construction is opened. A person with billing but no Construction keeps it in the main list (see buildNav).
     item({ href: '/billing', label: 'Quotes & Invoices', short: 'Quotes', icon: FileText, billing: true, module: 'billing' }),
+    // Construction's own pages, one click from the menu (Trae, 12/1/26). Same pages as the tiles on the Construction hub.
+    item({ href: '/construction/permits', label: 'Permits', icon: FileCheck2, construction: true, module: 'construction' }),
+    item({ href: '/construction/vendors', label: 'Vendors', icon: Truck, construction: true, module: 'construction' }),
+    item({ href: '/construction/schedule', label: 'Schedule', icon: CalendarCheck, construction: true, module: 'construction' }),
+    item({ href: '/construction/jobs', label: 'Jobs', icon: ClipboardList, construction: true, module: 'construction' }),
+    item({ href: '/construction/reports', label: 'Reports', icon: ChartColumn, construction: true, module: 'construction' }),
   ] }),
   // Find any site by number, street, city or brand (Trae, 11/18/26: straight from the main menu, not only the Construction hub).
   item({ href: '/construction/sites', label: 'Site Lookup', short: 'Sites', icon: Search, construction: true, module: 'construction' }),
