@@ -315,6 +315,12 @@ export async function saveScheduleEntry(id: string | null, _state: ActionState, 
     notes:            str(formData.get('notes')),
   }
 
+  // A schedule entry may only point at one of this company's own jobs.
+  if (fields.job_id) {
+    const { data: own } = await admin.from('con_jobs').select('id').eq('id', fields.job_id).eq('company_id', profile.company_id).maybeSingle()
+    if (!own) return { error: 'That job was not found.' }
+  }
+
   if (id) {
     const { error } = await admin.from('con_schedule_entries').update(fields).eq('id', id).eq('company_id', profile.company_id)
     if (error) return { error: error.message }

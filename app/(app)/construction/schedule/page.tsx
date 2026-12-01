@@ -76,7 +76,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
     // Finished jobs are not in the open-jobs list above, so fetch the ones these entries point at.
     const missing = [...new Set(all.map(e => e.job_id).filter((id): id is string => !!id && !jobById.has(id)))]
     for (let i = 0; i < missing.length; i += 150) {
-      const { data } = await admin.from('con_jobs').select('id, site_number, work_order_number, stage, scope_of_work').in('id', missing.slice(i, i + 150))
+      const { data } = await admin.from('con_jobs').select('id, site_number, work_order_number, stage, scope_of_work').eq('company_id', company_id).in('id', missing.slice(i, i + 150))
       for (const j of (data ?? []) as Job[]) jobById.set(j.id, j)
     }
     const words = q.toLowerCase().split(/\s+/).filter(Boolean)
