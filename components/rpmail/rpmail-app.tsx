@@ -439,6 +439,19 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
     return all.map((b, i) => ({ b, i })).sort((x, y) => at(x.b.id) - at(y.b.id) || x.i - y.i).map(x => x.b)
   }, [st])
   const hidden = useMemo(() => new Set(st?.prefs?.hidden ?? []), [st])
+  // /rpmail?compose=<mailbox>: Ask RPS wrote a message and the person pressed "Edit in RPMail". The words are waiting in
+  // this browser as that mailbox's unsent new message, so opening a new message there shows them. Done once, then the
+  // address is tidied so a refresh does not open it again. Only for a mailbox this person can send from.
+  const handed = useRef(false)
+  useEffect(() => {
+    if (handed.current || !boxes.length) return
+    handed.current = true
+    const url = new URL(window.location.href), id = url.searchParams.get('compose')
+    if (!id) return
+    url.searchParams.delete('compose')
+    window.history.replaceState(null, '', url.pathname + url.search)
+    if (boxes.some(b => b.id === id && b.connected && b.can_send)) setCompose({ mode: 'new', mailbox: id })
+  }, [boxes])
   const moveBox = (id: string, by: number) => {
     const order = boxes.map(b => b.id), i = order.indexOf(id), j = i + by
     if (i < 0 || j < 0 || j >= order.length) return

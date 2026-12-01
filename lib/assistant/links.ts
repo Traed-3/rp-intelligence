@@ -17,3 +17,14 @@ export function safeAppPath(raw: string): string | null {
   const first = path.slice(1).split(/[/?]/)[0]
   return APP_SECTIONS.has(first) ? path : null
 }
+
+/**
+ * Where a button under an answer may point: a page inside the app, or one blank form (the same address the
+ * New Hire & Forms page uses). Cards are made by our own tools, but they are kept in the browser between pages,
+ * so the address is checked again before it is ever opened.
+ */
+export function safeCardHref(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null
+  if (/^\/api\/compliance\/forms\/[a-z0-9][a-z0-9-]{0,80}$/.test(raw)) return raw
+  return safeAppPath(raw)
+}

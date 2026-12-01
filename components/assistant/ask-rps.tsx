@@ -5,8 +5,11 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Sparkles, X, Send, FileText, RotateCcw } from 'lucide-react'
 import { safeAppPath } from '@/lib/assistant/links'
+import type { ChatCard } from '@/lib/assistant/types'
+import { ChatCards, cleanCards } from './chat-cards'
 
-type Msg = { role: 'user' | 'assistant'; content: string }
+/** `cards` = the buttons under an answer (a form to print, a message to send). The server only ever gets role + content. */
+type Msg = { role: 'user' | 'assistant'; content: string; cards?: ChatCard[] }
 
 const NAVY = 'var(--hero)'
 const STORE_KEY = 'askrps:chat'
@@ -20,6 +23,7 @@ function loadSaved(userId: string): { open: boolean; messages: Msg[] } {
     const v = JSON.parse(raw)
     if (v?.userId !== userId || !Array.isArray(v.messages)) return { open: false, messages: [] }
     const messages = v.messages.filter((m: any) => (m?.role === 'user' || m?.role === 'assistant') && typeof m.content === 'string')
+      .map((m: any): Msg => { const cards = m.role === 'assistant' ? cleanCards(m.cards) : []; return cards.length ? { role: m.role, content: m.content, cards } : { role: m.role, content: m.content } })
     return { open: !!v.open, messages }
   } catch { return { open: false, messages: [] } }
 }
@@ -76,10 +80,11 @@ export function AskRps({ suggestions, userId }: { suggestions: string[]; userId:
       const res = await fetch('/api/assistant', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: next, page: pathname }),
+        body: JSON.stringify({ messages: next.map(({ role, content }) => ({ role, content })), page: pathname }),
       })
       const data = await res.json().catch(() => ({}))
-      setMessages([...next, { role: 'assistant', content: data.reply ?? data.error ?? 'Something went wrong.' }])
+      const cards = cleanCards(data.cards)
+      setMessages([...next, { role: 'assistant', content: data.reply ?? data.error ?? 'Something went wrong.', ...(cards.length ? { cards } : {}) }])
     } catch {
       setMessages([...next, { role: 'assistant', content: 'Network error — please try again.' }])
     } finally {
@@ -102,6 +107,11 @@ export function AskRps({ suggestions, userId }: { suggestions: string[]; userId:
       setLoading(false)
     }
   }
+
+  // A card under answer `mi` changed. When a message was sent, the "Sent to ..." line is also written into the answer,
+  // so the next question carries it and Ask RPS knows that message went out.
+  const setCard = (mi: number, ci: number, card: ChatCard, note?: string) => setMessages(ms => ms.map((m, i) => i !== mi ? m
+    : { ...m, content: note ? `${m.content}\n\n(${note})` : m.content, cards: (m.cards ?? []).map((c, j) => (j === ci ? card : c)) }))
 
   // On a phone the chat covers the page, so following a link closes it.
   const closeOnPhone = () => { if (typeof window !== 'undefined' && window.innerWidth < 768) setOpen(false) }
@@ -142,7 +152,7 @@ export function AskRps({ suggestions, userId }: { suggestions: string[]; userId:
         </button>
         {messages.length === 0 && (
           <div className="text-sm text-gray-500 space-y-2">
-            <p>Ask me about anything in the app you can open: jobs, service calls, sites, parts, tickets, your plate, or how to do something. Try:</p>
+            <p>Ask me about anything in the app you can open: jobs, service calls, sites, parts, tickets, your plate, your hours, or how to do something. I can also get a form ready to print or write an email for you to send. Try:</p>
             <ul className="space-y-1.5">
               {suggestions.map((s) => (
                 <li key={s}>
@@ -153,10 +163,13 @@ export function AskRps({ suggestions, userId }: { suggestions: string[]; userId:
           </div>
         )}
         {messages.map((m, i) => (
-          <div key={i} className={m.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
+          <div key={i} className={m.role === 'user' ? 'flex justify-end' : 'flex flex-col items-start'}>
             <div className={`max-w-[88%] rounded-2xl px-3 py-2 text-sm whitespace-pre-wrap break-words ${m.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-card border border-gray-200 text-gray-800'}`}>
               {m.role === 'assistant' ? <AnswerText text={m.content} onNavigate={closeOnPhone} /> : m.content}
             </div>
+            {m.role === 'assistant' && m.cards?.length ? (
+              <ChatCards cards={m.cards} onChange={(ci, c) => setCard(i, ci, c)} onSent={(ci, c, note) => setCard(i, ci, c, note)} onNavigate={closeOnPhone} />
+            ) : null}
           </div>
         ))}
         {loading && (

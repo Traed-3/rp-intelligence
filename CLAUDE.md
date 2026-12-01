@@ -962,12 +962,13 @@ the shop. Trae, 11/24/26: "I want it to encompass the entire app."
 - RULE: Ask RPS may only look into a part of the app the person could open as a page. `lib/assistant/access.ts`
   `canUseArea(who, area)` copies each page's own check (roleMayVisit, module blocks from profile_module_blocks,
   canReadConstruction, BILLING_READ_ROLES, canReadCompliance + the DQF access list). Areas: assets, tickets, shop,
-  construction, sites, service, billing, inventory, compliance, expenses, calendar, plate. Techs / mechanics / shop never
+  construction, sites, service, billing, inventory, compliance, expenses, calendar, plate, time, payroll, mail. Techs / mechanics / shop never
   get billing, compliance or expenses, and never see sell prices or markups (`canSeeSellPrices`).
 - Tools live in lib/assistant/tools/*.ts (maintenance, construction, service, office, everyday), one `ToolDef` each with
   its `area`. `lib/assistant/registry.ts`: `toolsFor(ctx)` hands the model ONLY the person's tools, and `runTool` checks
   again before running (a refused tool never touches the database). Every query filters on company_id (admin client).
-- Changes are still only the four ticket changes (owner / manager / shop_manager, preview first, then confirm:true).
+- Changes are still only the four ticket changes (owner / manager / shop_manager, preview first, then confirm:true);
+  everything else it "does" is a button for the person to press (see DOING THINGS below).
 - What it knows about using the app: `lib/assistant/knowledge.ts` (one block per area; a person is only told about the
   parts they can open). WHEN A PAGE OR BUTTON IS ADDED OR RENAMED, UPDATE THE LINE THERE. New module = new area in
   access.ts + a tools file + a knowledge block + a row in tests/assistant/access.test.ts.
@@ -988,10 +989,31 @@ the shop. Trae, 11/24/26: "I want it to encompass the entire app."
   expenses imported during the outage got their vendor / receipt date / total note filled in from the reads. The receipt reader
   (lib/billing-inbox-sync.ts `preparePhoto`) now shrinks and re-saves photos as JPEG like the ticket reader, so a phone photo
   over 10 MB or a JPEG named .png no longer fails.
+- DOING THINGS (Trae, 12/1/26: "actually do things for me or the user - send an email in rpmail, tell me my total hours
+  last week, print out a new hire drivers packet"). RULE: ASK RPS NEVER PRINTS OR SENDS BY ITSELF. A tool may put a CARD
+  under the answer (`ctx.cards`, type `ChatCard` in lib/assistant/types.ts; the route returns `cards`, the chat keeps them
+  on the message in sessionStorage and re-checks them with `cleanCards` in lib/assistant/cards.ts / `safeCardHref` in
+  links.ts) and the PERSON presses the button. Cards are drawn by components/assistant/chat-cards.tsx.
+  - Hours (lib/assistant/tools/time.ts): `my_hours` (area `time` = whoever can open /time; own hours only) and
+    `payroll_hours` (area `payroll` = PAYROLL_ROLES; everyone or one named person). Same sums as the Payroll report
+    (`summarize`: closed shifts, Eastern days, `splitOvertime`). "this week / last week" = PAY week, Thu-Wed (`hoursRange`).
+  - Forms (tools/forms.ts): `get_form` (area compliance) -> an `open` card with Print for any form in `DQF_FORMS`, the two
+    new-hire packets included. Print fetches /api/compliance/forms/<slug> (which checks DQF access itself), loads the PDF
+    in a zero-size frame and calls the browser's print window; on a phone, or if that fails, Open shows it in a new tab.
+    A website cannot print with no print window. "New hire packet" with no driver type = the assistant asks which of the two.
+  - Email (tools/mail.ts): area `mail` = RPMail turned on for THAT PERSON (`AssistantWho.mail`, from rpmail_users.enabled).
+    `find_email_address` (staff logins + the person's own RPMail address book) and `write_email`, which runs RPMail's own
+    checks early (`cleanRecipients`, `pricingGuard`, `contentGuard`), picks the From mailbox (`pickBox`: the one named, else
+    prefs.default_from, else their own, else the first they can send from), adds a plain signature, and returns an `email`
+    card. Send -> "Send now" posts to /api/rpmail/send with `confirmed: true` from the browser, so `sendMail` re-runs every
+    check and writes the activity log. "Edit in RPMail" stores it as that mailbox's unsent new message (localStorage
+    `rpmail:draft:new:<mailbox>:new`, never over one already there) and opens /rpmail?compose=<mailbox> (rpmail-app.tsx).
+    New messages only: no replies, no attachments (those are done in RPMail). After a send the chat appends
+    "(Sent to ... from ...)" to the answer so the next question carries it.
+  - Tests: tests/assistant/actions.test.ts. A new tool that should DO something for the person: return a card, never act.
 - Still to do (plan agreed 11/24/26): (2) more changes with the same preview/confirm rule — add a My Plate to-do (own, or
   for someone when canAssignPlate), add a note to a job, post a daily update; never the master schedule or service-call
-  status. (3) Answers that type out as they come (streaming), voice input on the phone. (4) Hours / payroll questions for
-  owners and managers (Reports & Payroll area).
+  status. (3) Answers that type out as they come (streaming), voice input on the phone.
 
 ---
 

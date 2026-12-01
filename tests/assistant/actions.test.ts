@@ -1,0 +1,133 @@
+import { describe, it, expect } from 'vitest'
+import { hoursRange, summarize } from '@/lib/assistant/tools/time'
+import { matchForms, formHref, formTools } from '@/lib/assistant/tools/forms'
+import { pickBox } from '@/lib/assistant/tools/mail'
+import { cleanCards } from '@/lib/assistant/cards'
+import { safeCardHref } from '@/lib/assistant/links'
+import { PACKET_EXPERIENCED_SLUG, PACKET_FIRST_TIME_SLUG, TRUCK_LOG_GUIDE_SLUG, DQF_FORMS } from '@/lib/compliance-forms'
+import type { AssistantCtx, ChatCard } from '@/lib/assistant/types'
+import type { BoxInfo } from '@/lib/rpmail/overview'
+
+// The things Ask RPS can do beyond looking up: add up hours, hand over a form to print, write an email to send.
+
+describe('hours', () => {
+  it('"last week" is the last PAY week, Thursday through Wednesday', () => {
+    // Tuesday 12/1/2026: this pay week is Thu 11/26 - Wed 12/2, last pay week Thu 11/19 - Wed 11/25.
+    expect(hoursRange({}, '2026-12-01')).toMatchObject({ start: '2026-11-26', end: '2026-12-02' })
+    expect(hoursRange({ period: 'last_week' }, '2026-12-01')).toMatchObject({ start: '2026-11-19', end: '2026-11-25' })
+    // On a Thursday a new pay week has just started.
+    expect(hoursRange({ period: 'last_week' }, '2026-12-03')).toMatchObject({ start: '2026-11-26', end: '2026-12-02' })
+    expect(hoursRange({ period: 'yesterday' }, '2026-12-01')).toMatchObject({ start: '2026-11-30', end: '2026-11-30' })
+  })
+
+  it('a typed range wins, is kept in order and to 62 days', () => {
+    expect(hoursRange({ from: '2026-11-01', to: '2026-11-15', period: 'last_week' }, '2026-12-01')).toMatchObject({ start: '2026-11-01', end: '2026-11-15' })
+    expect(hoursRange({ from: '2026-11-10', to: '2026-11-01' }, '2026-12-01')).toMatchObject({ start: '2026-11-10', end: '2026-11-10' })
+    expect(hoursRange({ from: '2026-01-01', to: '2026-12-31' }, '2026-12-01')).toMatchObject({ start: '2026-01-01', end: '2026-03-03' })
+    expect(hoursRange({ from: 'last tuesday' }, '2026-12-01')).toMatchObject({ start: '2026-11-26' })
+  })
+
+  const shift = (day: string, mins: number, extra: Record<string, unknown> = {}) => ({
+    profile_id: 'p1', clock_in: `${day}T12:00:00Z`, clock_out: `${day}T22:00:00Z`, total_minutes: mins, break_minutes: 0,
+    is_approved: false, needs_review: false, review_reason: null, fix_requested_at: null, store_number: null, con_jobs: { site_number: '34006' }, ...extra,
+  })
+
+  it('adds up like the Payroll report: overtime past 40 hours in a pay week, open and held days left out', () => {
+    const week = ['2026-11-19', '2026-11-20', '2026-11-23', '2026-11-24', '2026-11-25'].map(d => shift(d, 9 * 60))
+    const s = summarize([...week, shift('2026-11-21', 0, { needs_review: true, review_reason: 'typed hours do not match the times' }), shift('2026-11-22', 600, { clock_out: null })])
+    expect(s.total_hours).toBe('45.00')
+    expect(s.regular_hours).toBe('40.00')
+    expect(s.overtime_hours).toBe('5.00')
+    expect(s.pay_weeks).toEqual([{ thursday: '2026-11-19', wednesday: '2026-11-25', hours: '45.00', overtime: '5.00' }])
+    expect(s.not_final).toBe(2)
+    expect(s.days[0]).toMatchObject({ day: '2026-11-19', in: '7:00 AM', out: '5:00 PM', hours: '9.00', site: '34006' })
+    expect(s.days.find(d => d.day === '2026-11-22')).toMatchObject({ still_open: true, hours: null })
+  })
+})
+
+describe('forms to print', () => {
+  it('finds a form by its name or by a few words of the title', () => {
+    expect(matchForms(PACKET_FIRST_TIME_SLUG).map(f => f.slug)).toEqual([PACKET_FIRST_TIME_SLUG])
+    expect(matchForms('road test').map(f => f.slug)).toEqual(['road-test'])
+    expect(matchForms('truck log').map(f => f.slug)).toEqual([TRUCK_LOG_GUIDE_SLUG])
+    // "new hire packet" alone is two different packets: the assistant has to ask which driver.
+    expect(matchForms('new hire packet').map(f => f.slug).sort()).toEqual([PACKET_EXPERIENCED_SLUG, PACKET_FIRST_TIME_SLUG].sort())
+    expect(matchForms('')).toEqual([])
+    expect(matchForms('no such form anywhere')).toEqual([])
+  })
+
+  const ctx = () => ({ cards: [] as ChatCard[] }) as unknown as AssistantCtx
+  const getForm = formTools.find(t => t.name === 'get_form')!
+
+  it('a clear ask puts one Print button per form under the answer; an unclear one puts none', async () => {
+    const c = ctx()
+    const res = JSON.parse(await getForm.run({ forms: [PACKET_EXPERIENCED_SLUG, TRUCK_LOG_GUIDE_SLUG, PACKET_EXPERIENCED_SLUG] }, c))
+    expect(res.ready.map((r: { form: string }) => r.form)).toEqual([PACKET_EXPERIENCED_SLUG, TRUCK_LOG_GUIDE_SLUG, PACKET_EXPERIENCED_SLUG])
+    expect(c.cards).toEqual([
+      expect.objectContaining({ kind: 'open', print: true, href: formHref(PACKET_EXPERIENCED_SLUG) }),
+      expect.objectContaining({ kind: 'open', print: true, href: formHref(TRUCK_LOG_GUIDE_SLUG) }),
+    ])
+    const c2 = ctx()
+    const vague = JSON.parse(await getForm.run({ forms: ['new hire packet'] }, c2))
+    expect(vague.ready).toEqual([])
+    expect(vague.unclear[0].could_be).toHaveLength(2)
+    expect(c2.cards).toEqual([])
+  })
+
+  it('with nothing asked for it lists every form and shows no button', async () => {
+    const c = ctx()
+    expect(JSON.parse(await getForm.run({}, c)).forms).toHaveLength(DQF_FORMS.length)
+    expect(c.cards).toEqual([])
+  })
+
+  it('every form button points at an address the chat box will open', () => {
+    for (const f of DQF_FORMS) expect(safeCardHref(formHref(f.slug)), f.slug).toBe(formHref(f.slug))
+  })
+})
+
+describe('which mailbox an email goes from', () => {
+  const box = (id: string, name: string, address: string, kind: 'personal' | 'shared' = 'shared') => ({ id, name, address, kind, connected: true, can_send: true }) as BoxInfo
+  const boxes = [box('b-shared', 'Construction Department', 'econstruction.rp@gmail.com'), box('b-own', 'Pat Smith', 'psmith.rp@gmail.com', 'personal'), box('b-inv', 'Construction Invoices', 'const.inv.rp@gmail.com')]
+
+  it('their default, else their own mailbox, else the first', () => {
+    expect(pickBox(boxes, '', 'b-inv')).toMatchObject({ id: 'b-inv' })
+    expect(pickBox(boxes, '', null)).toMatchObject({ id: 'b-own' })
+    expect(pickBox(boxes, '', 'gone')).toMatchObject({ id: 'b-own' })
+    expect(pickBox([boxes[0]], '', null)).toMatchObject({ id: 'b-shared' })
+    expect(pickBox([], '', null)).toBeNull()
+  })
+
+  it('a named mailbox must match exactly one, or the assistant asks', () => {
+    expect(pickBox(boxes, 'econstruction.rp@gmail.com', 'b-own')).toMatchObject({ id: 'b-shared' })
+    expect(pickBox(boxes, 'invoices', null)).toMatchObject({ id: 'b-inv' })
+    expect(pickBox(boxes, 'construction', null)).toBe('unclear')
+    expect(pickBox(boxes, 'someone.else@gmail.com', null)).toBe('unclear')
+  })
+})
+
+describe('cards kept in the chat', () => {
+  const email = { kind: 'email', mailbox: '00000000-0000-0000-0000-00000000000a', from: 'Pat <p@x.com>', to: 'a@b.com', cc: '', subject: 'Hi', body: 'Hello', card: false }
+
+  it('keeps the two kinds it knows and nothing else', () => {
+    const cards = cleanCards([
+      { kind: 'open', label: 'Road test', href: '/api/compliance/forms/road-test', print: true },
+      email,
+      { kind: 'open', label: 'Bad', href: 'https://evil.example/x' },
+      { kind: 'open', label: 'Bad', href: '/api/rpmail/send' },
+      { ...email, mailbox: 'not-an-id' },
+      { kind: 'run', script: 'x' },
+      null,
+    ])
+    expect(cards.map(c => c.kind)).toEqual(['open', 'email'])
+    expect(cleanCards('nope')).toEqual([])
+    expect(cleanCards(Array.from({ length: 20 }, () => email))).toHaveLength(6)
+  })
+
+  it('a button only opens a page in the app or one blank form', () => {
+    for (const ok of ['/api/compliance/forms/new-hire-packet-first-time', '/time', '/reports/payroll?period=custom&start=2026-11-19&end=2026-11-25', '/rpmail'])
+      expect(safeCardHref(ok), ok).toBe(ok)
+    for (const bad of ['/api/compliance/forms/../documents/x', '/api/compliance/forms/a?employee=1', '/api/compliance/documents/abc', '/api/rpmail/send', '/api/assistant',
+      '//evil.example', 'https://evil.example', 'javascript:alert(1)', '/api/compliance/forms/', 42, null])
+      expect(safeCardHref(bad), String(bad)).toBeNull()
+  })
+})
