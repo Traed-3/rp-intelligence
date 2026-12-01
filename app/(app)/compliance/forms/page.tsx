@@ -14,7 +14,7 @@ export default async function DqfFormsPage() {
         <div>
           <h1 className="inline-flex items-center gap-2.5 text-2xl font-bold text-gray-900 tracking-tight"><FileDown className="w-6 h-6 text-blue-600" />New hire packets and forms</h1>
           <p className="text-sm text-gray-500 mt-0.5 max-w-2xl">
-            Every new hire gets the company New Hire Packet at the top: handbook, drug testing policy, direct deposit, W-4 and how we work.
+            Every new hire gets the company New Hire Packet at the top: handbook, drug testing policy, direct deposit, W-4, VA-4, I-9 and how we work.
             Hiring a driver? Add a driver packet: it has an instruction sheet and every DOT form that driver needs.
             Under the packets is the truck log guide, then the same blank DOT forms one at a time, in the order the requirements sheet lists them.
             Click a form to open it, or Download to save it. The same forms are on each item inside a driver&apos;s file.

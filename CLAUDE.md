@@ -512,7 +512,7 @@ module key `compliance`; roles owner/manager/construction_manager — `lib/compl
   access as DQF & Certs. The page title is "New hire packets and forms". The Forms button on the DQF home still goes there.
 - 2026-12-01: COMPANY NEW HIRE PACKET (Trae sent the 22-page paper packet: "recreate this, jazz it up, fix anything that needs
   fixed, add it to rpintel"; the company is not all in the app yet, so the email-based procedures stay as they are). Group
-  `company` at the TOP of `/compliance/forms`, and the first button on Add employee. `company-new-hire-packet` (20 pages) =
+  `company` at the TOP of `/compliance/forms`, and the first button on Add employee. `company-new-hire-packet` (24 pages since the I-9 / VA-4 add below) =
   cover + Start Here (clinic, PPE, paperwork to return, 24-hour clock, rounding, who to call), Employee Handbook (3 pages +
   acknowledgment), Workplace Drug Testing Policy (ack on page 2), Direct Deposit Authorization (RP's own form; the paper one
   was United Bank's), the IRS W-4 unchanged (5 pages), Your DOT Physical, Field Procedures (Construction, from Starsky's
@@ -523,7 +523,10 @@ module key `compliance`; roles owner/manager/construction_manager — `lib/compl
   January replace src/new-hire/irs-fw4.pdf from irs.gov and the "(2026)" in the catalog title. Fixed from the paper: the
   rounding table's "7:23 - 7:37 = 6:30" (7:30), "Skidsteer # 3: 304" (#4), doubled acknowledgment pages, the unfinished
   conflict-of-interest sentence, "mess clothing" (mesh), spelling. The handbook names both truck log addresses (construction
-  const.log.rp, everyone else rptrucklog). NOT in the packet (Trae has not asked): Form I-9 and a state withholding form.
+  const.log.rp, everyone else rptrucklog). Same day, Trae: "Yes, add both" -> Virginia Form VA-4 (`va4`, 2 pages, src/new-hire/va-4.pdf from tax.virginia.gov) and
+  USCIS Form I-9 (`i9`, 4 pages, src/new-hire/uscis-i-9.pdf; the packet carries only pages 1-2 via `first: 2` in the build
+  script; edition expires 05/31/2027) sit after the W-4 as sections 6 and 7; DOT physical / field procedures / truck log are
+  now 8 / 9 / 10. No WV or MD withholding form in the packet (the cover says to ask the office).
 
 
 ---
