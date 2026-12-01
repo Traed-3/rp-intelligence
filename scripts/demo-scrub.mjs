@@ -51,6 +51,12 @@ const RULES = [
   [/225 Ritter (Road|Rd\.?)/gi, '100 Demo Way'], [/Ritter (Road|Rd\.?)/gi, 'Demo Way'],
   [/Winchester/g, 'Maple Hill'], [/WINCHESTER/g, 'MAPLE HILL'], [/\b22602\b/g, '22000'],
   [/\(?540\)?[ -]869-5033/g, '(555) 010-1000'], [/\(?540\)?[ -]869-5406/g, '(555) 010-1001'],
+  // real customers and what they are charged -> the demo's fictional customers and its one sample rate card
+  [/7-Eleven \$78\.50 · Global \$82\.50 · Sunoco \$80 · Independent \$95/g, 'Labor, trip and markup rates by customer'],
+  [/\{ labor: [\d.]+, trip: [\d.]+ \}/g, '{ labor: 115, trip: 95 }'],
+  [/(brand: '[^']+',\s*rate: )[\d.]+/g, '$1115'],
+  [/7-Eleven/g, 'QuickStop'], [/7-ELEVEN/g, 'QUICKSTOP'], [/7-eleven/g, 'quickstop'],
+  [/\bWawa\b/g, 'Valley'], [/\bWAWA\b/g, 'VALLEY'], [/\bSunoco\b/g, 'Hilltop'], [/\bSUNOCO\b/g, 'HILLTOP'],
   // any real mailbox typed into the code (Gmail, Proton, mail.com) -> a made-up demo address, the same one every time
   [/\b([A-Za-z0-9][A-Za-z0-9._+-]*)@(gmail\.com|proton\.me|protonmail\.com|mail\.com|icloud\.com)\b/g, (_m, local) => fakeEmail(local)],
   ...PEOPLE.map(([real, demo]) => [new RegExp(real.replace(/ /g, '\\s+'), 'g'), demo]),
@@ -61,6 +67,9 @@ const RULES = [
 
 // Checked (ignoring upper/lower case) after the rewrite. Anything left fails the build.
 const MUST_BE_GONE = /rappahannock|ritter r(oa)?d|869-5033|869-5406|starsky|dodson|proton\.me|[a-z0-9]\.rp@gmail\.com|tony baker|wilmoth|yatsko/i
+
+// Same, but exact capitals only: lower-case 'wawa' / 'sunoco' live on in code that reads incoming paperwork.
+const MUST_BE_GONE_EXACT = /7-Eleven|\bWawa\b|\bSunoco\b|78\.50|labor: 78\b/
 
 function* walk(p) {
   const full = join(ROOT, p)
@@ -84,7 +93,7 @@ for (const dir of DIRS) for (const file of walk(dir)) {
     hits += before.split('\n').filter((l, i) => l !== after.split('\n')[i]).length
     if (!check) writeFileSync(join(ROOT, file), after)
   }
-  after.split('\n').forEach((line, i) => { if (MUST_BE_GONE.test(line)) left.push(`${file}:${i + 1}: ${line.trim().slice(0, 140)}`) })
+  after.split('\n').forEach((line, i) => { if (MUST_BE_GONE.test(line) || MUST_BE_GONE_EXACT.test(line)) left.push(`${file}:${i + 1}: ${line.trim().slice(0, 140)}`) })
 }
 
 console.log(`demo-scrub: ${check ? 'would rewrite' : 'rewrote'} about ${hits} line(s) in ${changed} file(s).`)
