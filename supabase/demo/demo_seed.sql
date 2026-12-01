@@ -394,7 +394,7 @@ begin
   -- the insert trigger stamps the first stage at "now"; move it back to when the job came in
   update con_job_stage_history h set changed_at = j.created_at, changed_by = casey, changed_by_name = 'Casey Whitfield'
     from con_jobs j where h.job_id = j.id and h.from_stage is null;
-  update con_job_stage_history set changed_at = least(changed_at, now() - interval '1 hour');
+  update con_job_stage_history set changed_at = least(changed_at, now() - interval '1 hour') where true;
 
   -- schedule: next 10 workdays + last 5
   for i in -5..12 loop
@@ -675,6 +675,74 @@ begin
   values (c, now() - interval '1 day', now(),
     E'Daily summary\n\n• 8 service calls dispatched, 5 completed, 2 need a return trip.\n• Construction: 2 jobs in progress (#1204 dispensers, VTP-9 island repair), 2 scheduled this week.\n• Shop: S-104 brakes in progress, E-502 hydraulic leak in progress, C-204 tagged unsafe.\n• 1 DQF item expired (medical card), 2 expiring within 30 days.\n• 2 invoices sent, 1 overdue.',
     null, 'cron', now() - interval '2 hours');
+
+  -- 11. features added after the first demo build (forms, job tickets, training, time fixes) ------
+  insert into twistlok_surveys (company_id, site_number, store_name, site_address, sump_id, sump_type, dim_a, dim_b, dim_c, dim_d, dim_e,
+    survey_by, survey_date, notes, contact_name, contact_address, contact_city, contact_state, contact_zip, contact_phone, contact_email,
+    status, completed_at, created_by) values
+    (c, site_nums[1], site_brand[1] || ' #' || site_nums[1], site_addr[1] || ', ' || site_city[1], 'STP 1 - Regular', 'fiberglass', '42', '9 1/2', '14', '36', '36 1/4',
+      'Blake Harper', d0 - 6, 'Riser in good shape. Lid gasket worn.', 'Blake Harper', '100 Demo Way', 'Maple Hill', 'VA', '22000', '(555) 010-1014', 'blake.harper@demo.rpintelligence.app',
+      'complete', now() - interval '6 days', blake),
+    (c, site_nums[1], site_brand[1] || ' #' || site_nums[1], site_addr[1] || ', ' || site_city[1], 'STP 2 - Premium', 'fiberglass', '42', '10', '14 1/2', '36', '35 3/4',
+      'Blake Harper', d0 - 6, null, 'Blake Harper', '100 Demo Way', 'Maple Hill', 'VA', '22000', '(555) 010-1014', 'blake.harper@demo.rpintelligence.app',
+      'complete', now() - interval '6 days', blake),
+    (c, site_nums[4], site_brand[4] || ' #' || site_nums[4], site_addr[4] || ', ' || site_city[4], 'STP 1 - Diesel', 'plastic', '36', '8', null, null, null,
+      'Quinn Foster', d0 - 1, 'Could not reach the sump opening, water in the sump. Going back after pump-out.', 'Quinn Foster', '100 Demo Way', 'Maple Hill', 'VA', '22000', '(555) 010-1013', 'quinn.foster@demo.rpintelligence.app',
+      'draft', null, quinn);
+
+  insert into droptube_installs (company_id, site_number, store_name, site_address, tank_label, brand, model, install_date, installed_by,
+    dim_a, total_gallons, ullage_gallons, dim_b, checks, notes, status, completed_at, created_by) values
+    (c, site_nums[2], site_brand[2] || ' #' || site_nums[2], site_addr[2] || ', ' || site_city[2], 'Tank 1 - Regular 12K', 'opw', '71SO', d0 - 9, 'Devon Price',
+      '98 1/2', '12044', '11200', '84', '{"valve_b": true, "seal_a": true, "bottom_gap": true}'::jsonb, 'Old tube cut out, new tube set 6 in. off the bottom.', 'complete', now() - interval '9 days', devon),
+    (c, site_nums[2], site_brand[2] || ' #' || site_nums[2], site_addr[2] || ', ' || site_city[2], 'Tank 2 - Diesel 8K', 'defender', null, d0 - 2, 'Devon Price',
+      '96', '8000', '7440', null, '{"valve_b": true}'::jsonb, null, 'draft', null, devon);
+
+  insert into jsa_forms (company_id, site_number, store_name, site_address, jsa_date, prepared_by, work_description, templates, extra, notes, crew, status, completed_at, created_by) values
+    (c, site_nums[3], site_brand[3] || ' #' || site_nums[3], site_addr[3] || ', ' || site_city[3], d0, 'Blake Harper', 'Break out island 2, set new dispenser sump, backfill.',
+      array['001','002','003','006'], '[{"task":"Work beside open drive lane","hazard":"Struck by customer traffic","control":"Cones and barricade tape, spotter while the saw runs"}]'::jsonb,
+      'Store stays open. Keep the lane to pumps 1-4 clear.', '[]'::jsonb, 'draft', null, blake),
+    (c, site_nums[5], site_brand[5] || ' #' || site_nums[5], site_addr[5] || ', ' || site_city[5], d0 - 3, 'Casey Whitfield', 'Dispenser swap, pumps 5 and 6.',
+      array['001','014','015'], '[]'::jsonb, null,
+      jsonb_build_array(
+        jsonb_build_object('name','Blake Harper','signature','data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==','signed_at', now() - interval '3 days'),
+        jsonb_build_object('name','Quinn Foster','signature','data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==','signed_at', now() - interval '3 days'),
+        jsonb_build_object('name','Devon Price','signature','data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==','signed_at', now() - interval '3 days')),
+      'complete', now() - interval '3 days', casey);
+
+  insert into job_tickets (company_id, ticket_date, job_id, job_label, customer, location, work_performed, crew, materials, notes,
+    tech_name, tech_signature, tech_signed_at, manager_name, manager_title, manager_signature, manager_signed_at, manager_profile_id, status, submitted_at, created_by) values
+    (c, d0 - 2, job_ids[7], site_brand[3] || ' #' || site_nums[3], site_brand[3], site_addr[3] || ', ' || site_city[3],
+      'Saw cut and broke out island 2. Exposed product and vapor lines. Set forms for the new sump.',
+      '[{"name":"Blake Harper","hours":9},{"name":"Quinn Foster","hours":9},{"name":"Devon Price","hours":8.5}]'::jsonb,
+      '14 bags concrete mix, 2 saw blades', 'Found an abandoned conduit under the island, capped it.',
+      'Blake Harper', 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', now() - interval '2 days', 'Casey Whitfield', 'Construction Manager', 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', now() - interval '1 day', casey, 'signed', now() - interval '2 days', blake),
+    (c, d0 - 1, job_ids[7], site_brand[3] || ' #' || site_nums[3], site_brand[3], site_addr[3] || ', ' || site_city[3],
+      'Set dispenser sump, connected product lines, started backfill.',
+      '[{"name":"Blake Harper","hours":8},{"name":"Quinn Foster","hours":8}]'::jsonb,
+      '1 dispenser sump, 2 entry boots, pea gravel', null,
+      'Blake Harper', 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', now() - interval '1 day', null, null, null, null, null, 'submitted', now() - interval '1 day', blake),
+    (c, d0, job_ids[7], site_brand[3] || ' #' || site_nums[3], site_brand[3], site_addr[3] || ', ' || site_city[3],
+      'Finish backfill, pour island.', '[{"name":"Blake Harper","hours":0}]'::jsonb, null, null,
+      'Blake Harper', null, null, null, null, null, null, null, 'draft', null, blake);
+
+  insert into training_records (company_id, profile_id, person_name, slug, version, furthest_seconds, started_at, watched_at, signed_name, signature, statement, signed_at)
+  select c, p.id, p.full_name, v.slug, 1, case when x.n % 4 = 0 then 140 else 900 end, now() - ((3 + x.n) || ' days')::interval,
+    case when x.n % 4 <> 0 then now() - ((3 + x.n) || ' days')::interval + interval '20 minutes' end,
+    case when x.n % 4 in (1,2) then p.full_name end, case when x.n % 4 in (1,2) then 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==' end,
+    case when x.n % 4 in (1,2) then 'I watched this training all the way through and understand it.' end,
+    case when x.n % 4 in (1,2) then now() - ((3 + x.n) || ' days')::interval + interval '25 minutes' end
+  from (select id, full_name, row_number() over (order by full_name) as n from profiles where company_id = c and role in ('service_tech','construction_tech','mechanic','shop_manager')) x
+  join profiles p on p.id = x.id
+  cross join (values ('lockout-tagout'), ('pre-trip-inspection')) as v(slug)
+  where not (v.slug = 'pre-trip-inspection' and x.n % 3 = 0);
+
+  -- one forgotten clock-out held for a manager, and one "my time is wrong" request
+  update time_clock_entries set needs_review = true, review_reason = 'Clocked out by the system after 18 hours on the clock', auto_clocked_out_at = clock_out,
+    total_minutes = 0, is_approved = false, approved_by = null, approved_at = null
+   where id = (select id from time_clock_entries where clock_out is not null order by clock_in desc, id limit 1);
+  update time_clock_entries set fix_requested_at = now() - interval '5 hours', fix_requested_in = clock_in, fix_requested_out = clock_out + interval '45 minutes',
+    fix_requested_break = 30, fix_request_note = 'Stayed late to finish the pump swap, forgot to clock out until I got home.', is_approved = false, approved_by = null, approved_at = null
+   where id = (select id from time_clock_entries where clock_out is not null order by clock_in desc, id offset 1 limit 1);
 
   return 'demo data reset at ' || now();
 end;
