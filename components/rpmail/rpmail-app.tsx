@@ -19,6 +19,7 @@ import { Compose, clearDraft, whenText, type ComposeStart, type Outgoing } from 
 import { useAsk } from './ask'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
 import { openMailWindow, showInMain } from '@/lib/rpmail/window'
+import { OwnRpmailLink } from './own-link'
 
 // The built-in RPMail page: Dashboard (a tile per mailbox, My Plate, Your jobs, Needs you, Daily summary) and one
 // inbox per mailbox. Unread mail is bold everywhere. Opening a message never marks it read.
@@ -705,7 +706,7 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
         <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
           <div>
             <h1 className="rp-title">RPMail</h1>
-            <p className="rp-subtitle">Your mail, what needs a reply and your jobs, in one place.{localUrl && <> <a className="underline" href={localUrl} target="_blank" rel="noopener noreferrer">Open your own RPMail</a></>}</p>
+            <p className="rp-subtitle">Your mail, what needs a reply and your jobs, in one place.{localUrl && <> <OwnRpmailLink url={localUrl} label="Open your own RPMail" /></>}</p>
           </div>
           {tools}
         </div>
@@ -890,7 +891,7 @@ function Setup({ st, localUrl, onOn }: { st: State; localUrl: string | null; onO
         </ul>
         {e && <p className="text-sm text-danger">{e}</p>}
         <button className={btn('default', 'default')} disabled={busy} onClick={async () => { setBusy(true); setE(''); try { await api('enable', { on: true }); await onOn() } catch (x) { setE((x as Error).message) } setBusy(false) }}>Turn on RPMail</button>
-        {localUrl && <p className="text-xs text-muted-foreground">You also have your own RPMail: <a className="underline" href={localUrl} target="_blank" rel="noopener noreferrer">open it</a>.</p>}
+        {localUrl && <p className="text-xs text-muted-foreground">You also have your own RPMail. <OwnRpmailLink url={localUrl} label="Open it" /></p>}
       </div>
     </div>
   )
