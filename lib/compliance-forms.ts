@@ -15,9 +15,10 @@ export const NO_PRIOR_DOT_SLUG = 'no-prior-dot-note'
 /** The requirement the "no previous DOT employer" check mark satisfies (hr_requirement_types.name). */
 export const SPH_TYPE_NAME = 'Safety Performance History (prior employers)'
 
-export type FormGroup = 'packet' | 'hire' | 'current' | 'annual' | 'office' | 'reference'
+export type FormGroup = 'packet' | 'handout' | 'hire' | 'current' | 'annual' | 'office' | 'reference'
 export const FORM_GROUPS: { value: FormGroup; label: string; note: string }[] = [
   { value: 'packet',    label: 'New-hire packets',      note: 'One download for a new driver: an instruction sheet, then every form in the order it is filled out.' },
+  { value: 'handout',   label: 'New-hire handouts',     note: 'Printed for every new hire, driver or not. Nothing to fill out.' },
   { value: 'hire',      label: 'At hire (once)',        note: 'Filled out when a driver starts. Keep for employment + 3 years.' },
   { value: 'current',   label: 'Kept current',          note: 'Redo each time a new DOT medical card comes in.' },
   { value: 'annual',    label: 'Every 12 months',       note: 'The yearly driving-record check and review.' },
@@ -46,12 +47,19 @@ export type DqfForm = {
 export const PACKET_EXPERIENCED_SLUG = 'new-hire-packet-experienced'
 export const PACKET_FIRST_TIME_SLUG = 'new-hire-packet-first-time'
 
+/** The truck log guide every new hire gets (source: docs/dqf-forms/src/truck-log-guide.html, printed to PDF with Chrome). */
+export const TRUCK_LOG_GUIDE_SLUG = 'truck-log-guide'
+
 export const DQF_FORMS: DqfForm[] = [
   { slug: PACKET_EXPERIENCED_SLUG, title: 'New-hire packet: driver who has driven before and has a DOT card', filename: 'RP DOT - New-Hire Packet (Experienced Driver).pdf', group: 'packet', pages: 16, who: 'Driver + office', regulation: '49 CFR 391.51',
     note: 'For someone who drove a truck over 10,001 lbs for another company in the last 3 years. Instruction sheet, application, 7-day hours statement, driving record request, Safety Performance History (previous employers), road test, National Registry check for the card they already hold.',
     types: [] },
   { slug: PACKET_FIRST_TIME_SLUG, title: 'New-hire packet: first-time driver (no DOT card yet)', filename: 'RP DOT - New-Hire Packet (First-Time Driver).pdf', group: 'packet', pages: 14, who: 'Driver + office', regulation: '49 CFR 391.51',
     note: 'For someone who has never driven a truck over 10,001 lbs for work. Same as above, except the one-page "No Previous DOT Employer" note takes the place of the Safety Performance History, and the driver is sent for a DOT physical before driving.',
+    types: [] },
+
+  { slug: TRUCK_LOG_GUIDE_SLUG, title: 'Truck Log: Clocking In and Out (new hire guide)', filename: 'RPS - Truck Log - Clocking In and Out (New Hire Guide).pdf', group: 'handout', pages: 2, who: '', regulation: null,
+    note: 'How to clock in with the truck log email, what to send each time you leave and arrive, and how to write the EOD and EOW clock-out lines, with real examples from the log. Print one for every new hire.',
     types: [] },
 
   { slug: 'application', title: "Driver's Application for Employment", filename: "RP DOT - Driver's Application for Employment.pdf", group: 'hire', pages: 3, who: 'Driver', regulation: '49 CFR 391.21',

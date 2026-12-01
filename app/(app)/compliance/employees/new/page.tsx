@@ -6,7 +6,7 @@ import { createEmployee } from '../../actions'
 import { UserPlus } from '@/components/icons/solar'
 import { TitleIcon } from '@/components/ui/title-icon'
 import { Download } from 'lucide-react'
-import { PACKET_EXPERIENCED_SLUG, PACKET_FIRST_TIME_SLUG } from '@/lib/compliance-forms'
+import { PACKET_EXPERIENCED_SLUG, PACKET_FIRST_TIME_SLUG, TRUCK_LOG_GUIDE_SLUG } from '@/lib/compliance-forms'
 
 export default async function NewEmployeePage() {
   const me = await requireCompliance()
@@ -30,6 +30,12 @@ export default async function NewEmployeePage() {
             </a>
           ))}
         </div>
+        <p className="text-sm font-semibold text-gray-900 mt-4">Every new hire: print the truck log guide.</p>
+        <p className="text-xs text-gray-500 mt-0.5 mb-3">How to clock in, what to send when leaving and arriving, and the EOD and EOW clock-out lines.</p>
+        <a href={`/api/compliance/forms/${TRUCK_LOG_GUIDE_SLUG}`} target="_blank" className="inline-flex w-full items-center justify-between gap-3 px-3 py-2 rounded-lg border border-gray-300 bg-card text-sm font-semibold text-gray-700 hover:border-blue-300">
+          <span className="inline-flex items-center gap-2"><Download className="w-4 h-4" />Truck Log: Clocking In and Out</span>
+          <span className="text-xs font-normal text-gray-400">2 pages</span>
+        </a>
       </div>
       <div className="rp-card p-5">
         <EmployeeForm action={createEmployee} submitLabel="Add employee" />

@@ -502,6 +502,14 @@ module key `compliance`; roles owner/manager/construction_manager — `lib/compl
   Company-practice forms (cover sheet, record card, license certificate) are NOT in the packets. Built by
   `npx tsx scripts/build-dqf-packets.mts` (wording lives in that file; needs Chrome on the Mac; logo docs/dqf-forms/src/),
   then `node --env-file=.env.local scripts/upload-dqf-forms.mjs`. Re-run both after replacing any form inside a packet.
+- 2026-12-01: TRUCK LOG GUIDE (Trae: "put it in a place in human resources so it can be printed with new hire"). Group `handout`
+  ("New-hire handouts") on `/compliance/forms`, right under the packets, and a second button on Add employee. Slug
+  `truck-log-guide` (2 pages): clock in by email to const.log.rp, L / @ lines, EOD, EOW with T=, pay week Thu-Wed, 7 back / 8
+  forward rounding. Source docs/dqf-forms/src/truck-log-guide.html (+ rp-logo-llc-navy.png); print it to
+  docs/dqf-forms/truck-log-guide.pdf with Chrome headless (`--no-pdf-header-footer --print-to-pdf`), then run the upload script.
+  It is NOT inside the driver packets (those are DOT forms only).
+- 2026-12-01: `/compliance/forms` has its own menu entry, **New Hire & Forms**, under Human Resources (lib/nav-items.ts), same
+  access as DQF & Certs. The page title is "New hire packets and forms". The Forms button on the DQF home still goes there.
 
 
 ---

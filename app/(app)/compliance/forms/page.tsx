@@ -3,7 +3,7 @@ import { requireCompliance } from '@/lib/compliance-guard'
 import { DQF_FORMS, FORM_GROUPS } from '@/lib/compliance-forms'
 import { FileText, Download, FileDown } from 'lucide-react'
 
-export const metadata = { title: 'DOT forms' }
+export const metadata = { title: 'New hire & forms' }
 
 export default async function DqfFormsPage() {
   await requireCompliance()
@@ -12,10 +12,10 @@ export default async function DqfFormsPage() {
       <Link href="/compliance" className="text-sm text-gray-500 hover:text-gray-700">← DQF &amp; Certifications</Link>
       <div className="flex flex-wrap items-start justify-between gap-3 mt-2 mb-5">
         <div>
-          <h1 className="inline-flex items-center gap-2.5 text-2xl font-bold text-gray-900 tracking-tight"><FileDown className="w-6 h-6 text-blue-600" />DOT forms</h1>
+          <h1 className="inline-flex items-center gap-2.5 text-2xl font-bold text-gray-900 tracking-tight"><FileDown className="w-6 h-6 text-blue-600" />New hire packets and forms</h1>
           <p className="text-sm text-gray-500 mt-0.5 max-w-2xl">
             Hiring a driver? Start with a new-hire packet: it has an instruction sheet and every form that driver needs.
-            Below the packets are the same blank forms one at a time, in the order the requirements sheet lists them.
+            Under the packets is the truck log guide every new hire gets, then the same blank forms one at a time, in the order the requirements sheet lists them.
             Click a form to open it, or Download to save it. The same forms are on each item inside a driver&apos;s file.
           </p>
         </div>
