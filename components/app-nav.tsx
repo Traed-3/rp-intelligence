@@ -39,9 +39,10 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
   const lit = (i: NavItem) => on(i) && !flatItems.some(o => o !== i && o.href.startsWith(i.href + '/') && on(o))
   // Drop-down lists (Trae, 11/30/26). Construction shows its list while you are in Construction or on one of its pages.
   // Human Resources is a heading: pressing it opens or closes its list, and it starts open when you are on one of its pages.
+  // The arrow on any entry opens or closes its list without leaving the page (Trae, 12/1/26); what the arrow last did wins.
   const [openLists, setOpenLists] = useState<Record<string, boolean>>({})
   const kidOn = (i: NavItem) => (i.children ?? []).some(lit)
-  const isOpen = (i: NavItem) => !!i.children?.length && (i.toggle ? openLists[i.key] ?? kidOn(i) : on(i) || kidOn(i))
+  const isOpen = (i: NavItem) => !!i.children?.length && (openLists[i.key] ?? (i.toggle ? kidOn(i) : on(i) || kidOn(i)))
   const rowClass = (active: boolean, within = false) => cn(
     'group relative flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-left text-sm transition-colors',
     active ? 'bg-sidebar-accent text-foreground'
@@ -91,33 +92,45 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
             const kids = item.children ?? []
             const open = isOpen(item)
             const within = !isActive && kidOn(item)   // one of its pages is the open page
-            const chevron = kids.length > 0 && <ChevronDown aria-hidden className={cn('ml-auto size-4 shrink-0 text-gray-400 transition-transform', open && 'rotate-180')} />
+            const arrowClass = cn('size-4 shrink-0 text-gray-400 transition-transform', open && 'rotate-180')
+            const setOpen = (to: boolean) => setOpenLists(o => ({ ...o, [item.key]: to }))
             return (
               <div key={item.key}>
               {newGroup && <div aria-hidden className="mx-2.5 my-2 h-px bg-amber-brand/70" />}
               {item.toggle ? (
-                <button type="button" aria-expanded={open} onClick={() => setOpenLists(o => ({ ...o, [item.key]: !open }))} className={rowClass(false, within)}>
+                <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
+                  // Links in the menu are bold and a step larger (the navigation-link rule in globals.css); a heading is a button, so it is given the same here.
+                  className={cn(rowClass(false, within), 'text-base font-bold')}>
                   <item.icon className={iconClass(item, false, within)} strokeWidth={1.9} />
                   <span className="truncate">{item.label}</span>
-                  {chevron}
+                  <ChevronDown aria-hidden className={cn('ml-auto', arrowClass)} />
                 </button>
               ) : (
+              <div className="relative">
               <Link
                 href={item.href}
                 // RPMail opens in a window of its own (Trae, 11/25/26), so it stays loaded while the rest of the app is used.
                 // A second press brings that window back without reloading it. Ctrl / Cmd / middle click still opens a tab.
-                onClick={item.href === '/rpmail' ? e => { if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && openMailWindow()) e.preventDefault() } : undefined}
+                // Pressing an entry that has a list opens the list, even after its arrow closed it.
+                onClick={item.href === '/rpmail' ? e => { if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && openMailWindow()) e.preventDefault() } : kids.length ? () => setOpen(true) : undefined}
                 title={item.href === '/rpmail' ? 'Opens in its own window' : undefined}
                 aria-current={isActive ? 'page' : undefined}
-                className={rowClass(isActive, within)}
+                className={cn(rowClass(isActive, within), kids.length > 0 && 'pr-9')}
               >
                 {isActive && <span aria-hidden className="absolute -left-3 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-brand" />}
                 {/* Pointing at an entry (or tabbing to it) lights the row and turns its icon gold, so you can see what you are about
                     to open (Trae, 11/24/26). Forms is gold only while it is the open page; the others turn blue. */}
                 <item.icon className={iconClass(item, isActive, within)} strokeWidth={isActive ? 2.2 : 1.9} />
                 <span className="truncate">{item.label}</span>
-                {chevron}
               </Link>
+              {/* The arrow is its own button beside the link: it only opens or closes the list, it never changes the page. */}
+              {kids.length > 0 && (
+                <button type="button" aria-expanded={open} aria-label={`${open ? 'Close' : 'Open'} the ${item.label} list`} onClick={() => setOpen(!open)}
+                  className="absolute right-1 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md transition-colors hover:bg-white/10 focus-visible:bg-white/10">
+                  <ChevronDown aria-hidden className={arrowClass} />
+                </button>
+              )}
+              </div>
               )}
               {/* The pages under an entry: indented on a thin line, the way RPMail lists its mailboxes. */}
               {open && (
