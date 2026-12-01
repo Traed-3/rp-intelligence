@@ -14,7 +14,8 @@ export default async function DqfFormsPage() {
         <div>
           <h1 className="inline-flex items-center gap-2.5 text-2xl font-bold text-gray-900 tracking-tight"><FileDown className="w-6 h-6 text-blue-600" />DOT forms</h1>
           <p className="text-sm text-gray-500 mt-0.5 max-w-2xl">
-            Blank driver-file forms on Rappahannock Petroleum letterhead, in the order the requirements sheet lists them.
+            Hiring a driver? Start with a new-hire packet: it has an instruction sheet and every form that driver needs.
+            Below the packets are the same blank forms one at a time, in the order the requirements sheet lists them.
             Click a form to open it, or Download to save it. The same forms are on each item inside a driver&apos;s file.
           </p>
         </div>
@@ -28,7 +29,7 @@ export default async function DqfFormsPage() {
         const forms = DQF_FORMS.filter(f => f.group === g.value)
         if (!forms.length) return null
         return (
-          <section key={g.value} className="rp-card overflow-hidden mb-5">
+          <section key={g.value} className={`rp-card overflow-hidden mb-5 ${g.value === 'packet' ? 'ring-1 ring-blue-300' : ''}`}>
             <div className="px-4 py-3 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-semibold text-gray-900">{g.label}</h2>
               <span className="text-xs text-gray-400">{g.note}</span>

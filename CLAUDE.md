@@ -493,6 +493,15 @@ module key `compliance`; roles owner/manager/construction_manager — `lib/compl
   and the audit stops asking for the inquiry, a stored copy, or the 30-day timing on that item. Unticking puts the item back
   to missing only if all it held was that note. Printable note (blank or filled for the driver):
   /api/compliance/forms/no-prior-dot-note[?employee=<id>] (lib/compliance-note-pdf.tsx, form no. RPS-DOT-SP-02).
+- 2026-12-01: NEW-HIRE PACKETS (Trae). Two downloads at the top of `/compliance/forms` (group `packet`) and on Add employee:
+  `new-hire-packet-experienced` (drove for a DOT-regulated employer in the last 3 years and holds a DOT card; 16 pages) and
+  `new-hire-packet-first-time` (never drove a truck over 10,001 lbs for work, no card yet; 14 pages). Each = a 2-page
+  instruction sheet ("NO BLANKS": write NONE / 0 / N/A; what must be filled in, form by form) + application, 7-day hours
+  statement, VA and WV driving record requests, road test, National Registry check. The only form that differs: Safety
+  Performance History (3 pages) for the experienced driver, the "No Previous DOT Employer" note for the first-time driver.
+  Company-practice forms (cover sheet, record card, license certificate) are NOT in the packets. Built by
+  `npx tsx scripts/build-dqf-packets.mts` (wording lives in that file; needs Chrome on the Mac; logo docs/dqf-forms/src/),
+  then `node --env-file=.env.local scripts/upload-dqf-forms.mjs`. Re-run both after replacing any form inside a packet.
 
 
 ---
