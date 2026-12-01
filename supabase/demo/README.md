@@ -7,7 +7,7 @@ A sandbox prospects can click around in. It is fully separate from production:
 | Vercel project | `rps-maintenance` (rpintelligence.app) | `rp-intelligence-demo` (demo.rpintelligence.app) |
 | Supabase project | `rp-intelligence` (`zktmhxheouwbyupeizjq`) | `rp-intelligence-demo` (`mkgxfxnvubravxrqvhdi`) |
 | Data | real | fictional only, wiped and reseeded nightly |
-| Keys | real | demo database keys only. No Resend, Gmail, VAPID, Anthropic or CRON keys |
+| Keys | real | demo database keys only. No Resend, Gmail, VAPID or Anthropic keys |
 
 ## How demo mode works
 
@@ -35,9 +35,53 @@ With the flag off, all of this is skipped and production behaves exactly as befo
 **Only ever apply these files to the demo project.** `demo_reseed()` refuses to run unless the demo
 login exists, but it still truncates the whole public schema.
 
-## Updating the demo after new features ship
+## How the demo stays current (set up 2026-12-01)
 
-1. Apply any new production migrations to the demo project too (same SQL files in `supabase/migrations/`).
-2. If a new table should have sample rows, add them to `demo_seed.sql`, re-apply it to the demo project,
-   then run `select public.demo_reseed();`.
-3. Deploy: from a checkout of `main` linked to the `rp-intelligence-demo` project, run `vercel deploy --prod`.
+Every deploy of the `rp-intelligence-demo` Vercel project runs this Build Command (Vercel project setting, not in the repo):
+
+    node scripts/demo-migrate.mjs && npx vitest run && node scripts/demo-scrub.mjs && npx next build
+
+1. `scripts/demo-migrate.mjs` brings the demo DATABASE up to the code: it applies any file in `supabase/migrations/`
+   the demo has not seen (kept in `demo_meta.applied_migrations`, through the service-role-only function
+   `public.demo_apply_migration`), re-applies `demo_seed.sql` / `demo_lockdown.sql` when they changed, then wipes and
+   reseeds the sample data. It refuses to run unless demo mode is on AND the database is the demo project.
+2. The tests run on the untouched code.
+3. `scripts/demo-scrub.mjs` rewrites the real company name, address, phone, mailboxes and people's names that are typed
+   into the code (PDF letterheads, email footers, the JSA library, placeholders) to the fictional company, in the build
+   copy only. If a listed real name is still there afterwards, the build fails.
+4. `next build`.
+
+If any step fails the deploy fails, Vercel emails the owner, and **the demo keeps serving the previous version**.
+
+The demo database can never call out: there is no pg_net there (schema `net` is a do-nothing stand-in) and every
+scheduled job except `demo-nightly-reset` is removed after each migration. No Anthropic, Resend, Gmail or Google keys
+are set, so Ask RPS, emailing, receipt reading and mailbox sign-in are off. `CRON_SECRET` is a random value nobody uses.
+
+### What triggers a deploy
+
+The demo deploys the branch set as **Production Branch** in the Vercel project (Settings -> Environments -> Production).
+
+- **Now:** `feat/demo-mode` = `main` + the demo-mode code. To update by hand: in a checkout of that branch run
+  `git fetch origin && git merge origin/main && git push` (resolve conflicts if any; there was one in 161 commits).
+- **Once the demo-mode code is merged into `main` (PR #227):** set the Production Branch to `main`. From then on every
+  push to `main` deploys the real app and the demo together, with nothing to sync. The demo code does nothing in the
+  real app: it is all behind `NEXT_PUBLIC_DEMO_MODE=1`, which only the demo project has, and the two scripts above are
+  only called by the demo project's Build Command.
+
+### Turning it off
+
+- Stop the demo updating: Vercel -> rp-intelligence-demo -> Settings -> Git -> turn off deployments for the production
+  branch (or set Ignored Build Step to "Don't build anything"). The demo stays up on its last version.
+- Take the demo down: remove the `demo.rpintelligence.app` domain from that project.
+- Stop the nightly data reset: in the demo database, `select cron.unschedule('demo-nightly-reset');`.
+
+### When a new feature needs sample rows
+
+A new table arrives empty in the demo (the page works, the list is blank). Add rows for it at the end of
+`demo_seed.sql` (section 11 is the pattern) and push; the next deploy re-applies the seed. Use only fictional people
+(the 16 demo staff), sites and numbers.
+
+### When the build stops on a real name
+
+`demo-scrub` prints the file and line. Add the name to `PEOPLE` (or a rule to `RULES`) in `scripts/demo-scrub.mjs`,
+and to `MUST_BE_GONE` if it should be checked for from now on.

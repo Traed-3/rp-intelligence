@@ -54,7 +54,9 @@ const RULES = [
   // any real mailbox typed into the code (Gmail, Proton, mail.com) -> a made-up demo address, the same one every time
   [/\b([A-Za-z0-9][A-Za-z0-9._+-]*)@(gmail\.com|proton\.me|protonmail\.com|mail\.com|icloud\.com)\b/g, (_m, local) => fakeEmail(local)],
   ...PEOPLE.map(([real, demo]) => [new RegExp(real.replace(/ /g, '\\s+'), 'g'), demo]),
-  [/\bTrae\b/g, 'Alex'], [/\bTrae's\b/g, "Alex's"],
+  [/\bTrae\b/g, 'Alex'],
+  // lower-case leftovers (mailbox name fragments used in matching code)
+  [/dodson/g, 'morgan'], [/wilmoth/g, 'ortiz'], [/yatsko/g, 'novak'], [/starsky/g, 'casey'],
 ]
 
 // Checked (ignoring upper/lower case) after the rewrite. Anything left fails the build.
