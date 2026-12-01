@@ -18,6 +18,7 @@ const FALLBACK_MODEL = process.env.ASSISTANT_FALLBACK_MODEL || 'claude-opus-4-8'
 const MAX_ROUNDS = 10
 const MAX_HISTORY = 30          // messages kept from the conversation the browser sends
 const MAX_MESSAGE_CHARS = 4000
+const MAX_CARDS = 6               // buttons / messages shown under one answer
 
 export async function POST(request: NextRequest) {
   if (!process.env.ANTHROPIC_API_KEY) {
@@ -33,9 +34,11 @@ export async function POST(request: NextRequest) {
   if (!profile?.company_id || profile.is_active === false) return NextResponse.json({ error: 'No company on file.' }, { status: 403 })
   if (isSurveyOnly(profile.role)) return NextResponse.json({ error: 'Ask RPS is not part of this login.' }, { status: 403 })
 
-  const [{ data: blocks }, complianceGranted] = await Promise.all([
+  const [{ data: blocks }, complianceGranted, { data: mailUser }] = await Promise.all([
     admin.from('profile_module_blocks').select('module').eq('profile_id', user.id),
     hasComplianceGrant(admin, profile.company_id, user.id),
+    // RPMail is per person: only someone who has it turned on gets the write-an-email tools.
+    admin.from('rpmail_users').select('enabled').eq('profile_id', user.id).maybeSingle(),
   ])
 
   const body = await request.json().catch(() => ({}))
@@ -44,6 +47,7 @@ export async function POST(request: NextRequest) {
   const ctx: AssistantCtx = {
     admin, companyId: profile.company_id, userId: profile.id, role: profile.role ?? 'viewer',
     fullName: profile.full_name ?? '', blockedModules: (blocks ?? []).map(b => b.module), complianceGranted, page,
+    mail: !!mailUser?.enabled, cards: [],
   }
 
   // Only plain user / assistant text from the browser; trimmed so an old, long chat cannot grow without limit.
@@ -83,12 +87,12 @@ export async function POST(request: NextRequest) {
       })
 
       if (response.stop_reason === 'refusal') {
-        return NextResponse.json({ reply: "Sorry, I can't help with that one. Try asking it another way.", actions, looked })
+        return NextResponse.json({ reply: "Sorry, I can't help with that one. Try asking it another way.", actions, looked, cards: [] })
       }
       if (response.stop_reason !== 'tool_use') {
         const text = response.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text').map(b => b.text).join('\n').trim()
         const cut = response.stop_reason === 'max_tokens' ? '\n\n(That answer ran long and was cut off. Ask me to continue.)' : ''
-        return NextResponse.json({ reply: (text || '(no reply)') + cut, actions, looked })
+        return NextResponse.json({ reply: (text || '(no reply)') + cut, actions, looked, cards: ctx.cards.slice(0, MAX_CARDS) })
       }
 
       // Pass the model's turn back unchanged, then answer every tool call in one message.
@@ -102,7 +106,7 @@ export async function POST(request: NextRequest) {
       }))
       messages.push({ role: 'user', content: results })
     }
-    return NextResponse.json({ reply: "Sorry, I couldn't finish that in time. Try asking a narrower question.", actions, looked })
+    return NextResponse.json({ reply: "Sorry, I couldn't finish that in time. Try asking a narrower question.", actions, looked, cards: ctx.cards.slice(0, MAX_CARDS) })
   } catch (e) {
     console.error('[assistant]', e)
     if (e instanceof Anthropic.RateLimitError) return NextResponse.json({ error: 'Ask RPS is busy right now. Try again in a minute.' }, { status: 429 })
