@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { syncDispatcher, syncInvoicing, archiveStaleWorkOrders, captureMissingWorkOrderDocuments } from '@/lib/svc-gmail-sync'
 import { reconcileWorkOrders } from '@/lib/svc-reconcile'
+import { alertTicketlessEmails } from '@/lib/svc-no-ticket-alert'
 import { extractPendingWorkOrderDocuments } from '@/lib/svc-work-order-docs-extract'
 import { createAdminClient } from '@/lib/supabase/admin'
 
@@ -81,7 +82,14 @@ export async function GET(request: NextRequest) {
     }
     if (pass === 'invoicing') {
       const invoicing = await syncInvoicing(passOpts)
-      return NextResponse.json({ ok: true, timestamp: new Date().toISOString(), invoicing })
+      // Tell the people who asked when a tech's email came in with no ticket attached. Never on the one-time
+      // catch-up, and a failure here never fails the sync.
+      let noTicket: unknown = null
+      if (!backfill) {
+        try { noTicket = await alertTicketlessEmails() }
+        catch (e) { console.error('no-ticket alert:', e instanceof Error ? e.message.slice(0, 300) : 'error') }
+      }
+      return NextResponse.json({ ok: true, timestamp: new Date().toISOString(), invoicing, noTicket })
     }
     if (pass === 'extract-docs') {
       const limit = parseInt(request.nextUrl.searchParams.get('limit') ?? '5', 10)

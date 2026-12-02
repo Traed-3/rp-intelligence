@@ -732,6 +732,14 @@ ticket email; scans in the private `svc-work-order-docs` bucket).
   (`companyLingo()` in lib/svc-work-order-docs-extract.ts), so do NOT hard-code abbreviations in SYSTEM: add them to the table.
   Edited at /service/tickets/lingo ("Words & lingo" link on All Tickets; LINGO_EDIT_ROLES in lib/ticket-log.ts).
   RUL = regular unleaded, MUL = midgrade unleaded (not "MID"), PUL = premium unleaded, ATG = automatic tank gauge, STP = submersible pump.
+- NO-ATTACHMENT ALERT (Trae, 12/2/26: "I want a notification anytime something comes into invoicing without an attachment";
+  Chevy's 10/12 ticket for 38446 and Tristin's 11/13 ticket for 41323 were both emailed with nothing attached and nobody
+  noticed for weeks). lib/svc-no-ticket-alert.ts `alertTicketlessEmails` runs at the end of every `pass=invoicing` sync:
+  an rpinvoicing email from the last 48 hours with has_attachments=false that is a tech's own new email
+  (`isTicketlessCandidate`: not a "Re:", not rpinvoicing itself, not an automated sender, not a truck-log style date
+  subject) is alerted ONCE (`parsed.no_att_alerted`). Who gets it: anyone with Push or Email ticked for alert type
+  `invoicing_no_attachment` in Settings -> Alerts ("Ticket Email With No Attachment"); a bell row plus push / email, link
+  /service/tickets/log?view=noticket. Nothing is sent to the tech. Test: tests/svc-no-ticket-alert.test.ts.
 
 ---
 

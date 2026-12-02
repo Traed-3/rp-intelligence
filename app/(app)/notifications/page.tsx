@@ -12,6 +12,7 @@ const TYPE_ICON: Record<string, string> = {
   time_fixed:         '⏰',
   ticket_assigned:     '🎫',
   repeat_purchase:     '🔁',
+  invoicing_no_attachment: '📎',
   default:             '🔔',
 }
 
