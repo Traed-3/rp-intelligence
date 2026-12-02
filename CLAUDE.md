@@ -739,7 +739,8 @@ ticket email; scans in the private `svc-work-order-docs` bucket).
   (`isTicketlessCandidate`: not a "Re:", not rpinvoicing itself, not an automated sender, not a truck-log style date
   subject) is alerted ONCE (`parsed.no_att_alerted`). Who gets it: anyone with Push or Email ticked for alert type
   `invoicing_no_attachment` in Settings -> Alerts ("Ticket Email With No Attachment"); a bell row plus push / email, link
-  /service/tickets/log?view=noticket. Nothing is sent to the tech. Test: tests/svc-no-ticket-alert.test.ts.
+  /service/tickets/log?view=noticket. Nothing is sent to the tech. Delivery re-checks the role
+  (`mayReceiveNoTicketAlert` = the Settings roles), so a preference row on any other login sends nothing. Test: tests/svc-no-ticket-alert.test.ts.
 
 ---
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isTicketlessCandidate } from '@/lib/svc-no-ticket-alert'
+import { isTicketlessCandidate, mayReceiveNoTicketAlert } from '@/lib/svc-no-ticket-alert'
 
 describe('ticket email with no attachment: which emails alert', () => {
   it('alerts on a tech ticket email', () => {
@@ -19,5 +19,9 @@ describe('ticket email with no attachment: which emails alert', () => {
     const t = Date.now()
     isTicketlessCandidate('a.rp@gmail.com', 'fwd: '.repeat(20000) + 'x')
     expect(Date.now() - t).toBeLessThan(500)
+  })
+  it('is only delivered to roles that can open Settings', () => {
+    for (const r of ['owner', 'manager', 'construction_manager', 'construction_admin']) expect(mayReceiveNoTicketAlert(r)).toBe(true)
+    for (const r of ['service_tech', 'construction_tech', 'mechanic', 'shop_employee', 'viewer', null, undefined]) expect(mayReceiveNoTicketAlert(r)).toBe(false)
   })
 })

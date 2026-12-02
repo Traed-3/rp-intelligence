@@ -8,12 +8,19 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { sendAlertEmail } from '@/lib/email'
 import { sendPushNotification } from '@/lib/push'
+import { canUseSettings } from '@/lib/role-access'
 
 export const NO_TICKET_ALERT = 'invoicing_no_attachment'
 const LINK = '/service/tickets/log?view=noticket'
 const COMPANY_ID = 'f3d06874-2e21-40f3-a7d0-a1d86bad02e7' // same single company as lib/svc-gmail-sync.ts
 /** Only mail from the last two days is alerted, so switching this on never floods anyone with old emails. */
 const WINDOW_HOURS = 48
+
+/**
+ * Only the roles that can open Settings -> Alerts (where this alert is ticked) are ever sent it. Checked at send time,
+ * so a preference row saved by anyone else, or left over after a role change, delivers nothing.
+ */
+export const mayReceiveNoTicketAlert = (role: string | null | undefined) => canUseSettings(role ?? null)
 
 /** A tech's own new email, not a reply, not a truck-log style note ("11/9/2026 JCC"), not an automated sender. */
 export function isTicketlessCandidate(sender: string | null, subject: string | null): boolean {
@@ -49,13 +56,15 @@ export async function alertTicketlessEmails(): Promise<{ found: number; alerted:
     .eq('company_id', COMPANY_ID).eq('alert_type', NO_TICKET_ALERT)
     .or('push_enabled.eq.true,email_enabled.eq.true')
   const ids = (prefs ?? []).map(p => p.profile_id)
-  const { data: people } = ids.length
-    ? await admin.from('profiles').select('id, email, is_active').in('id', ids).eq('is_active', true)
-    : { data: [] as { id: string; email: string | null; is_active: boolean }[] }
-  const { data: subs } = ids.length
-    ? await admin.from('push_subscriptions').select('profile_id, endpoint, p256dh, auth_key').in('profile_id', ids)
+  const { data: found } = ids.length
+    ? await admin.from('profiles').select('id, email, role, is_active').in('id', ids).eq('company_id', COMPANY_ID).eq('is_active', true)
+    : { data: [] as { id: string; email: string | null; role: string | null; is_active: boolean }[] }
+  const people = (found ?? []).filter(p => mayReceiveNoTicketAlert(p.role))
+  const allowed = people.map(p => p.id)
+  const { data: subs } = allowed.length
+    ? await admin.from('push_subscriptions').select('profile_id, endpoint, p256dh, auth_key').in('profile_id', allowed)
     : { data: [] as { profile_id: string; endpoint: string; p256dh: string; auth_key: string }[] }
-  out.recipients = people?.length ?? 0
+  out.recipients = people.length
 
   // Names for the senders, so the alert says "Tristin Dondero" instead of an address.
   const addrs = [...new Set(fresh.map(r => (r.sender ?? '').toLowerCase()))]
@@ -66,7 +75,7 @@ export async function alertTicketlessEmails(): Promise<{ found: number; alerted:
   for (const row of fresh) {
     const title = 'Ticket email with no attachment'
     const message = `${nameOf(row.sender)}: ${(row.subject ?? '(no subject)').trim()} (${when(row.received_at)})`
-    for (const person of people ?? []) {
+    for (const person of people) {
       const pref = prefs?.find(p => p.profile_id === person.id)
       await admin.from('notifications').insert({ company_id: COMPANY_ID, recipient_id: person.id, type: NO_TICKET_ALERT, title, message, link: LINK })
       if (pref?.push_enabled) {
