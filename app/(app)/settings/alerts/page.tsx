@@ -44,6 +44,12 @@ const ALERT_DEFS = [
     desc: 'When the same tool or supply is bought again for the same truck inside its watch window (e.g. extension cords for O15 twice in 12 months). Management only.',
     icon: '🔁',
   },
+  {
+    type: 'invoicing_no_attachment',
+    label: 'Ticket Email With No Attachment',
+    desc: 'When a tech emails a ticket into invoicing and nothing is attached. Tick Push or Email to get it; the list is under Service, All tickets, Sent without a ticket.',
+    icon: '📎',
+  },
 ]
 
 type Pref = {
