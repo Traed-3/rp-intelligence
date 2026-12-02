@@ -7,6 +7,7 @@ import { Sparkles, X, Send, FileText, RotateCcw } from 'lucide-react'
 import { safeAppPath } from '@/lib/assistant/links'
 import type { ChatCard } from '@/lib/assistant/types'
 import { ChatCards, cleanCards } from './chat-cards'
+import { IS_DEMO } from '@/lib/demo'
 
 /** `cards` = the buttons under an answer (a form to print, a message to send). The server only ever gets role + content. */
 type Msg = { role: 'user' | 'assistant'; content: string; cards?: ChatCard[] }
@@ -143,14 +144,15 @@ export function AskRps({ suggestions, userId }: { suggestions: string[]; userId:
       </div>
 
       <div className="flex-1 overflow-y-auto p-3 space-y-3 bg-gray-50">
-        <button
+        {IS_DEMO && <DemoIntro />}
+        {!IS_DEMO && <button
           onClick={getUpdateSinceLastSummary}
           disabled={loading}
           className="w-full flex items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100 disabled:opacity-50 transition-colors"
         >
           <FileText className="w-4 h-4" /> Update since last summary
-        </button>
-        {messages.length === 0 && (
+        </button>}
+        {!IS_DEMO && messages.length === 0 && (
           <div className="text-sm text-gray-500 space-y-2">
             <p>Ask me about anything in the app you can open: jobs, service calls, sites, parts, tickets, your plate, your hours, or how to do something. I can also get a form ready to print or write an email for you to send. Try:</p>
             <ul className="space-y-1.5">
@@ -193,6 +195,44 @@ export function AskRps({ suggestions, userId }: { suggestions: string[]; userId:
           <Send className="w-4 h-4" />
         </button>
       </form>
+    </div>
+  )
+}
+
+/** Public demo only: the assistant is switched off there (no AI key), so opening it explains what it is. */
+function DemoIntro() {
+  const does = [
+    'Answers questions about anything you can open: jobs, service calls, sites, trucks, repair tickets, parts, driver files, your to-do list.',
+    'Knows which page you are on, so "what is left on this job?" just works.',
+    'Adds up hours: "what were my hours last week?", or everyone\u2019s for payroll.',
+    'Gets a form or a new-hire packet ready to print.',
+    'Writes an email for you and waits for you to press Send.',
+    'Explains how to do something in the app, step by step.',
+    'Only shows each person what their login is allowed to see. A technician never gets pricing or HR records.',
+  ]
+  const could = [
+    'Add to-dos, job notes and daily updates by voice from the truck.',
+    'Draft a quote from a scope of work and your own price list.',
+    'Text a customer an arrival time, or chase an overdue invoice.',
+    'Reorder parts when stock runs low.',
+    'Read incoming paperwork and file it on the right job.',
+    'Anything else your business repeats every day.',
+  ]
+  const li = 'flex gap-2'
+  const dot = <span aria-hidden className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
+  return (
+    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-gray-800 space-y-3">
+      <p className="font-semibold">Ask RPS is the built-in AI assistant. It is switched off in this public demo.</p>
+      <div>
+        <p className="font-semibold text-gray-900">What it does in the real app</p>
+        <ul className="mt-1.5 space-y-1.5">{does.map(t => <li key={t} className={li}>{dot}<span>{t}</span></li>)}</ul>
+      </div>
+      <div>
+        <p className="font-semibold text-gray-900">What it could be programmed to do for you</p>
+        <ul className="mt-1.5 space-y-1.5">{could.map(t => <li key={t} className={li}>{dot}<span>{t}</span></li>)}</ul>
+      </div>
+      <p className="text-gray-600">It never sends, prints or changes anything by itself: it sets it up and you press the button.</p>
+      <a href="https://prestigesitestudio.com" target="_blank" rel="noopener noreferrer" className="inline-block font-semibold text-blue-700 underline">Want one for your business? PrestigeSite Studio</a>
     </div>
   )
 }
