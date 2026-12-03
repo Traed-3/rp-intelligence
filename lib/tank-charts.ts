@@ -99,10 +99,62 @@ export function chartSize(r: Pick<TankChartRow, 'capacity_gallons' | 'diameter_i
 }
 export const safeFileName = (name: string) => name.replace(/[^\w.\-]+/g, '_').slice(-80) || 'tank-chart'
 
-/** What the droptube form is handed for each chart that matches the tank's gallons. */
+/** What the droptube form is handed for each chart that fits the site or matches the tank's gallons. */
 export type ChartHit = {
   id: string; title: string; manufacturer: string | null; size: string
   diameter_in: number | null; hasTable: boolean; hasFile: boolean
+  /** The tank's max gallons on this chart, as a number and as the form shows it ("12,044"). */
+  capacity_gallons: number | null; capacity: string | null
   /** Inches on this chart for the 93% gallons, and the gallons on that line. */
   b: string | null; bGallons: string | null
+  /** Set when the chart is linked to the form's site: the tanks it is linked for ("Tank 2 PUL"; empty = the site in general). */
+  siteTanks?: string[]
+}
+
+/* ── Sites that use a chart ─────────────────────────────────────────────────────────────────────────────────── */
+export const CHART_SITE_TABLE = 'tank_chart_sites'
+export type ChartSiteLink = {
+  id: string; company_id: string; tank_chart_id: string
+  site_number: string; site_key: string | null; tank_label: string | null
+  source: 'manual' | 'droptube' | 'upload'; droptube_install_id: string | null
+  created_by: string | null; created_at: string
+}
+/**
+ * The one spelling of a site number, the same answer as the database's con_site_key():
+ * "SU -1800 (80015635)" / "su 1800" -> SU1800, "1600-CPG" -> CPG1600, "Wawa 8659" -> WAWA8659, "34006" -> 34006.
+ */
+export function siteKey(site: string | null | undefined): string | null {
+  const s = (site ?? '').trim().toUpperCase()
+  let m: RegExpMatchArray | null
+  if ((m = s.match(/^SU\s*-?\s*(\d+[A-Z]?)/))) return `SU${m[1]}`
+  if ((m = s.match(/^(\d+)\s*-\s*CPG$/))) return `CPG${m[1]}`
+  if ((m = s.match(/^\d{3,5}\s*\/\s*(\d{5})$/))) return m[1]
+  return s.replace(/[^A-Z0-9]/g, '') || null
+}
+export const tidyTank = (v: string | null | undefined) => (v ?? '').trim().replace(/\s+/g, ' ').slice(0, 60)
+const sameTank = (a: string | null | undefined, b: string | null | undefined) => tidyTank(a).toLowerCase() === tidyTank(b).toLowerCase()
+
+/**
+ * The droptube form's chart list and the chart it uses without being told: the site's own charts first, then the
+ * gallons matches. Used by itself: the one site chart linked for THIS tank whose gallons agree with what was typed;
+ * failing that, the only chart on file for exactly those gallons. A chart the tech picked always wins.
+ */
+export function pickChart(siteHits: ChartHit[], gallonHits: ChartHit[], o: { pickedId: string | null; tankLabel: string; totalGallons: number | null }): { all: ChartHit[]; picked: ChartHit | null } {
+  const all = [...siteHits, ...gallonHits.filter(h => !siteHits.some(s => s.id === h.id))]
+  const mine = o.totalGallons === null || !tidyTank(o.tankLabel) ? [] : siteHits.filter(h => h.capacity_gallons === o.totalGallons && (h.siteTanks ?? []).some(t => sameTank(t, o.tankLabel)))
+  const auto = mine.length === 1 ? mine[0] : gallonHits.length === 1 ? gallonHits[0] : null
+  return { all, picked: all.find(h => h.id === o.pickedId) ?? auto }
+}
+
+/** "34006 (Tank 2 PUL, Tank 3 DSL)" per site, for a chart's row in the library. */
+export function linkedSitesText(links: Pick<ChartSiteLink, 'site_number' | 'site_key' | 'tank_label'>[], max = 6): string {
+  const by = new Map<string, { site: string; tanks: string[] }>()
+  for (const l of links) {
+    const k = l.site_key ?? l.site_number
+    const row = by.get(k) ?? { site: l.site_number, tanks: [] }
+    if (l.tank_label && !row.tanks.some(t => sameTank(t, l.tank_label))) row.tanks.push(l.tank_label)
+    by.set(k, row)
+  }
+  const out = [...by.values()].sort((a, b) => a.site.localeCompare(b.site, undefined, { numeric: true })).map(r => r.tanks.length ? `${r.site} (${r.tanks.sort().join(', ')})` : r.site)
+  return out.length > max ? `${out.slice(0, max).join(' · ')} · +${out.length - max} more` : out.join(' · ')
 }

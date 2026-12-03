@@ -5,9 +5,13 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { requireFieldSurveys } from '@/lib/construction-guard'
 import { type TankChartRow, TANK_CHART_TABLE, chartSize, gal, inch, inchesAt } from '@/lib/tank-charts'
 import { ULLAGE_FACTOR, MAX_SHUTOFF_PCT } from '@/lib/droptube'
-import { ChartEditForm, ReadChartButton } from '@/components/forms/tank-charts'
+import { ChartEditForm, ReadChartButton, ChartSites, type ChartSiteRow } from '@/components/forms/tank-charts'
+import { linksForChart } from '@/lib/tank-chart-sites'
+import { SITE_COLS } from '@/lib/form-sites'
+import { siteHits } from '@/lib/site-survey'
+import { findFormSites } from '../../site-search'
 import { TitleIcon } from '@/components/ui/title-icon'
-import { saveChart, deleteChart } from '../actions'
+import { saveChart, deleteChart, addChartSite, removeChartSite } from '../actions'
 
 export const dynamic = 'force-dynamic'
 const btn = 'px-3 py-1.5 rounded-lg border border-gray-300 bg-card hover:bg-gray-50'
@@ -25,6 +29,15 @@ export default async function TankChartPage({ params }: { params: Promise<{ id: 
   const at95 = cap ? inchesAt(pts, Math.floor(cap * MAX_SHUTOFF_PCT / 100)) : null
   const typed = row.read_status === 'manual' && pts.length > 0
   const mayDelete = profile.fullAccess || row.created_by === profile.id
+  // The sites this chart is tied to, each with its name and address from the site list.
+  const links = await linksForChart(admin, profile.company_id, id)
+  const numbers = [...new Set(links.map(l => l.site_number))]
+  const { data: siteRows } = numbers.length ? await admin.from('con_sites').select(SITE_COLS).eq('company_id', profile.company_id).in('site_number', numbers) : { data: [] }
+  const known = new Map(siteHits(siteRows ?? [], '').map(h => [h.site_number.toLowerCase(), h]))
+  const siteList: ChartSiteRow[] = links.map(l => {
+    const h = known.get(l.site_number.toLowerCase())
+    return { id: l.id, site_number: l.site_number, tank_label: l.tank_label, source: l.source, install_id: l.droptube_install_id, site_name: h?.site_name ?? null, address: h?.address ?? null }
+  })
 
   return (
     <div className="p-4 sm:p-6 max-w-3xl mx-auto overflow-x-hidden space-y-4">
@@ -55,6 +68,8 @@ export default async function TankChartPage({ params }: { params: Promise<{ id: 
           {row.read_status !== 'reading' && <ReadChartButton id={id} label={row.read_status === 'read' ? 'Read it again' : 'Read the chart'} />}
         </div>
       )}
+
+      <ChartSites links={siteList} canWrite={profile.canWrite} seeInstalls={profile.fullAccess} add={addChartSite.bind(null, id)} remove={removeChartSite.bind(null, id)} search={findFormSites} />
 
       {profile.canWrite ? <ChartEditForm row={row} action={saveChart.bind(null, id)} /> : (
         <div className="rp-card p-4 text-sm text-gray-700">{pts.length} lines on file.</div>

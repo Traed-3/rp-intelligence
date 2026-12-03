@@ -10,7 +10,7 @@ import { PretripEmail } from '@/components/forms/pretrip-form'
 import { TitleIcon } from '@/components/ui/title-icon'
 import { createInstall, submitInstall, addPhoto, deletePhoto, emailInstall, reopenInstall, deleteInstall } from '../actions'
 import { findFormSites } from '../../site-search'
-import { findTankCharts } from '../../tank-charts/actions'
+import { findTankCharts, findSiteCharts, prepareChartUpload, addChartFile } from '../../tank-charts/actions'
 
 export const dynamic = 'force-dynamic'
 const btn = 'px-3 py-1.5 rounded-lg border border-gray-300 bg-card hover:bg-gray-50'
@@ -56,7 +56,7 @@ export default async function DroptubePage({ params }: { params: Promise<{ id: s
         </div>
       )}
 
-      <DroptubeForm key={row.status} row={row} locked={locked} action={submitInstall.bind(null, id)} search={findFormSites} charts={findTankCharts} />
+      <DroptubeForm key={row.status} row={row} locked={locked} action={submitInstall.bind(null, id)} search={findFormSites} charts={findTankCharts} siteCharts={findSiteCharts} upload={{ prepare: prepareChartUpload, add: addChartFile }} />
 
       <DroptubePhotos installId={id} photos={row.photos ?? []} locked={locked} add={addPhoto.bind(null, id)} remove={deletePhoto.bind(null, id)} />
 

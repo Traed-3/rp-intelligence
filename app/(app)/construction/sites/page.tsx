@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { requireConstruction } from '@/lib/construction-guard'
 import { SiteLookup, type LookupSite } from '@/components/construction/site-lookup'
+import { CHART_SITE_TABLE, siteKey } from '@/lib/tank-charts'
 
 /**
  * Site Lookup — one box to find any site by number, street, city or brand.
@@ -69,6 +70,12 @@ export default async function SiteLookupPage() {
     if (j.date_received && (!row.last_job || j.date_received > row.last_job)) row.last_job = j.date_received
     byKey.set(k, row)
   }
+
+  // Tank charts tied to each site (one per chart, however many tanks it is linked for).
+  const { data: chartLinks } = await admin.from(CHART_SITE_TABLE).select('tank_chart_id, site_key').eq('company_id', company_id).limit(5000)
+  const chartsOf = new Map<string, Set<string>>()
+  for (const l of chartLinks ?? []) if (l.site_key) chartsOf.set(l.site_key, (chartsOf.get(l.site_key) ?? new Set()).add(l.tank_chart_id))
+  for (const r of byKey.values()) r.charts = chartsOf.get(siteKey(r.site_number) ?? '')?.size ?? 0
 
   const rows = [...byKey.values()].sort((a, b) => a.site_number.localeCompare(b.site_number, undefined, { numeric: true }))
 

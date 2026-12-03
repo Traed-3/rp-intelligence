@@ -11,7 +11,8 @@ import { FormDiagram } from '@/components/forms/diagram'
 import { SitePicker } from '@/components/forms/site-picker'
 import { DimDot, box, inp, lbl } from '@/components/forms/form-bits'
 import type { SiteHit } from '@/lib/site-survey'
-import type { ChartHit } from '@/lib/tank-charts'
+import { type ChartHit, pickChart } from '@/lib/tank-charts'
+import { ChartUploadForTank } from '@/components/forms/tank-charts'
 import type { SubmitResult } from '@/app/(app)/forms/droptube/actions'
 
 const band = 'px-4 py-2.5 text-xs font-semibold uppercase tracking-wide bg-foreground text-background'
@@ -35,12 +36,19 @@ function StepCard({ step, children }: { step: Step; children?: React.ReactNode }
 }
 
 /** The procedure as one form: site and tank, then the five steps with their boxes, then the OPW worksheet and notes. */
-export function DroptubeForm({ row, locked, action, search, charts }: {
+export function DroptubeForm({ row, locked, action, search, charts, siteCharts, upload }: {
   row: DroptubeRow; locked: boolean
   action: (prev: SubmitResult | null, fd: FormData) => Promise<SubmitResult>
   search: (q: string) => Promise<SiteHit[]>
   /** Tank charts on file for a tank of exactly these gallons, with the inches each shows for the 93% gallons. */
   charts?: (totalGallons: string, ullageGallons: string) => Promise<ChartHit[]>
+  /** Tank charts linked to this site (offered ahead of the gallons matches). */
+  siteCharts?: (site: string, ullageGallons: string) => Promise<ChartHit[]>
+  /** Upload a chart from the form: it goes into the library tied to this site and tank. */
+  upload?: {
+    prepare: (filename: string) => Promise<{ path?: string; token?: string; error?: string }>
+    add: (path: string, filename: string, link?: { site?: string | null; tankLabel?: string | null }) => Promise<{ id?: string; error?: string }>
+  }
 }) {
   const [state, formAction, pending] = useActionState(action, null)
   const [site, setSite] = useState(row.site_number ?? '')
@@ -86,7 +94,8 @@ export function DroptubeForm({ row, locked, action, search, charts }: {
   // Tank charts for this tank, looked up a moment after the gallons stop changing.
   const [found, setFound] = useState<{ key: string; hits: ChartHit[] } | null>(null)
   const [pickedId, setPickedId] = useState<string | null>(row.tank_chart_id ?? null)
-  const chartKey = `${total.trim()}|${shownUllage.trim()}`
+  const [again, setAgain] = useState(0)   // bumped after an upload so both look-ups run again
+  const chartKey = `${total.trim()}|${shownUllage.trim()}|${again}`
   useEffect(() => {
     if (!charts || locked || !total.trim()) return
     let live = true
@@ -94,8 +103,24 @@ export function DroptubeForm({ row, locked, action, search, charts }: {
     return () => { live = false; clearTimeout(t) }
   }, [charts, locked, total, shownUllage, chartKey])
   const hits = found && found.key === chartKey ? found.hits : null
-  // One chart for these gallons is the chart. Several: the tech picks.
-  const picked = hits?.length === 1 ? hits[0] : hits?.find(h => h.id === pickedId) ?? null
+  // The charts tied to this site, looked up a moment after the store number stops changing.
+  const [siteFound, setSiteFound] = useState<{ key: string; hits: ChartHit[] } | null>(null)
+  const siteQ = site.trim()
+  const siteChartKey = `${siteQ.toLowerCase()}|${shownUllage.trim()}|${again}`
+  useEffect(() => {
+    if (!siteCharts || locked || siteQ.length < 2) return
+    let live = true
+    const t = setTimeout(() => { siteCharts(siteQ, shownUllage).then(h => { if (live) setSiteFound({ key: siteChartKey, hits: h }) }).catch(() => { if (live) setSiteFound({ key: siteChartKey, hits: [] }) }) }, 500)
+    return () => { live = false; clearTimeout(t) }
+  }, [siteCharts, locked, siteQ, shownUllage, siteChartKey])
+  const siteHits = siteFound && siteFound.key === siteChartKey && siteQ.length >= 2 ? siteFound.hits : []
+  // The site's chart for this tank is the chart; failing that, the one chart for these gallons. Several: the tech picks.
+  const { all: allCharts, picked } = pickChart(siteHits, hits ?? [], { pickedId, tankLabel, totalGallons: num(total) })
+  const chooseChart = (h: ChartHit) => {
+    setPickedId(h.id)
+    // A site chart for a tank of other gallons than typed (or none typed yet): the chart's own gallons go in Step 2.
+    if (h.capacity && h.capacity_gallons !== num(total)) { setTotal(h.capacity); setOwnUllage(false); setUllage('') }
+  }
   // B follows the picked chart until the tech types their own.
   const bFromChart = !b.trim() && !!picked?.b
   const shownB = b.trim() ? b : picked?.b ?? ''
@@ -214,25 +239,26 @@ export function DroptubeForm({ row, locked, action, search, charts }: {
           </div>
         </div>
         {picked && <input type="hidden" name="tank_chart_id" value={picked.id} />}
-        {hits && (
+        {(hits || allCharts.length > 0) && (
           <div className="rounded-lg border border-gray-200 overflow-hidden">
-            <div className="px-3 py-2 text-xs font-semibold uppercase tracking-wide bg-gray-50 text-gray-500">{hits.length === 0 ? 'Tank chart' : hits.length === 1 ? 'Tank chart for this tank' : `${hits.length} tank charts match ${showGal(total)} gallons. Pick the one for this tank`}</div>
-            {hits.length === 0 ? (
-              <p className="px-3 py-2.5 text-sm text-gray-600">No tank chart on file for exactly {showGal(total)} gallons. <a href="/forms/tank-charts" target="_blank" rel="noopener" className="text-blue-600 underline">Add one or look it up</a></p>
+            <div className="px-3 py-2 text-xs font-semibold uppercase tracking-wide bg-gray-50 text-gray-500">{allCharts.length === 0 ? 'Tank chart' : siteHits.length ? `Tank charts on file for site ${siteQ}${allCharts.length > siteHits.length ? `, then others for ${showGal(total)} gallons` : ''}` : allCharts.length === 1 ? 'Tank chart for this tank' : `${allCharts.length} tank charts match ${showGal(total)} gallons. Pick the one for this tank`}</div>
+            {allCharts.length === 0 ? (
+              <p className="px-3 py-2.5 text-sm text-gray-600">No tank chart on file for exactly {showGal(total)} gallons. <a href="/forms/tank-charts" target="_blank" rel="noopener" className="text-blue-600 underline">Look it up in the library</a>{upload ? ', or upload it below.' : ''}</p>
             ) : (
               <ul className="divide-y divide-gray-100">
-                {hits.map(h => {
+                {allCharts.map(h => {
                   const on = picked?.id === h.id
                   return (
                     <li key={h.id} className={`px-3 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 ${on ? 'bg-emerald-50' : ''}`}>
-                      <span className="min-w-0 flex-1">
+                      <span className="min-w-0 flex-1 basis-48">
+                        {h.siteTanks && <span className="block text-[11px] font-semibold uppercase tracking-wide text-gold">This site{h.siteTanks.length ? ` · ${h.siteTanks.join(', ')}` : ''}</span>}
                         <span className="block text-sm font-medium text-gray-900">{h.size}</span>
                         <span className="block text-xs text-gray-500">{[h.title, h.manufacturer].filter(Boolean).join(' · ')}</span>
-                        <span className="block text-xs text-gray-700">{h.b ? <>Reads <b>{h.b}&quot;</b> at {h.bGallons} gallons</> : h.hasTable ? 'The 93% gallons are not on this chart’s table' : 'Chart not read yet: open it and read B off the page'}</span>
+                        <span className="block text-xs text-gray-700">{h.b ? <>Reads <b>{h.b}&quot;</b> at {h.bGallons} gallons</> : !h.hasTable ? 'Chart not read yet: open it and read B off the page' : shownUllage.trim() ? 'The 93% gallons are not on this chart’s table' : 'Fill in the total gallons to read B off this chart'}</span>
                       </span>
                       <a href={`/forms/tank-charts/${h.id}${h.hasFile ? '/file' : ''}`} target="_blank" rel="noopener" className="text-xs text-blue-600 underline">Open chart</a>
-                      {hits.length > 1 && !locked && (
-                        <button type="button" aria-pressed={on} onClick={() => setPickedId(on ? null : h.id)} className={`px-3 py-1.5 rounded-lg border text-xs font-semibold ${on ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-card border-gray-300 text-gray-700 hover:bg-gray-50'}`}>{on ? 'Using this chart' : 'Use this chart'}</button>
+                      {!locked && (allCharts.length > 1 || !on) && (
+                        <button type="button" aria-pressed={on} onClick={() => on ? setPickedId(null) : chooseChart(h)} className={`px-3 py-1.5 rounded-lg border text-xs font-semibold ${on ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-card border-gray-300 text-gray-700 hover:bg-gray-50'}`}>{on ? 'Using this chart' : 'Use this chart'}</button>
                       )}
                     </li>
                   )
@@ -247,6 +273,7 @@ export function DroptubeForm({ row, locked, action, search, charts }: {
             )}
           </div>
         )}
+        {upload && !locked && <ChartUploadForTank prepare={upload.prepare} add={upload.add} site={site} tankLabel={tankLabel} onDone={id => { setPickedId(id); setAgain(n => n + 1) }} />}
         {maxGal && <p className="text-sm text-gray-700">95% of this tank is <b>{maxGal} gallons</b>. The valve may never shut off above that.</p>}
         <p className="text-xs text-gray-500">Example from the procedure: a 12,044 gallon tank x .93 = 11,200 gallons, which the chart shows at 105 inches.</p>
       </StepCard>
