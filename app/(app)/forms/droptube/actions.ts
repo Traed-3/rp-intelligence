@@ -12,6 +12,7 @@ import {
 } from '@/lib/droptube'
 import { loadDroptube, renderDroptubePdf } from '@/lib/droptube-pdf'
 import { siteByNumber } from '@/lib/form-sites'
+import { syncInstallChartLink } from '@/lib/tank-chart-sites'
 import { sendDocumentEmail } from '@/lib/email'
 
 const TABLE = 'droptube_installs'
@@ -84,6 +85,8 @@ export async function submitInstall(id: string, _prev: SubmitResult | null, form
     }
     const { error } = await admin.from(TABLE).update(patch).eq('id', id).eq('company_id', p.company_id)
     if (error) return { ok: false, error: error.message }
+    // The chart used here is now one of this site's charts (for this tank), so the next droptube at the site is offered it first.
+    await syncInstallChartLink(admin, { companyId: p.company_id, installId: id, chartId: patch.tank_chart_id, site: patch.site_number, tankLabel: patch.tank_label, by: p.id })
     if (formData.get('intent') === 'finish') {
       const missing = missingForFinish({ ...row!, ...patch })
       if (missing.length) { touch(id); return { ok: false, saved: true, missing } }
@@ -184,6 +187,8 @@ export async function deleteInstall(id: string): Promise<void> {
   if (row!.status !== 'draft') throw new Error('Reopen a finished installation before deleting it')
   const paths = (row!.photos ?? []).map(ph => ph.path)
   if (paths.length) await admin.storage.from(DROPTUBE_BUCKET).remove(paths)
+  // A thrown-away draft takes back the chart-to-site link it made.
+  await syncInstallChartLink(admin, { companyId: p.company_id, installId: id, chartId: null, site: null, tankLabel: null, by: p.id })
   await admin.from(TABLE).delete().eq('id', id).eq('company_id', p.company_id)
   touch()
   redirect(BASE)

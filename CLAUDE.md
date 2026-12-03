@@ -694,6 +694,25 @@ Instructions / Step 1 page three times; the copy kept has it once).
   ~/Documents/Claude/Tank Charts Found/_index.md) were loaded this way with a temporary pg_cron job.
   ACTUAL vs NOMINAL: `capacity_gallons` = the chart's last line (11,904), `nominal_gallons` = the heading's size (12,000). Both
   searches match either; the droptube form says when the gallons typed are the nominal size and offers the actual.
+  SITES THAT USE A CHART (Trae, 12/3/26: "anytime a drop tube is done we are going to upload the tank chart - I want a way
+  to connect it to the site numbers that use that chart"). Table `tank_chart_sites` (migration tank_chart_sites.sql, APPLIED
+  2026-12-03 via Supabase MCP; service-role only): many to many, one row per chart + site + tank (`tank_label` "Tank 2 PUL",
+  blank = the site in general), `site_key` = con_site_key(site_number) GENERATED, `source` manual|droptube|upload,
+  `droptube_install_id`. The migration linked every droptube already saved with a chart. Rules: lib/tank-charts.ts (`siteKey`
+  = the same spelling as con_site_key, `pickChart`, `linkedSitesText`); server side lib/tank-chart-sites.ts (`linkChartToSite`
+  never doubles a link and gives a tank name to a link that had none; `syncInstallChartLink`).
+  - Chart page: "Sites that use this chart" box (`ChartSites` in components/forms/tank-charts.tsx): site search, Tank / Grade
+    drop-downs, Add site, an X to take one off (`addChartSite` / `removeChartSite`). Removing takes only the link.
+  - Library: a Site number search box (`?site=`; whole number first, part of a number finds every site that has it) and a
+    "Sites:" line on each chart row. Site Lookup (/construction/sites) shows "N tank charts ->" on a site with links.
+  - Droptube form: `findSiteCharts(site, ullage)` runs half a second after the store number stops changing; the site's charts
+    are listed FIRST (tagged "This site · Tank 2 PUL"), then the gallons matches. Used without a tap: the site chart linked for
+    THIS tank whose gallons equal what was typed, else the only gallons match. Picking a site chart of other gallons puts that
+    chart's gallons in Step 2. Every Save / Finish links the chosen chart to the form's site + tank (`syncInstallChartLink`
+    first takes back what that same installation linked before, so a wrong pick does not stay); deleting a draft takes its link back.
+  - "Upload tank chart" box in Step 2 (`ChartUploadForTank`): one PDF or picture, saved to the library tied to the form's site
+    and tank (`addChartFile(path, name, { site, tankLabel })`, source upload), then read; the form then uses it.
+    Not tried end to end: the demo turns uploads off, so the upload box was only checked up to the demo's refusal.
   Not done: the chart is not printed on the droptube PDF; no bulk delete; a read file over 12 charts has to be split.
 - Tables `twistlok_surveys`, `droptube_installs` (migration supabase/migrations/twistlok_droptube_forms.sql, APPLIED
   2026-11-30 via Supabase MCP), service-role only like the other Forms tables. Measurements are text so "36 1/2" stays as typed.

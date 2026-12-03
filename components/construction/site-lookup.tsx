@@ -17,6 +17,8 @@ export type LookupSite = {
   jobs: number
   open_jobs: number
   last_job: string | null
+  /** Tank charts tied to this site (Forms -> Tank Charts). */
+  charts?: number
 }
 
 const MAX_SHOWN = 100
@@ -91,10 +93,15 @@ export function SiteLookup({ sites }: { sites: LookupSite[] }) {
                   {s.brand && <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-gold-soft text-gold border border-gold/30">{s.brand}</span>}
                   {s.customer && s.customer !== s.brand && <span className="text-xs text-gray-400">{s.customer}</span>}
                 </div>
-                <div className="flex items-center gap-4 shrink-0">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                   {s.jobs > 0 && (
                     <Link href={`/construction/jobs?view=table&q=${encodeURIComponent(s.site_number)}`} className="text-sm text-blue-600 hover:text-blue-800">
                       {s.jobs} job{s.jobs === 1 ? '' : 's'}{s.open_jobs > 0 ? ` · ${s.open_jobs} open` : ''} →
+                    </Link>
+                  )}
+                  {!!s.charts && (
+                    <Link href={`/forms/tank-charts?site=${encodeURIComponent(s.site_number)}`} className="text-sm text-blue-600 hover:text-blue-800">
+                      {s.charts} tank chart{s.charts === 1 ? '' : 's'} →
                     </Link>
                   )}
                   {s.edit_href && <Link href={s.edit_href} className="text-sm text-gray-500 hover:text-gray-700">Edit</Link>}

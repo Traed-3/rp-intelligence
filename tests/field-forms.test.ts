@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { inches, dimWarnings, showIn } from '@/lib/twistlok'
 import { num, ullageGallons, opwCalc, droptubeWarnings, cutMarks, inFrac, maxShutoffGallons, splitTankLabel } from '@/lib/droptube'
-import { parseChartTable, inchesAt, chartProblems, cleanPoints, chartNum } from '@/lib/tank-charts'
+import { type ChartHit, parseChartTable, inchesAt, chartProblems, cleanPoints, chartNum, siteKey, pickChart, linkedSitesText } from '@/lib/tank-charts'
 import { chartsFromModel, tableFromModel } from '@/lib/tank-chart-read'
 import { twistlokSection, twistlokPlan, droptubeTank, droptubeLayout } from '@/lib/form-diagram'
 
@@ -91,5 +91,34 @@ describe('Tank charts', () => {
     expect(chartsFromModel({ charts: [{ title: 'X', capacity_gallons: 12000, diameter_in: 120, table: '1,10\n118.375,11904' }] })[0]).toMatchObject({ capacity_gallons: 11904, nominal_gallons: 12000, diameter_in: 118.375 })
     expect(chartsFromModel({ charts: 'no' })).toEqual([])
     expect(chartsFromModel(null)).toEqual([])
+  })
+})
+
+describe('Tank charts and the sites that use them', () => {
+  const hit = (id: string, cap: number, siteTanks?: string[]): ChartHit => ({ id, title: id, manufacturer: null, size: `${cap} gal`, diameter_in: 120, hasTable: true, hasFile: false, capacity_gallons: cap, nominal_gallons: null, capacity: String(cap), actual: null, b: '105', bGallons: '11,200', ...(siteTanks ? { siteTanks } : {}) })
+  it('spells a site number the way the database does', () => {
+    expect([siteKey('SU -1800 (80015635)'), siteKey('su 1800'), siteKey('SU-5201A'), siteKey('1600-CPG'), siteKey('Wawa 8659'), siteKey(' 34006 '), siteKey('12345 / 40051'), siteKey('--'), siteKey(null)])
+      .toEqual(['SU1800', 'SU1800', 'SU5201A', 'CPG1600', 'WAWA8659', '34006', '40051', null, null])
+  })
+  it('offers the site\'s charts first and uses the one for this tank by itself', () => {
+    const site = [hit('a', 12044, ['Tank 1 RUL']), hit('b', 12044, ['Tank 2 PUL']), hit('c', 8000, ['Tank 3 DSL'])]
+    const gallons = [hit('b', 12044), hit('z', 12044)]
+    const r = pickChart(site, gallons, { pickedId: null, tankLabel: 'tank 2  pul', totalGallons: 12044 })
+    expect(r.all.map(h => h.id)).toEqual(['a', 'b', 'c', 'z'])
+    expect(r.picked?.id).toBe('b')
+    // no tank named, or the gallons typed are another tank's: nothing is used without a tap
+    expect(pickChart(site, gallons, { pickedId: null, tankLabel: '', totalGallons: 12044 }).picked).toBeNull()
+    expect(pickChart(site, [], { pickedId: null, tankLabel: 'Tank 3 DSL', totalGallons: 12044 }).picked).toBeNull()
+    // the tech's own pick always wins; one gallons match alone is still the chart
+    expect(pickChart(site, gallons, { pickedId: 'z', tankLabel: 'Tank 2 PUL', totalGallons: 12044 }).picked?.id).toBe('z')
+    expect(pickChart([], [hit('z', 12044)], { pickedId: null, tankLabel: '', totalGallons: 12044 }).picked?.id).toBe('z')
+    // the tech typed the nominal size (12,000) of the site's 11,904 gallon tank
+    const nominal = [{ ...hit('n', 11904, ['Tank 1 RUL']), nominal_gallons: 12000 }]
+    expect(pickChart(nominal, [], { pickedId: null, tankLabel: 'Tank 1 RUL', totalGallons: 12000 }).picked?.id).toBe('n')
+  })
+  it('lists a chart\'s sites on one line', () => {
+    const l = (site_number: string, tank_label: string | null) => ({ site_number, site_key: siteKey(site_number), tank_label })
+    expect(linkedSitesText([l('34006', 'Tank 2 PUL'), l('34006', 'Tank 1 RUL'), l('SU-13400', null), l('su 13400', null)])).toBe('34006 (Tank 1 RUL, Tank 2 PUL) · SU-13400')
+    expect(linkedSitesText([l('1', null), l('2', null), l('3', null)], 2)).toBe('1 · 2 · +1 more')
   })
 })
