@@ -9,7 +9,7 @@ import { inp, lbl } from '@/components/forms/form-bits'
 import { prepareChartUpload, addChartFile, createBlankChart } from './actions'
 
 export const dynamic = 'force-dynamic'
-const COLS = 'id, title, manufacturer, capacity_gallons, diameter_in, length_in, file_path, file_name, read_status, read_note, n:points->0'
+const COLS = 'id, title, manufacturer, capacity_gallons, nominal_gallons, diameter_in, length_in, file_path, file_name, read_status, read_note, n:points->0'
 
 export default async function TankChartsPage({ searchParams }: { searchParams: Promise<{ gallons?: string; diameter?: string }> }) {
   const sp = await searchParams
@@ -18,7 +18,7 @@ export default async function TankChartsPage({ searchParams }: { searchParams: P
   const gallons = chartNum(sp.gallons), diameter = chartNum(sp.diameter)
   const searching = gallons !== null || diameter !== null
   let q = admin.from(TANK_CHART_TABLE).select(COLS).eq('company_id', profile.company_id)
-  if (gallons !== null) q = q.eq('capacity_gallons', gallons)
+  if (gallons !== null) q = q.or(`capacity_gallons.eq.${gallons},nominal_gallons.eq.${gallons}`)
   if (diameter !== null) q = q.eq('diameter_in', diameter)
   const { data } = await q.order('capacity_gallons', { ascending: true, nullsFirst: false }).order('diameter_in', { ascending: true }).order('title').limit(500)
   const rows = (data ?? []) as unknown as (Omit<TankChartRow, 'points'> & { n: unknown })[]
@@ -58,7 +58,7 @@ export default async function TankChartsPage({ searchParams }: { searchParams: P
       </div>
 
       <form className="rp-card p-4 flex flex-wrap items-end gap-3">
-        <div className="flex-1 min-w-[9rem]"><label className={lbl}>Max gallons of tank (exact)</label><input name="gallons" defaultValue={sp.gallons ?? ''} inputMode="decimal" placeholder="12,044" className={inp} /></div>
+        <div className="flex-1 min-w-[9rem]"><label className={lbl}>Gallons of tank (exact: actual or nominal)</label><input name="gallons" defaultValue={sp.gallons ?? ''} inputMode="decimal" placeholder="12,044" className={inp} /></div>
         <div className="flex-1 min-w-[9rem]"><label className={lbl}>Diameter, inches</label><input name="diameter" defaultValue={sp.diameter ?? ''} inputMode="decimal" placeholder="120" className={inp} /></div>
         <button className="px-5 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90">Find charts</button>
         {searching && <Link href="/forms/tank-charts" className="px-2 py-2 text-sm text-gray-500">Show all</Link>}

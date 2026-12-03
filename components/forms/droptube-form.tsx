@@ -239,6 +239,9 @@ export function DroptubeForm({ row, locked, action, search, charts }: {
                 })}
               </ul>
             )}
+            {picked?.actual && (
+              <p className="px-3 py-2 text-sm text-amber-900 bg-amber-50 border-t border-amber-200">{showGal(total)} is this tank&apos;s nominal size. The chart&apos;s last line, the actual capacity, is {picked.actual} gallons. <button type="button" onClick={() => setTotal(picked.actual!)} className="underline font-semibold">Use {picked.actual}</button></p>
+            )}
             {picked?.b && b.trim() && num(b) !== num(picked.b) && (
               <p className="px-3 py-2 text-sm text-amber-900 bg-amber-50 border-t border-amber-200">B is typed as {b.trim()}, but this chart reads {picked.b}&quot;. <button type="button" onClick={() => setB('')} className="underline font-semibold">Use {picked.b}&quot;</button></p>
             )}

@@ -692,6 +692,8 @@ Instructions / Step 1 page three times; the copy kept has it once).
   GET /api/forms/tank-charts/read-pending?limit=N (Vault token or CRON_SECRET; public path in proxy.ts; lib/tank-chart-store.ts
   `readChartRow` is the one read routine). 12/3/26: the charts found in Dropbox (list in
   ~/Documents/Claude/Tank Charts Found/_index.md) were loaded this way with a temporary pg_cron job.
+  ACTUAL vs NOMINAL: `capacity_gallons` = the chart's last line (11,904), `nominal_gallons` = the heading's size (12,000). Both
+  searches match either; the droptube form says when the gallons typed are the nominal size and offers the actual.
   Not done: the chart is not printed on the droptube PDF; no bulk delete; a read file over 12 charts has to be split.
 - Tables `twistlok_surveys`, `droptube_installs` (migration supabase/migrations/twistlok_droptube_forms.sql, APPLIED
   2026-11-30 via Supabase MCP), service-role only like the other Forms tables. Measurements are text so "36 1/2" stays as typed.
