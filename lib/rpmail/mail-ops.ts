@@ -520,7 +520,8 @@ export async function sendMail(who: Me, p: { mailbox?: unknown; mode?: unknown; 
     throw e
   }
 
-  const raw = buildRaw({ fromName: (await getPrefs(who)).sender_name || who.name, fromAddr: box.address, to, cc, subject, body: full, inReplyTo, references, files,
+  // A company mailbox (Construction Dept, Invoices, ...) goes out under its own name, never the sender's.
+  const raw = buildRaw({ fromName: box.send_name || (await getPrefs(who)).sender_name || who.name, fromAddr: box.address, to, cc, subject, body: full, inReplyTo, references, files,
     ...(html !== null ? { html: `<div dir="ltr">${html}</div>`, pictures } : {}) })
   const message = { raw, ...(threadId ? { threadId } : {}) }
   const admin = createAdminClient()

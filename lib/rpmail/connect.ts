@@ -118,7 +118,7 @@ export async function adminState(who: Me) {
   const [{ data: people }, { data: users }, { data: boxes }, { data: access }, { data: links }] = await Promise.all([
     admin.from('profiles').select('id, full_name, email, role, is_active').eq('company_id', who.company_id).order('full_name'),
     admin.from('rpmail_users').select('profile_id, enabled, mail_address'),
-    admin.from('rpmail_mailboxes').select('id, address, name, kind, owner_id, crew_reads, token_secret_id, connected_at, last_sync_at, last_error').eq('company_id', who.company_id).order('name'),
+    admin.from('rpmail_mailboxes').select('id, address, name, kind, owner_id, crew_reads, token_secret_id, connected_at, last_sync_at, last_error, send_name').eq('company_id', who.company_id).order('name'),
     admin.from('rpmail_access').select('mailbox_id, profile_id, can_send, can_delete'),
     admin.from('rpmail_links').select('profile_id'),
   ])
@@ -129,7 +129,7 @@ export async function adminState(who: Me) {
   const sharedIds = new Set(shared.map(b => b.id as string))
   return {
     googleReady: !!googleClient(), content,
-    shared: shared.map(b => ({ id: b.id, address: b.address, name: b.name, crew_reads: b.crew_reads, connected: !!b.token_secret_id, connected_at: b.connected_at, last_error: b.last_error })),
+    shared: shared.map(b => ({ id: b.id, address: b.address, name: b.name, crew_reads: b.crew_reads, send_name: b.send_name ?? '', connected: !!b.token_secret_id, connected_at: b.connected_at, last_error: b.last_error })),
     people: (people ?? []).filter(p => p.is_active !== false).map(p => ({
       id: p.id, name: p.full_name ?? '', email: p.email ?? '', role: p.role ?? '', locked: isLockedRole(p.role), hasLocal: local.has(p.id),
       enabled: !!u.get(p.id)?.enabled, mail_address: u.get(p.id)?.mail_address ?? null,
@@ -172,8 +172,14 @@ export async function adminSetUser(who: Me, p: { profile?: unknown; enabled?: un
   return { ok: true }
 }
 
-/** Owner adds or edits a shared mailbox. Turning "the crew reads this" off takes it away from tech and shop logins. */
-export async function adminSaveShared(who: Me, p: { id?: unknown; address?: unknown; name?: unknown; crew_reads?: unknown }) {
+/** The name mail from a company mailbox goes out under: cleaned, at most 60 letters. Empty means the sender's own name. */
+const sendName = (v: unknown) => String(v ?? '').replace(/[\u0000-\u001f\u007f<>"\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || null
+
+/**
+ * Owner adds or edits a shared mailbox. Turning "the crew reads this" off takes it away from tech and shop logins.
+ * `send_name` is the name its mail goes out under; left out, it is not changed. A new mailbox sends under its own name.
+ */
+export async function adminSaveShared(who: Me, p: { id?: unknown; address?: unknown; name?: unknown; crew_reads?: unknown; send_name?: unknown }) {
   requireAdmin(who)
   const admin = createAdminClient()
   const name = String(p.name ?? '').trim().slice(0, 60)
@@ -182,7 +188,7 @@ export async function adminSaveShared(who: Me, p: { id?: unknown; address?: unkn
   if (typeof p.id === 'string' && UUID.test(p.id)) {
     const { data: box } = await admin.from('rpmail_mailboxes').select('id').eq('id', p.id).eq('company_id', who.company_id).eq('kind', 'shared').maybeSingle()
     if (!box) throw new UserError('No such shared mailbox.')
-    await admin.from('rpmail_mailboxes').update({ name, crew_reads: crew }).eq('id', box.id)
+    await admin.from('rpmail_mailboxes').update({ name, crew_reads: crew, ...(p.send_name !== undefined ? { send_name: sendName(p.send_name) } : {}) }).eq('id', box.id)
     let removed = 0
     if (!crew) {
       const { data: acc } = await admin.from('rpmail_access').select('profile_id').eq('mailbox_id', box.id)
@@ -196,7 +202,8 @@ export async function adminSaveShared(who: Me, p: { id?: unknown; address?: unkn
   if (!GMAIL_ADDR.test(address)) throw new UserError('Type the full Gmail address of the shared mailbox.')
   const { data: clash } = await admin.from('rpmail_mailboxes').select('id, kind').eq('address', address).maybeSingle()
   if (clash) throw new UserError(clash.kind === 'shared' ? 'That mailbox is already on the list.' : 'That address is already connected as someone\'s own mailbox.')
-  const { error } = await admin.from('rpmail_mailboxes').insert({ company_id: who.company_id, address, name, kind: 'shared', crew_reads: crew })
+  const { error } = await admin.from('rpmail_mailboxes').insert({ company_id: who.company_id, address, name, kind: 'shared', crew_reads: crew,
+    send_name: p.send_name !== undefined ? sendName(p.send_name) : sendName(name) })
   if (error) throw new Error('Could not add the mailbox.')
   await logActivity(who, 'mailbox_add', { detail: `${name} (${address})${crew ? ', the crew reads it' : ''}` })
   return { ok: true, removed: 0 }

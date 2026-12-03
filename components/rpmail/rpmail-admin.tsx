@@ -7,7 +7,7 @@ import { api } from './rpmail-app'
 import { useAsk } from './ask'
 import { IS_DEMO } from '@/lib/demo'
 
-type Shared = { id: string; address: string; name: string; crew_reads: boolean; connected: boolean; connected_at: string | null; last_error: string | null }
+type Shared = { id: string; address: string; name: string; crew_reads: boolean; send_name: string; connected: boolean; connected_at: string | null; last_error: string | null }
 type Person = { id: string; name: string; email: string; role: string; locked: boolean; hasLocal: boolean; enabled: boolean; mail_address: string | null
   own: { address: string; connected: boolean } | null; shared: string[]; levels: Record<string, Level> }
 type Level = 'read' | 'send' | 'full'
@@ -17,15 +17,28 @@ type Line = { id: number; at: number; kind: string; what: string; who: string; m
 const LEVELS: [Level, string][] = [['read', 'Read only'], ['send', 'Read and send'], ['full', 'Read, send, delete']]
 
 const SUGGESTED_REAL = [
-  { address: 'econstruction.rp@gmail.com', name: 'Construction Dept', crew_reads: true },
-  { address: 'const.inv.rp@gmail.com', name: 'Construction Invoices', crew_reads: false },
-  { address: 'const.receipt.rp@gmail.com', name: 'Construction Receipts', crew_reads: false },
-  { address: 'const.log.rp@gmail.com', name: 'Construction Truck Log', crew_reads: true },
+  { address: 'econstruction.rp@gmail.com', name: 'Construction Dept', crew_reads: true, send_name: 'Rappahannock Construction Dept' },
+  { address: 'const.inv.rp@gmail.com', name: 'Construction Invoices', crew_reads: false, send_name: 'Construction Invoices' },
+  { address: 'const.receipt.rp@gmail.com', name: 'Construction Receipts', crew_reads: false, send_name: 'Construction Receipts' },
+  { address: 'const.log.rp@gmail.com', name: 'Construction Truck Log', crew_reads: true, send_name: 'Construction Log' },
 ]
 const SUGGESTED = IS_DEMO
   ? SUGGESTED_REAL.map(s => ({ ...s, address: s.address.replace(/\.rp@gmail\.com$/, '@demo.rpintelligence.app') }))
   : SUGGESTED_REAL
 const ROLE = (r: string) => r.replace(/_/g, ' ')
+
+/** The name a shared mailbox's mail goes out under. Left empty, it is the name of whoever presses Send. */
+function SendName({ b, save }: { b: Shared; save: (v: string) => void }) {
+  const [v, setV] = useState(b.send_name)
+  const changed = v.trim() !== b.send_name
+  return (
+    <form className="mt-1.5 flex flex-wrap items-center gap-2 text-xs" onSubmit={e => { e.preventDefault(); if (changed) save(v.trim()) }}>
+      <label className="text-muted-foreground" htmlFor={'sn-' + b.id}>Sends as</label>
+      <input id={'sn-' + b.id} className="rp-input !w-64" maxLength={60} placeholder="The name of whoever presses Send" value={v} onChange={e => setV(e.target.value)} />
+      {changed && <button className={buttonVariants({ variant: 'outline', size: 'xs' })} type="submit">Save</button>}
+    </form>
+  )
+}
 
 export function RpmailAdmin({ connected, connectError }: { connected?: string; connectError?: string }) {
   const [s, setS] = useState<AdminState | null>(null)
@@ -59,6 +72,7 @@ export function RpmailAdmin({ connected, connectError }: { connected?: string; c
           <li>Each person connects their own Gmail with &ldquo;Sign in with Google&rdquo;. Only that person can open it.</li>
           <li>Shared mailboxes are ticked here, one person at a time. Tech and shop logins can only be given a mailbox marked &ldquo;the crew reads this&rdquo;; the others carry customer pricing.</li>
           <li>Pricing can never be sent to or from a mailbox marked &ldquo;the crew reads this&rdquo;.</li>
+          <li>Mail from a shared mailbox goes out under the name in its &ldquo;Sends as&rdquo; box, not the name of the person who pressed Send.</li>
         </ul>
       </div>
       {!s.googleReady && <p className="rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-warning">Sign in with Google is not switched on yet (the Google Cloud sign-in key is not in Vercel). People can turn RPMail on, but nobody can connect a mailbox until it is.</p>}
@@ -74,6 +88,8 @@ export function RpmailAdmin({ connected, connectError }: { connected?: string; c
               <div className="min-w-0 flex-1">
                 <p className="font-semibold text-sm text-foreground">{b.name} <span className="font-normal text-muted-foreground">{b.address}</span></p>
                 <p className="text-xs text-muted-foreground">{b.connected ? 'Connected' + (b.connected_at ? ' ' + new Date(b.connected_at).toLocaleDateString('en-US') : '') : 'Not connected yet'}{b.last_error ? ' · ' + b.last_error : ''}</p>
+                <SendName key={b.send_name} b={b} save={v => void run(() => api('admin_shared', { id: b.id, name: b.name, crew_reads: b.crew_reads, send_name: v }),
+                  v ? `Mail from ${b.name} now goes out as "${v}".` : `Mail from ${b.name} now goes out under the name of whoever sends it.`)} />
               </div>
               <label className="text-xs inline-flex items-center gap-1.5"><input type="checkbox" checked={b.crew_reads} onChange={e => void run(() => api('admin_shared', { id: b.id, name: b.name, crew_reads: e.target.checked }), 'Saved.')} />The crew reads this (no pricing)</label>
               {s.googleReady && <a className={buttonVariants({ variant: b.connected ? 'outline' : 'default', size: 'sm' })} href={`/api/rpmail/connect?mailbox=${b.id}`}>{b.connected ? 'Sign in again' : 'Sign in with Google'}</a>}
