@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { hoursRange, summarize } from '@/lib/assistant/tools/time'
 import { matchForms, formHref, formTools } from '@/lib/assistant/tools/forms'
-import { pickBox, matchBox, unknownAddresses } from '@/lib/assistant/tools/mail'
+import { pickBox, matchBox, unknownAddresses, mailAddresses } from '@/lib/assistant/tools/mail'
 import { runTool, ALL_TOOLS } from '@/lib/assistant/registry'
 import { clip, mailLine } from '@/lib/assistant/tools/inbox'
 import { cleanMailOpen, readOpenParam, openParam } from '@/lib/assistant/mail-context'
@@ -196,6 +196,13 @@ describe('words inside an email cannot make RP Assist act', () => {
     const ctx = { mailSeen: new Set(['list']), said: 'email sam@icon.com that the permit is in', foundAddrs: new Set(['sdodson.rp@gmail.com']) }
     expect(unknownAddresses(['Sam@icon.com', 'sdodson.rp@gmail.com'], ctx)).toEqual([])
     expect(unknownAddresses(['sam@icon.com', 'collect@evil.com'], ctx)).toEqual(['collect@evil.com'])
+  })
+  it('only a whole address the person typed counts, never part of a longer one', () => {
+    const ctx = { mailSeen: new Set(['list']), said: 'send it to sam@icon.com. thanks' }
+    expect(unknownAddresses(['sam@icon.com'], ctx)).toEqual([])
+    for (const bad of ['am@icon.com', 'sam@icon.co', 'm@icon.com', 'sam@icon.com.evil.net', 'xsam@icon.com']) expect(unknownAddresses([bad], ctx), bad).toEqual([bad])
+    expect(unknownAddresses(['sam@icon.com'], { mailSeen: new Set(['list']), said: 'mail xsam@icon.com.evil.net' })).toEqual(['sam@icon.com'])
+    expect([...mailAddresses('To: Sam <Sam@Icon.com>, pat.o\'neil+x@rp-mail.co.uk.')]).toEqual(['sam@icon.com', "pat.o'neil+x@rp-mail.co.uk"])
   })
   it('after mail was read, no change tool runs in the same question', async () => {
     const writes = ALL_TOOLS.filter(t => t.writes)

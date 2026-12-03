@@ -44,8 +44,13 @@ export function pickBox(boxes: BoxInfo[], asked: string, defaultFrom: string | n
  */
 export function unknownAddresses(addrs: string[], ctx: Pick<AssistantCtx, 'mailSeen' | 'said' | 'foundAddrs'>): string[] {
   if (!ctx.mailSeen?.size) return []
-  const said = (ctx.said ?? '').toLowerCase()
-  return addrs.map(a => a.toLowerCase()).filter(a => !said.includes(a) && !ctx.foundAddrs?.has(a))
+  const typed = mailAddresses(ctx.said ?? '')
+  return addrs.map(a => a.toLowerCase()).filter(a => !typed.has(a) && !ctx.foundAddrs?.has(a))
+}
+
+/** Every whole email address in a piece of text, lower case. Whole addresses only: "sam@icon.com" is not found inside "sam@icon.com.evil.net". */
+export function mailAddresses(text: string): Set<string> {
+  return new Set((text.toLowerCase().match(/[a-z0-9._%+'-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/g) ?? []).map(a => a.replace(/^[.']+|[.']+$/g, '')))
 }
 
 export const boxLine = (b: Pick<BoxInfo, 'name' | 'address' | 'kind'>) => ({ name: b.name, address: b.address, kind: b.kind })
@@ -71,9 +76,20 @@ export const mailTools: ToolDef[] = [
       ])
       const people = (staff ?? []).filter(p => p.email).map(p => ({ name: p.full_name, address: String(p.email).toLowerCase(), who: p.job_title ? `works here (${p.job_title})` : 'works here' }))
       const seen = new Set(people.map(p => p.address))
-      const others = book.contacts.filter(c => !seen.has(c.addr)).map(c => ({ name: c.name || null, address: c.addr, who: 'emailed before' }))
+      // The address book also holds people who only ever wrote IN, and anyone can put any name on mail they send. So an
+      // address counts as known only if this person's mailboxes have sent to it before; the rest are shown as unchecked.
+      const rest = book.contacts.filter(c => !seen.has(c.addr))
+      const boxIds = (await myMailboxes(me)).map(b => b.id)
+      const sentTo = new Set<string>()
+      if (boxIds.length) await Promise.all(rest.map(async c => {
+        const { data } = await ctx.admin.from('rpmail_messages').select('to_addrs').in('mailbox_id', boxIds).eq('sent', true).ilike('to_addrs', `%${c.addr.replace(/[%_\\]/g, '')}%`).limit(5)
+        if ((data ?? []).some(r => mailAddresses(String(r.to_addrs ?? '')).has(c.addr))) sentTo.add(c.addr)
+      }))
+      const others = rest.map(c => ({ name: c.name || null, address: c.addr, who: sentTo.has(c.addr) ? 'you have emailed them before' : 'has written to one of your mailboxes; you have never emailed this address, so check it with the person before using it' }))
       const all = [...people, ...others]
-      for (const a of all) (ctx.foundAddrs ??= new Set()).add(a.address.toLowerCase())
+      // Trusted for a new message after mail was read (unknownAddresses): only a look-up for a name the person typed
+      // themselves, and only people who work here or addresses they have already sent mail to.
+      if ((ctx.said ?? '').includes(q.toLowerCase())) for (const a of [...people.map(p => p.address), ...sentTo]) (ctx.foundAddrs ??= new Set()).add(a)
       return out({ found: all.length, matches: all, ...(all.length ? {} : { message: 'No address found. Ask the person for the email address.' }) })
     },
   },
