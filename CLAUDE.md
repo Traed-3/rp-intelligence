@@ -688,6 +688,10 @@ Instructions / Step 1 page three times; the copy kept has it once).
   On the droptube form: `findTankCharts(total, ullage)` runs half a second after the gallons stop changing. One match = that
   chart and B fills in from it (typed B always wins; a mismatch offers "Use <chart's inches>"); several = a list with
   "Use this chart"; none = a link to the library. The chart used is saved in `droptube_installs.tank_chart_id`.
+  Bulk loads: charts put in storage + `tank_charts` rows directly (read_status unread) are read by
+  GET /api/forms/tank-charts/read-pending?limit=N (Vault token or CRON_SECRET; public path in proxy.ts; lib/tank-chart-store.ts
+  `readChartRow` is the one read routine). 12/3/26: the charts found in Dropbox (list in
+  ~/Documents/Claude/Tank Charts Found/_index.md) were loaded this way with a temporary pg_cron job.
   Not done: the chart is not printed on the droptube PDF; no bulk delete; a read file over 12 charts has to be split.
 - Tables `twistlok_surveys`, `droptube_installs` (migration supabase/migrations/twistlok_droptube_forms.sql, APPLIED
   2026-11-30 via Supabase MCP), service-role only like the other Forms tables. Measurements are text so "36 1/2" stays as typed.
