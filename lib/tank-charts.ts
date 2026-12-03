@@ -120,7 +120,9 @@ export const CHART_SITE_TABLE = 'tank_chart_sites'
 export type ChartSiteLink = {
   id: string; company_id: string; tank_chart_id: string
   site_number: string; site_key: string | null; tank_label: string | null
-  source: 'manual' | 'droptube' | 'upload'; droptube_install_id: string | null
+  source: 'manual' | 'droptube' | 'upload' | 'import'; droptube_install_id: string | null
+  /** Where an imported link was found (a Dropbox folder, a saved email). */
+  note?: string | null
   created_by: string | null; created_at: string
 }
 /**

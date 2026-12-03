@@ -713,6 +713,16 @@ Instructions / Step 1 page three times; the copy kept has it once).
   - "Upload tank chart" box in Step 2 (`ChartUploadForTank`): one PDF or picture, saved to the library tied to the form's site
     and tank (`addChartFile(path, name, { site, tankLabel })`, source upload), then read; the form then uses it.
     Not tried end to end: the demo turns uploads off, so the upload box was only checked up to the demo's refusal.
+  - IMPORTED LINKS (Trae, 12/3/26: "go thru econstruction sent and drop box and any reference to a site number with a tank
+    chart I would like that link or relationship recorded"): source `import` + `note` (where it was found; migration
+    tank_chart_sites_import.sql, APPLIED 2026-12-03). Loaded 2,621 links, 635 sites, 157 charts: the site-numbered Dropbox folders
+    (1-Master Schedule/Tank charts/Tank Charts 7-Eleven|Sheetz|Wawa/<site>, Field Support/TANK CHARTS/<site>, job folders),
+    7-Eleven's chart-number replies in the Email Back Up printouts (e.g. 32311 T4 RUL = 336), econstruction.rp Sent mail
+    (2017-2026) and the Sheetz Site Tank Chart Codes.xlsx (2,404 Sheetz tank links; code "12000 2" = Sheetz 12K-2). 23 charts
+    that were only in those emails were added to the library (notes say "Added 12/3/26 from ..."), unread. Matching was by file
+    contents (MD5) against ~/Documents/Claude/Tank Charts Found. Site spelling follows con_sites where the site exists.
+    Not linked: Sheetz code 12K-7 (49 tanks; that chart is not in the library), 28505 (chart #14A is an .xls), Rockingham
+    Broadway (no site number), 45967 (both copies of its chart file are damaged).
   Not done: the chart is not printed on the droptube PDF; no bulk delete; a read file over 12 charts has to be split.
 - Tables `twistlok_surveys`, `droptube_installs` (migration supabase/migrations/twistlok_droptube_forms.sql, APPLIED
   2026-11-30 via Supabase MCP), service-role only like the other Forms tables. Measurements are text so "36 1/2" stays as typed.

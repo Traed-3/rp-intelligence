@@ -131,7 +131,7 @@ export function ChartEditForm({ row, action }: { row: TankChartRow; action: (pre
   )
 }
 
-export type ChartSiteRow = { id: string; site_number: string; tank_label: string | null; source: string; install_id: string | null; site_name: string | null; address: string | null }
+export type ChartSiteRow = { id: string; site_number: string; tank_label: string | null; source: string; install_id: string | null; site_name: string | null; address: string | null; note?: string | null }
 
 /** "Sites that use this chart": the list, a remove on each, and the add row (site search + which tank). */
 export function ChartSites({ links, canWrite, add, remove, search, seeInstalls }: {
@@ -163,7 +163,7 @@ export function ChartSites({ links, canWrite, add, remove, search, seeInstalls }
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-semibold text-gray-900">{l.site_number}{l.tank_label ? <span className="ml-2 inline-block rounded-full border border-gold/30 bg-gold-soft px-2 py-0.5 text-[11px] font-semibold text-gold align-middle">{l.tank_label}</span> : null}</span>
                 <span className="block text-xs text-gray-500">{[l.site_name, l.address].filter(Boolean).join(' · ') || 'not in the site list'}</span>
-                {l.source !== 'manual' && <span className="block text-xs text-gray-400">{l.source === 'upload' ? 'Linked when the chart was uploaded from a droptube form' : 'Linked by a droptube installation'}{l.install_id && seeInstalls ? <> · <a href={`/forms/droptube/${l.install_id}`} className="text-blue-600 underline">open it</a></> : null}</span>}
+                {l.source !== 'manual' && <span className="block text-xs text-gray-400 break-words">{l.source === 'import' ? `Found in ${l.note ?? 'old paperwork'}` : l.source === 'upload' ? 'Linked when the chart was uploaded from a droptube form' : 'Linked by a droptube installation'}{l.install_id && seeInstalls ? <> · <a href={`/forms/droptube/${l.install_id}`} className="text-blue-600 underline">open it</a></> : null}</span>}
               </span>
               {canWrite && <button type="button" disabled={busy} title="Take this site off the chart" aria-label={`Take ${l.site_number} off this chart`} onClick={() => { if (confirm(`Take ${l.site_number}${l.tank_label ? ` (${l.tank_label})` : ''} off this chart?`)) start(() => remove(l.id)) }} className="shrink-0 p-1.5 text-gray-400 hover:text-red-600"><X className="w-4 h-4" /></button>}
             </li>
