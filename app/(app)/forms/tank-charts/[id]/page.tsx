@@ -36,7 +36,7 @@ export default async function TankChartPage({ params }: { params: Promise<{ id: 
   const known = new Map(siteHits(siteRows ?? [], '').map(h => [h.site_number.toLowerCase(), h]))
   const siteList: ChartSiteRow[] = links.map(l => {
     const h = known.get(l.site_number.toLowerCase())
-    return { id: l.id, site_number: l.site_number, tank_label: l.tank_label, source: l.source, install_id: l.droptube_install_id, site_name: h?.site_name ?? null, address: h?.address ?? null }
+    return { id: l.id, site_number: l.site_number, tank_label: l.tank_label, source: l.source, note: l.note ?? null, install_id: l.droptube_install_id, site_name: h?.site_name ?? null, address: h?.address ?? null }
   })
 
   return (
