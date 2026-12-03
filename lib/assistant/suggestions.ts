@@ -1,4 +1,4 @@
-// The example questions shown when Ask RPS opens, picked from the parts of the app this person can open.
+// The example questions shown when RP Assist opens, picked from the parts of the app this person can open.
 // Pure: the (app) layout computes them on the server and hands them to the chat box.
 
 import { areasFor, canWriteTickets, type AssistantArea, type AssistantWho } from './access'
@@ -6,7 +6,7 @@ import { areasFor, canWriteTickets, type AssistantArea, type AssistantWho } from
 const BY_AREA: Partial<Record<AssistantArea, string[]>> = {
   plate: ["What's on my plate today?"],
   time: ['What were my total hours last week?'],
-  mail: ['Write an email for me to send'],
+  mail: ['Check my email: what needs a reply?'],
   construction: ['What jobs need scheduled?', "What's on the schedule this week?", 'Where is 34006 at?'],
   service: ['Any service calls waiting on a return trip?'],
   billing: ['Which quotes are still waiting on an answer?'],
@@ -17,6 +17,15 @@ const BY_AREA: Partial<Record<AssistantArea, string[]>> = {
   shop: ['Who is clocked in?'],
   sites: ["What's the address of SU-5015?"],
 }
+
+/** The examples shown on the RPMail pages, where the questions are about mail. */
+export const MAIL_SUGGESTIONS = [
+  'Check my email: what is new?',
+  'What is waiting on a reply from me?',
+  'Summarize the email I have open',
+  'Write a reply to the email I have open',
+  'Write an email for me to send',
+]
 
 export function assistantSuggestions(who: AssistantWho): string[] {
   const out: string[] = []

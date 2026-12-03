@@ -1,8 +1,8 @@
 // ============================================================
-// Ask RPS — who may use which part of the assistant.
+// RP Assist — who may use which part of the assistant.
 // PURE module (no server-only imports) so it can be tested on its own.
 //
-// The rule is simple: Ask RPS can only look into a part of the app if the person could open that part as a page.
+// The rule is simple: RP Assist can only look into a part of the app if the person could open that part as a page.
 // Every check below copies the check the page itself (or the menu, lib/nav-items.ts) already makes, so the
 // assistant can never become a back door around the role lockdown in lib/role-access.ts, a module block in
 // Settings → Users, or the DQF access list.

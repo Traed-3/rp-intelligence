@@ -1,4 +1,4 @@
-// Which text in an Ask RPS answer may become a link. Answers can carry text that came from records (ticket notes,
+// Which text in an RP Assist answer may become a link. Answers can carry text that came from records (ticket notes,
 // emails), so a link is only ever made to a page inside this app: a single leading "/", a known first part of the
 // address, and nothing that a browser could read as another site ("//host", "\\host", "/\host", "@", ":").
 

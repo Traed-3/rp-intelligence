@@ -2,18 +2,22 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Printer, ExternalLink, Send, Mail, Check } from 'lucide-react'
+import { Printer, ExternalLink, Send, Mail, Check, MailOpen } from 'lucide-react'
 import { safeCardHref } from '@/lib/assistant/links'
 import { cleanCards } from '@/lib/assistant/cards'
 import type { ChatCard } from '@/lib/assistant/types'
+import { askMail, mailOnScreen, openParam } from '@/lib/assistant/mail-context'
 
-// The buttons Ask RPS puts under an answer. Ask RPS never prints or sends by itself: these are for the person to press.
+// The buttons RP Assist puts under an answer. RP Assist never prints or sends by itself: these are for the person to press.
 //   open  = a form or page. Print brings up the print window; Open shows it in a new tab.
 //   email = a message written out, with Send. Send asks once more, then goes through RPMail's own send, so RPMail's
-//           rules (which mailbox, pricing, the company's blocked words) are checked again on the server.
+//           rules (which mailbox, pricing, the company's blocked words) are checked again on the server. Save draft
+//           puts it in the mailbox's Drafts instead. A reply (card.reply) answers a message already in the mailbox.
+//   mail  = a message already in a mailbox. Open shows it in RPMail.
 
 type OpenCard = Extract<ChatCard, { kind: 'open' }>
 type EmailCard = Extract<ChatCard, { kind: 'email' }>
+type MailCard = Extract<ChatCard, { kind: 'mail' }>
 
 const btn = 'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50'
 const solid = `${btn} bg-primary text-primary-foreground hover:opacity-90`
@@ -70,7 +74,7 @@ function OpenRow({ card }: { card: OpenCard }) {
 function EmailBox({ card, onChange, onSent, onNavigate }: { card: EmailCard; onChange: (c: EmailCard) => void; onSent: (c: EmailCard, note: string) => void; onNavigate: () => void }) {
   const router = useRouter()
   const [body, setBody] = useState(card.body)
-  const [stage, setStage] = useState<'idle' | 'confirm' | 'sending'>('idle')
+  const [stage, setStage] = useState<'idle' | 'confirm' | 'sending' | 'saving'>('idle')
   const [err, setErr] = useState('')
 
   if (card.sent) {
@@ -82,13 +86,32 @@ function EmailBox({ card, onChange, onSent, onNavigate }: { card: EmailCard; onC
     )
   }
 
+  // What RPMail's send takes. A reply names the message it answers; RPMail quotes it and keeps the conversation.
+  const message = () => ({ mailbox: card.mailbox, to: card.to, cc: card.cc, subject: card.subject, body, card: card.card,
+    ...(card.reply ? { mode: 'reply', id: card.reply } : { mode: 'new' }) })
+
+  /** Keep it in the mailbox's Drafts (in Gmail and in RPMail), to finish or send later. Nothing goes out. */
+  async function saveDraft() {
+    setStage('saving'); setErr('')
+    try {
+      const res = await fetch('/api/rpmail/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...message(), draft: true }) })
+      const data = await res.json().catch(() => ({})) as { from?: string; error?: string }
+      if (!res.ok) throw new Error(data.error || 'It was not saved. Try again.')
+      const note = `Saved to Drafts in ${data.from ?? card.from}. Not sent.`
+      onSent({ ...card, body, sent: note }, note)
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'It was not saved. Try again.')
+      setStage('idle')
+    }
+  }
+
   async function send() {
     setStage('sending'); setErr('')
     try {
       const res = await fetch('/api/rpmail/send', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         // confirmed: true is only ever set here, after the person pressed Send and then "Send now".
-        body: JSON.stringify({ mailbox: card.mailbox, mode: 'new', to: card.to, cc: card.cc, subject: card.subject, body, card: card.card, confirmed: true }),
+        body: JSON.stringify({ ...message(), confirmed: true }),
       })
       const data = await res.json().catch(() => ({})) as { to?: string; from?: string; error?: string }
       if (!res.ok) throw new Error(data.error || 'It did not send. Try again.')
@@ -108,14 +131,16 @@ function EmailBox({ card, onChange, onSent, onNavigate }: { card: EmailCard; onC
       localStorage.setItem(key, JSON.stringify({ to: card.to, cc: card.cc, subject: card.subject, body, from: card.mailbox, files: [], card: card.card, at: Date.now() }))
     } catch { setErr('This browser would not hand the message to RPMail. Send it from here instead.'); return }
     onNavigate()
-    router.push(`/rpmail?compose=${card.mailbox}`)
+    // RPMail already on screen (its page or the mail window): it opens the message box itself, nothing reloads.
+    if (mailOnScreen()) askMail({ do: 'compose', mailbox: card.mailbox })
+    else router.push(`/rpmail?compose=${card.mailbox}`)
   }
 
   const row = 'flex gap-2 text-xs'
   const lab = 'w-12 shrink-0 text-gray-500'
   return (
     <div className="rounded-xl border border-blue-200 bg-card overflow-hidden">
-      <div className="flex items-center gap-1.5 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-800"><Mail className="w-3.5 h-3.5" /> Email, not sent yet</div>
+      <div className="flex items-center gap-1.5 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-800"><Mail className="w-3.5 h-3.5" /> {card.reply ? 'Reply' : 'Email'}, not sent yet</div>
       <div className="px-3 py-2 space-y-1">
         <div className={row}><span className={lab}>From</span><span className="break-all text-gray-800">{card.from}</span></div>
         <div className={row}><span className={lab}>To</span><span className="break-all text-gray-800">{card.to}</span></div>
@@ -126,11 +151,12 @@ function EmailBox({ card, onChange, onSent, onNavigate }: { card: EmailCard; onC
           disabled={stage !== 'idle'} rows={Math.min(12, Math.max(4, body.split('\n').length + 1))} maxLength={20_000} aria-label="Message"
           className="mt-1 w-full rounded-lg border border-gray-300 px-2 py-1.5 text-base md:text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
-        {card.card && <p className="text-xs text-gray-500">Your signature is added when it goes out.</p>}
-        {stage === 'idle' ? (
+        {(card.card || card.reply) && <p className="text-xs text-gray-500">{[card.card ? 'Your signature is added when it goes out.' : '', card.reply ? 'The message you are answering is quoted underneath.' : ''].filter(Boolean).join(' ')}</p>}
+        {stage === 'idle' || stage === 'saving' ? (
           <div className="flex flex-wrap gap-2 pt-1">
-            <button type="button" onClick={() => { setErr(''); setStage('confirm') }} disabled={!body.trim()} className={solid}><Send className="w-3.5 h-3.5" /> Send</button>
-            <button type="button" onClick={editInRpmail} className={plain}>Edit in RPMail</button>
+            <button type="button" onClick={() => { setErr(''); setStage('confirm') }} disabled={!body.trim() || stage === 'saving'} className={solid}><Send className="w-3.5 h-3.5" /> Send</button>
+            <button type="button" onClick={saveDraft} disabled={!body.trim() || stage === 'saving'} className={plain}>{stage === 'saving' ? 'Saving…' : 'Save draft'}</button>
+            {!card.reply && <button type="button" onClick={editInRpmail} disabled={stage === 'saving'} className={plain}>Edit in RPMail</button>}
           </div>
         ) : (
           <div className="rounded-lg bg-amber-50 border border-amber-200 px-2 py-1.5 space-y-1.5">
@@ -143,6 +169,23 @@ function EmailBox({ card, onChange, onSent, onNavigate }: { card: EmailCard; onC
         )}
         {err && <p className="text-xs text-red-600">{err}</p>}
       </div>
+    </div>
+  )
+}
+
+/** A message in one of the person's mailboxes: Open shows it in RPMail (the one on screen, or the RPMail page). */
+function MailRow({ card, onNavigate }: { card: MailCard; onNavigate: () => void }) {
+  const router = useRouter()
+  function open() {
+    onNavigate()
+    if (mailOnScreen()) askMail({ do: 'open', mailbox: card.mailbox, id: card.id })
+    else router.push(`/rpmail?open=${openParam(card.mailbox, card.id)}`)
+  }
+  return (
+    <div className="rounded-xl border border-gray-200 bg-card px-3 py-2">
+      <div className="text-sm font-medium text-gray-800 break-words">{card.label}</div>
+      {card.note && <div className="text-xs text-gray-500">{card.note}</div>}
+      <div className="mt-2"><button type="button" onClick={open} className={plain}><MailOpen className="w-3.5 h-3.5" /> Open in RPMail</button></div>
     </div>
   )
 }
@@ -160,8 +203,8 @@ export function ChatCards({ cards, onChange, onSent, onNavigate }: {
   if (!cards.length) return null
   return (
     <div className="mt-2 space-y-2 w-full">
-      {cards.map((c, i) => c.kind === 'open'
-        ? <OpenRow key={i} card={c} />
+      {cards.map((c, i) => c.kind === 'open' ? <OpenRow key={i} card={c} />
+        : c.kind === 'mail' ? <MailRow key={i} card={c} onNavigate={onNavigate} />
         : <EmailBox key={`${i}:${c.subject}:${c.to}`} card={c} onChange={n => onChange(i, n)} onSent={(n, note) => onSent(i, n, note)} onNavigate={onNavigate} />)}
     </div>
   )

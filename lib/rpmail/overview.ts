@@ -71,7 +71,7 @@ export async function state(who: Me) {
   }
 }
 
-async function doneSet(who: Me): Promise<Set<string>> {
+export async function doneSet(who: Pick<Me, 'id'>): Promise<Set<string>> {
   const { data } = await createAdminClient().from('rpmail_done').select('mailbox_id, gmail_id').eq('profile_id', who.id).order('created_at', { ascending: false }).limit(3000)
   return new Set((data ?? []).map(d => d.mailbox_id + ':' + d.gmail_id))
 }

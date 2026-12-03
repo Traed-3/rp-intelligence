@@ -1,9 +1,9 @@
-// RPMail: Ask RPS writes a message out; the person sends it.
+// RPMail: RP Assist writes a message out; the person sends it.
 //
 // Nothing here sends mail. `write_email` checks what RPMail's own Send would check (a mailbox the person may send
 // from, real addresses, the pricing rule and the company's own rules) and hands the chat box a card with the message
 // and a Send button. The button posts to /api/rpmail/send with the person's own confirm, exactly like the Send
-// button in RPMail, and that route runs every check again. So Ask RPS can never send by itself, and can never send
+// button in RPMail, and that route runs every check again. So RP Assist can never send by itself, and can never send
 // from a mailbox, or with wording, that RPMail would refuse.
 
 import { meById, myMailboxes, noPricingAddresses, type Me } from '@/lib/rpmail/access'
@@ -15,28 +15,31 @@ import { getPrefs } from '@/lib/rpmail/prefs'
 import { UserError } from '@/lib/rpmail/gmail'
 import { type AssistantCtx, type ToolDef, out, str, term } from '../types'
 
-const OFF = 'RPMail is not turned on for this login, so there is nothing to send from. They can turn it on at `/rpmail`.'
+export const OFF = 'RPMail is not turned on for this login, so there is nothing to send from. They can turn it on at `/rpmail`.'
 
 /** The mailboxes this person can send from right now (connected, and allowed to send). */
 async function sendBoxes(me: Me): Promise<BoxInfo[]> {
   return (await boxInfos(me, await myMailboxes(me))).filter(b => b.connected && b.can_send !== false)
 }
 
+/** The one mailbox a name, an address or an id points at; 'unclear' when it fits none or more than one. */
+export function matchBox<T extends { id: string; address: string; name: string }>(boxes: T[], asked: string): T | 'unclear' {
+  const a = asked.trim().toLowerCase()
+  const hits = boxes.filter(b => b.address.toLowerCase() === a || b.id === a)
+  const loose = hits.length ? hits : boxes.filter(b => b.address.toLowerCase().includes(a) || b.name.toLowerCase().includes(a))
+  return a && loose.length === 1 ? loose[0] : 'unclear'
+}
+
 /** Which mailbox a message goes out from: the one named, else the person's default, else their own, else the first. */
 export function pickBox(boxes: BoxInfo[], asked: string, defaultFrom: string | null | undefined): BoxInfo | 'unclear' | null {
   if (!boxes.length) return null
-  const a = asked.trim().toLowerCase()
-  if (a) {
-    const hits = boxes.filter(b => b.address.toLowerCase() === a || b.id === a)
-    const loose = hits.length ? hits : boxes.filter(b => b.address.toLowerCase().includes(a) || b.name.toLowerCase().includes(a))
-    return loose.length === 1 ? loose[0] : 'unclear'
-  }
+  if (asked.trim()) return matchBox(boxes, asked)
   return boxes.find(b => b.id === defaultFrom) ?? boxes.find(b => b.kind === 'personal') ?? boxes[0]
 }
 
-const boxLine = (b: BoxInfo) => ({ name: b.name, address: b.address, kind: b.kind })
+export const boxLine = (b: Pick<BoxInfo, 'name' | 'address' | 'kind'>) => ({ name: b.name, address: b.address, kind: b.kind })
 
-async function person(ctx: AssistantCtx): Promise<Me | null> {
+export async function person(ctx: AssistantCtx): Promise<Me | null> {
   const me = await meById(ctx.userId)
   return me && me.company_id === ctx.companyId ? me : null
 }
@@ -64,7 +67,7 @@ export const mailTools: ToolDef[] = [
   },
   {
     name: 'write_email', area: 'mail',
-    description: 'Write a NEW email and put it under your answer with a Send button. It does NOT send: the person reads it, can change the wording, and presses Send themselves. Call it again to change a message you already wrote. Replies to a message already in the mailbox are done in RPMail, not here.',
+    description: 'Write a NEW email and put it under your answer with a Send button. It does NOT send: the person reads it, can change the wording, and presses Send themselves. Call it again to change a message you already wrote. To answer a message that is already in a mailbox, use write_reply instead.',
     input_schema: {
       type: 'object',
       properties: {

@@ -88,7 +88,7 @@ export default async function JobTicketPage({ params }: { params: Promise<{ id: 
         signedLabel={row.manager_signed_at ? `${[row.manager_name, row.manager_title].filter(Boolean).join(', ')} · ${fmtStamp(row.manager_signed_at)}` : null}
         save={saveManagerSignature.bind(null, id)} />
 
-      {/* Kept on the left, clear of the Ask RPS button in the bottom-right corner. */}
+      {/* Kept on the left, clear of the RP Assist button in the bottom-right corner. */}
       <div className="pb-16 text-xs">
         {locked
           ? <form action={reopenJobTicket.bind(null, id)}><button className="text-gray-500 underline">Reopen to change{row.status === 'signed' ? ' (clears the manager signature)' : ''}</button></form>

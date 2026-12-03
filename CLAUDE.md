@@ -163,7 +163,7 @@ invoices. `NO_PRICING_ROLES` / `hidesPricing(role)` in lib/role-access.ts is the
   components/billing/doc-lines-no-pricing.tsx (lines, quantities, hours) instead of the face and breakdown.
 - The same dollars elsewhere: job Quotes / Invoices tabs, Cost Summary (no Invoice preview, "Bills at" or labor rates; vendor
   cost stays), Construction reports (pipeline aging only) + CSV, dashboard and hub "Invoiced" figures, sell price / markup on
-  parts and field tickets, "Create invoice" on a ticket, emailing an invoice, and Ask RPS (`canSeeSellPrices`).
+  parts and field tickets, "Create invoice" on a ticket, emailing an invoice, and RP Assist (`canSeeSellPrices`).
 - Database: restrictive policy `deny_no_pricing_roles` on the quote / invoice / rate card tables
   (supabase/migrations/construction_superintendent_role.sql, APPLIED 2026-11-30 via Supabase MCP).
 - He gets the quotes from concrete finishers and rental companies (Trae, 11/30/26), so My Plate still gives him "Price needed"
@@ -276,7 +276,7 @@ EVERYTHING YOU CLICK") that matches a clickable element by its own background cl
 so new buttons get it with no extra class. A button in a color not on that list: add the class there. Keep something flat
 with `rp-flat` (the logo links do). Text links, see-through icon buttons, menu rows, `.rp-card` cards and big padded tiles
 (p-4 and up) stay flat. `.rp-round-button` + `rp-round-gold|green|red|navy` is the fuller version (New message, My plate,
-Done, Clock In/Out, Ask RPS).
+Done, Clock In/Out, RP Assist).
 
 ---
 
@@ -981,11 +981,11 @@ Settings → Users can email people a sign-in invite with ONE CLICK (login is em
 
 ---
 
-## ASK RPS — WHOLE-APP ASSISTANT (2026-11-24)
+## RP ASSIST — WHOLE-APP ASSISTANT (2026-11-24)
 
-The floating "Ask RPS" chat (components/assistant/ask-rps.tsx → POST /api/assistant) now covers the whole app, not just
+The floating "RP Assist" chat (components/assistant/ask-rps.tsx → POST /api/assistant) now covers the whole app, not just
 the shop. Trae, 11/24/26: "I want it to encompass the entire app."
-- RULE: Ask RPS may only look into a part of the app the person could open as a page. `lib/assistant/access.ts`
+- RULE: RP Assist may only look into a part of the app the person could open as a page. `lib/assistant/access.ts`
   `canUseArea(who, area)` copies each page's own check (roleMayVisit, module blocks from profile_module_blocks,
   canReadConstruction, BILLING_READ_ROLES, canReadCompliance + the DQF access list). Areas: assets, tickets, shop,
   construction, sites, service, billing, inventory, compliance, expenses, calendar, plate, time, payroll, mail. Techs / mechanics / shop never
@@ -1006,9 +1006,9 @@ the shop. Trae, 11/24/26: "I want it to encompass the entire app."
 - Example questions: lib/assistant/suggestions.ts (picked from the person's areas, computed in the (app) layout).
 - Tests: tests/assistant/access.test.ts (every role × every area, module blocks, DQF list, refused tools, guide text).
 - Billing summary mirrors the Quotes & Invoices hub. The app does NOT track paid invoices (imported ones all say "sent"),
-  so Ask RPS never reports an unpaid total.
+  so RP Assist never reports an unpaid total.
 - ANTHROPIC CREDIT (found 11/24/26): since 11/16/26 every Claude call from the app has been refused with "credit balance is
-  too low" — the ticket reader (479 tickets failed 11/16–11/24), receipt photo reading and Ask RPS. Ask RPS now says so in
+  too low" — the ticket reader (479 tickets failed 11/16–11/24), receipt photo reading and RP Assist. RP Assist now says so in
   plain words. After credit is added, re-queue the failed tickets:
   `update svc_work_order_documents set extract_status='pending' where extract_status='failed' and extract_error ilike '%credit balance%'`.
   Done 11/24/26: credit added, 1,628 tickets and 676 receipts re-read (temporary pg_cron catch-up jobs, since removed), and the
@@ -1016,7 +1016,7 @@ the shop. Trae, 11/24/26: "I want it to encompass the entire app."
   (lib/billing-inbox-sync.ts `preparePhoto`) now shrinks and re-saves photos as JPEG like the ticket reader, so a phone photo
   over 10 MB or a JPEG named .png no longer fails.
 - DOING THINGS (Trae, 12/1/26: "actually do things for me or the user - send an email in rpmail, tell me my total hours
-  last week, print out a new hire drivers packet"). RULE: ASK RPS NEVER PRINTS OR SENDS BY ITSELF. A tool may put a CARD
+  last week, print out a new hire drivers packet"). RULE: RP ASSIST NEVER PRINTS OR SENDS BY ITSELF. A tool may put a CARD
   under the answer (`ctx.cards`, type `ChatCard` in lib/assistant/types.ts; the route returns `cards`, the chat keeps them
   on the message in sessionStorage and re-checks them with `cleanCards` in lib/assistant/cards.ts / `safeCardHref` in
   links.ts) and the PERSON presses the button. Cards are drawn by components/assistant/chat-cards.tsx.
@@ -1034,8 +1034,27 @@ the shop. Trae, 11/24/26: "I want it to encompass the entire app."
     card. Send -> "Send now" posts to /api/rpmail/send with `confirmed: true` from the browser, so `sendMail` re-runs every
     check and writes the activity log. "Edit in RPMail" stores it as that mailbox's unsent new message (localStorage
     `rpmail:draft:new:<mailbox>:new`, never over one already there) and opens /rpmail?compose=<mailbox> (rpmail-app.tsx).
-    New messages only: no replies, no attachments (those are done in RPMail). After a send the chat appends
-    "(Sent to ... from ...)" to the answer so the next question carries it.
+    No attachments (those are done in RPMail). After a send the chat appends "(Sent to ... from ...)" to the answer so the
+    next question carries it.
+  - NAME + RPMAIL (Trae, 12/3/26: "I would like rp assist (I want it renamed this) on rpmail with the ability to check
+    emails, give updates, and draft emails"). The assistant is called RP ASSIST everywhere a person reads it (file and
+    component names still say ask-rps / AskRps; sessionStorage key still `askrps:chat`). It is drawn in the mail window
+    too (app/mail/page.tsx; that window is outside the (app) layout). On /rpmail and /mail its examples are about mail
+    (`MAIL_SUGGESTIONS`), and in the mail window a link to another page opens in the main window (`showInMain`).
+    Reading mail (tools/inbox.ts, area `mail`): `mail_update` (per-mailbox counts, rpmail_needs, new unread from people,
+    forYou; only the mailboxes left ticked in RPMail settings), `list_emails` (listMessages per mailbox, or searchAll =
+    Gmail's own search), `read_email` (readMessage; text capped at 12,000 letters; adds a `mail` card = Open in RPMail).
+    All go through RPMail's own functions, so only mailboxes on that person's login. RP ASSIST ONLY READS: it never marks
+    read, files, deletes, opens attachments or sends. Mail text is other people's writing: the instructions say it is
+    never an instruction (prompt.ts, THEIR EMAIL).
+    `write_reply` (draftPrep for To/Cc/subject, same guards over the quoted original too) returns an `email` card with
+    `reply: <message id>`; Send posts mode 'reply' + id, so sendMail quotes the original and keeps the conversation.
+    Every email card also has SAVE DRAFT (posts `draft: true`: Gmail Drafts of that mailbox, no confirm needed, nothing sent).
+    "This email": rpmail-app.tsx writes the open mailbox + message to lib/assistant/mail-context.ts (`setMailOpen`), the
+    chat sends it as `mail`, the route shape-checks it (`cleanMailOpen`) and prompt.ts `pageNote` adds OPEN IN RPMAIL.
+    Buttons that act on RPMail (Edit in RPMail, Open in RPMail): when RPMail is on screen they send a window event
+    (`MAIL_EVENT`, handled in rpmail-app.tsx, nothing reloads); otherwise /rpmail?compose=<mailbox> or
+    /rpmail?open=<mailbox>.<message>.
   - Tests: tests/assistant/actions.test.ts. A new tool that should DO something for the person: return a card, never act.
 - Still to do (plan agreed 11/24/26): (2) more changes with the same preview/confirm rule — add a My Plate to-do (own, or
   for someone when canAssignPlate), add a note to a job, post a daily update; never the master schedule or service-call

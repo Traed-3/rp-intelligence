@@ -1,5 +1,5 @@
 // ============================================================
-// Ask RPS — what it knows about using the app, for "how do I…" questions.
+// RP Assist — what it knows about using the app, for "how do I…" questions.
 // One block per area. A person is only told about the parts of the app they can open, so the assistant never
 // explains a page that would just send them away. Keep this in step with the pages: when a button is renamed or a
 // page moves, update the line here.
@@ -40,7 +40,7 @@ const AREA_GUIDE: Record<AssistantArea, string> = {
 
   payroll: `PAYROLL (/reports/payroll) — everyone's hours by pay week (Thursday through Wednesday) or any date range: Regular / Overtime / Total, the red "Not ready for payroll" box, and the CSV. Ask me for one person's hours or who has overtime.`,
 
-  mail: `EMAIL FROM ASK RPS — tell me who to email and what to say; I write it out under my answer with a Send button. Nothing goes out until you press Send and then "Send now". You can change the wording in the box first, or press "Edit in RPMail" to open it in RPMail's own message box (attachments, formatting, Schedule). It goes from your usual mailbox unless you name another one.`,
+  mail: `EMAIL WITH RP ASSIST — on any page, and in RPMail itself (the RP Assist button is in the corner there too). Ask "check my email" or "what needs a reply" for an update across your mailboxes; "find the email from ICON about 34006" to search; "summarize this email" with one open in RPMail. I only read: I never mark mail read, file it or delete it. To send, tell me who to email and what to say, or say "write a reply to this"; I write it out under my answer. Nothing goes out until you press Send and then "Send now". Save draft keeps it in that mailbox's Drafts instead. You can change the wording in the box first, or press "Edit in RPMail" (new messages) to open it in RPMail's own message box (attachments, formatting, Schedule). A new message goes from your usual mailbox unless you name another one; a reply goes from the mailbox the message is in.`,
 }
 
 export function appGuide(who: AssistantWho): string {

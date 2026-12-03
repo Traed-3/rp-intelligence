@@ -7,7 +7,7 @@ import { assistantSuggestions } from '@/lib/assistant/suggestions'
 import { appGuide } from '@/lib/assistant/knowledge'
 import type { AssistantCtx } from '@/lib/assistant/types'
 
-// Ask RPS may only look into a part of the app the person could open as a page. These tests pin that down
+// RP Assist may only look into a part of the app the person could open as a page. These tests pin that down
 // for every role in Settings → Users, so a change to the role rules can never quietly open a back door here.
 
 const ROLES = ['owner', 'manager', 'shop_manager', 'shop_employee', 'mechanic', 'service_tech', 'construction_tech',
@@ -29,7 +29,7 @@ const AREA_PAGE: Record<AssistantArea, string> = {
   expenses: '/expenses', calendar: '/calendar', plate: '/my', time: '/time', payroll: '/reports/payroll', mail: '/rpmail',
 }
 
-describe('Ask RPS areas follow the page rules', () => {
+describe('RP Assist areas follow the page rules', () => {
   it.each(ROLES)('%s: never gets an area whose page it cannot open', role => {
     for (const area of ALL_AREAS) {
       if (area === 'sites') continue   // techs look sites up from the site survey form; checked below
@@ -114,7 +114,7 @@ describe('Ask RPS areas follow the page rules', () => {
   })
 })
 
-describe('Ask RPS tools', () => {
+describe('RP Assist tools', () => {
   it('every tool has a unique name, an area and a description', () => {
     const names = ALL_TOOLS.map(t => t.name)
     expect(new Set(names).size).toBe(names.length)
