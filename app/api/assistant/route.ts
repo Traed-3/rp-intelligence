@@ -7,6 +7,7 @@ import { isSurveyOnly } from '@/lib/field-surveys'
 import { toolsFor, toApiTools, runTool } from '@/lib/assistant/registry'
 import { systemPrompt, pageNote } from '@/lib/assistant/prompt'
 import type { AssistantCtx } from '@/lib/assistant/types'
+import { cleanMailOpen } from '@/lib/assistant/mail-context'
 import { IS_DEMO } from '@/lib/demo'
 
 // A question can take several look-ups in a row; give it room.
@@ -36,7 +37,7 @@ export async function POST(request: NextRequest) {
   const admin = createAdminClient()
   const { data: profile } = await admin.from('profiles').select('id, company_id, role, full_name, is_active').eq('id', user.id).single()
   if (!profile?.company_id || profile.is_active === false) return NextResponse.json({ error: 'No company on file.' }, { status: 403 })
-  if (isSurveyOnly(profile.role)) return NextResponse.json({ error: 'Ask RPS is not part of this login.' }, { status: 403 })
+  if (isSurveyOnly(profile.role)) return NextResponse.json({ error: 'RP Assist is not part of this login.' }, { status: 403 })
 
   const [{ data: blocks }, complianceGranted, { data: mailUser }] = await Promise.all([
     admin.from('profile_module_blocks').select('module').eq('profile_id', user.id),
@@ -52,6 +53,8 @@ export async function POST(request: NextRequest) {
     admin, companyId: profile.company_id, userId: profile.id, role: profile.role ?? 'viewer',
     fullName: profile.full_name ?? '', blockedModules: (blocks ?? []).map(b => b.module), complianceGranted, page,
     mail: !!mailUser?.enabled, cards: [],
+    // What RPMail has on screen (shape-checked only; the mail tools check the mailbox is really this person's).
+    mailOpen: mailUser?.enabled ? cleanMailOpen(body.mail) : null,
   }
 
   // Only plain user / assistant text from the browser; trimmed so an old, long chat cannot grow without limit.
@@ -62,6 +65,9 @@ export async function POST(request: NextRequest) {
     .map((m: any) => ({ role: m.role, content: String(m.content).slice(0, MAX_MESSAGE_CHARS) }))
   while (history.length && history[0].role !== 'user') history.shift()
   if (!history.length || history[history.length - 1].role !== 'user') return NextResponse.json({ error: 'No message.' }, { status: 400 })
+
+  // What the person typed themselves (never an answer, never a look-up result): the addresses they gave.
+  ctx.said = history.filter(m => m.role === 'user').map(m => String(m.content)).join('\n').toLowerCase()
 
   const tools = toolsFor(ctx)
   const apiTools = toApiTools(tools)
@@ -113,11 +119,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ reply: "Sorry, I couldn't finish that in time. Try asking a narrower question.", actions, looked, cards: ctx.cards.slice(0, MAX_CARDS) })
   } catch (e) {
     console.error('[assistant]', e)
-    if (e instanceof Anthropic.RateLimitError) return NextResponse.json({ error: 'Ask RPS is busy right now. Try again in a minute.' }, { status: 429 })
+    if (e instanceof Anthropic.RateLimitError) return NextResponse.json({ error: 'RP Assist is busy right now. Try again in a minute.' }, { status: 429 })
     // The API answers an empty prepaid balance with a plain 400; say what it is so the owner knows to add credit.
     if (e instanceof Anthropic.BadRequestError && /credit balance/i.test(e.message))
-      return NextResponse.json({ error: 'Ask RPS is paused: the company\'s Anthropic API credit has run out. An owner needs to add credit (console.anthropic.com → Billing).' }, { status: 503 })
-    if (e instanceof Anthropic.APIError) return NextResponse.json({ error: `Ask RPS could not answer (${e.status ?? 'error'}). Try again.` }, { status: 502 })
+      return NextResponse.json({ error: 'RP Assist is paused: the company\'s Anthropic API credit has run out. An owner needs to add credit (console.anthropic.com → Billing).' }, { status: 503 })
+    if (e instanceof Anthropic.APIError) return NextResponse.json({ error: `RP Assist could not answer (${e.status ?? 'error'}). Try again.` }, { status: 502 })
     return NextResponse.json({ error: 'Assistant error. Try again.' }, { status: 500 })
   }
 }

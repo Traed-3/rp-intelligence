@@ -26,7 +26,7 @@ export const noAccountingOrHr = (role: R) => isLockedRole(role)
  * Roles that see quotes and invoices WITHOUT money (Trae, 11/30/26: Construction Superintendent). They open every quote
  * and invoice read-only: scope, lines, quantities and hours, but no unit prices, labor rates, markups or totals, and no
  * priced PDFs. The same goes for the places those dollars are repeated: job Quotes / Invoices / Cost Summary tabs,
- * Construction reports, the dashboard and hub "Invoiced" figures, sell prices on parts and field tickets, and Ask RPS.
+ * Construction reports, the dashboard and hub "Invoiced" figures, sell prices on parts and field tickets, and RP Assist.
  * The database backs it up: policy deny_no_pricing_roles (migration construction_superintendent_role.sql).
  */
 export const NO_PRICING_ROLES: readonly string[] = ['construction_superintendent']

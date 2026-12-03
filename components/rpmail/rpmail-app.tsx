@@ -20,6 +20,7 @@ import { useAsk } from './ask'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
 import { openMailWindow, showInMain } from '@/lib/rpmail/window'
 import { OwnRpmailLink } from './own-link'
+import { setMailOpen, readOpenParam, MAIL_EVENT, type MailAsk } from '@/lib/assistant/mail-context'
 
 // The built-in RPMail page: Dashboard (a tile per mailbox, My Plate, Your jobs, Needs you, Daily summary) and one
 // inbox per mailbox. Unread mail is bold everywhere. Opening a message never marks it read.
@@ -440,19 +441,39 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
     return all.map((b, i) => ({ b, i })).sort((x, y) => at(x.b.id) - at(y.b.id) || x.i - y.i).map(x => x.b)
   }, [st])
   const hidden = useMemo(() => new Set(st?.prefs?.hidden ?? []), [st])
-  // /rpmail?compose=<mailbox>: Ask RPS wrote a message and the person pressed "Edit in RPMail". The words are waiting in
+  // /rpmail?compose=<mailbox>: RP Assist wrote a message and the person pressed "Edit in RPMail". The words are waiting in
   // this browser as that mailbox's unsent new message, so opening a new message there shows them. Done once, then the
   // address is tidied so a refresh does not open it again. Only for a mailbox this person can send from.
+  /** Go to a mailbox's inbox and open one message in it (a message opens inside its mailbox, never on the Dashboard). */
+  const showMessage = useCallback((mailbox: string, id: string) => {
+    setFilter({ view: 'inbox', q: '', unread: false, att: false }); setView({ kind: 'box', id: mailbox }); setFound(null)
+    void openMsg(mailbox, id)
+  }, [openMsg])
   const handed = useRef(false)
   useEffect(() => {
     if (handed.current || !boxes.length) return
     handed.current = true
-    const url = new URL(window.location.href), id = url.searchParams.get('compose')
-    if (!id) return
-    url.searchParams.delete('compose')
+    const url = new URL(window.location.href), id = url.searchParams.get('compose'), show = readOpenParam(url.searchParams.get('open'))
+    if (!id && !url.searchParams.has('open')) return
+    url.searchParams.delete('compose'); url.searchParams.delete('open')
     window.history.replaceState(null, '', url.pathname + url.search)
-    if (boxes.some(b => b.id === id && b.connected && b.can_send)) setCompose({ mode: 'new', mailbox: id })
-  }, [boxes])
+    if (id && boxes.some(b => b.id === id && b.connected && b.can_send)) setCompose({ mode: 'new', mailbox: id })
+    // /rpmail?open=<mailbox>.<message>: "Open in RPMail" under an RP Assist answer, pressed on another page.
+    if (show && boxes.some(b => b.id === show.mailbox && b.connected)) showMessage(show.mailbox, show.id)
+  }, [boxes, showMessage])
+  // RP Assist is told which mailbox and message are on screen ("this email"), and can ask this RPMail to open a message
+  // or a new-message box when the person presses a button under an answer. Only ever a mailbox on this person's list.
+  useEffect(() => { setMailOpen({ mailbox: sel?.mailbox ?? (view.kind === 'box' ? view.id : undefined), id: sel?.id }) }, [sel, view])
+  useEffect(() => () => setMailOpen(null), [])
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<MailAsk>).detail
+      if (d?.do === 'compose' && boxes.some(b => b.id === d.mailbox && b.connected && b.can_send)) setCompose({ mode: 'new', mailbox: d.mailbox })
+      if (d?.do === 'open' && boxes.some(b => b.id === d.mailbox && b.connected)) showMessage(d.mailbox, d.id)
+    }
+    window.addEventListener(MAIL_EVENT, on)
+    return () => window.removeEventListener(MAIL_EVENT, on)
+  }, [boxes, showMessage])
   const moveBox = (id: string, by: number) => {
     const order = boxes.map(b => b.id), i = order.indexOf(id), j = i + by
     if (i < 0 || j < 0 || j >= order.length) return

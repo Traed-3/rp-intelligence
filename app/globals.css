@@ -167,7 +167,7 @@
   --shadow-4: 0 4px 8px oklch(0.2 0.03 258 / 0.06), 0 24px 48px -12px oklch(0.2 0.03 258 / 0.2);
 
 
-  /* Fixed brand navy for panels that stay navy in both themes (hero, Ask RPS) */
+  /* Fixed brand navy for panels that stay navy in both themes (hero, RP Assist) */
   --navy: #16243d;
   --hero: linear-gradient(135deg, #16243d 0%, #1e3558 55%, #2d4e7a 100%);
 
@@ -471,7 +471,7 @@
    lighter in the middle, a little darker at the edge, a light line on top and a soft shadow under. Hover colors keep working.
    The filter chips (.rp-chip) and the navy icon boxes (.rp-icon-navy, .rp-title-chip, .rp-band-icon) get it too.
    Left flat on purpose: text links, see-through icon buttons, menu rows, cards (.rp-card) and big padded tiles (p-4 and up).
-   .rp-flat keeps anything flat; .rp-round-button (New message, My plate, Done, Clock In/Out, Ask RPS) has its own fuller look.
+   .rp-flat keeps anything flat; .rp-round-button (New message, My plate, Done, Clock In/Out, RP Assist) has its own fuller look.
    The shadow carries Tailwind's ring variables so keyboard focus rings still show. A new button color: add its class here. */
 :where(button, a, summary, label, [role="button"], input[type="submit"], input[type="button"]):is(
   [class~="bg-primary"], [class~="bg-foreground"], [class~="bg-card"], [class~="bg-white"], [class~="bg-background"],
@@ -516,7 +516,7 @@
 .rp-round-green, .rp-round-red { --round-hi: 68%; --round-mid: 88%; color: #fff; text-shadow: 0 1px 1px oklch(0 0 0 / 0.3); }
 .rp-round-green { --round: #1fbf6a; --round-hi: 86%; --round-mid: 94%; }
 .rp-round-red { --round: var(--danger); }
-/* Navy (the floating Ask RPS button): the middle of the --hero navy, the same in light and dark, white words, and a deeper
+/* Navy (the floating RP Assist button): the middle of the --hero navy, the same in light and dark, white words, and a deeper
    shadow because it floats over the page. */
 .rp-round-navy { --round: #1e3558; --round-hi: 62%; --round-mid: 84%; color: #fff; text-shadow: 0 1px 1px oklch(0 0 0 / 0.35);
   box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.35), inset 0 -1px 0 oklch(0 0 0 / 0.2), 0 6px 16px oklch(0 0 0 / 0.3); }

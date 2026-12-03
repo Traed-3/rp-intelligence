@@ -26,7 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (!profile) redirect('/login?denied=1')
 
   // Notifications — skip if we still have no profile (should never happen)
-  const surveyOnly = isSurveyOnly(profile?.role)   // Field Survey Only login: no bell, no Ask RPS, slim nav
+  const surveyOnly = isSurveyOnly(profile?.role)   // Field Survey Only login: no bell, no RP Assist, slim nav
   let filteredNotifications: any[] = []
   if (profile?.company_id && !surveyOnly) {
     const { data } = await admin
@@ -45,6 +45,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const blockedModules = (blocks ?? []).map(b => b.module)
   const complianceGranted = await hasComplianceGrant(admin, profile?.company_id, user.id)
   const rpmail = await hasRpmail(admin, user.id)   // RPMail is per user: turned on by the person, or their own linked one
+  // The built-in RPMail turned on (not just a link to their own): RP Assist can then check mail and write replies.
+  const { data: mailOn } = await admin.from('rpmail_users').select('enabled').eq('profile_id', user.id).maybeSingle()
   const prefs = await loadUiPrefs(admin, user.id)   // the person's own menu order / hidden entries / phone tabs
 
   return (
@@ -64,7 +66,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </main>
 
       {/* In-app AI assistant */}
-      {!surveyOnly && <AskRps userId={user.id} suggestions={assistantSuggestions({ userId: user.id, role: profile?.role ?? DEFAULT_NEW_USER_ROLE, blockedModules, complianceGranted })} />}
+      {!surveyOnly && <AskRps userId={user.id} mail={!!mailOn?.enabled} suggestions={assistantSuggestions({ userId: user.id, role: profile?.role ?? DEFAULT_NEW_USER_ROLE, blockedModules, complianceGranted, mail: !!mailOn?.enabled })} />}
     </div>
   )
 }

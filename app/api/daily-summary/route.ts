@@ -22,7 +22,7 @@ export const maxDuration = 60
  *
  * Query params:
  *  - secret       — CRON_SECRET (required)
- *  - dry_run=true — generate + return content, skip save + email (used by Ask RPS)
+ *  - dry_run=true — generate + return content, skip save + email (used by RP Assist)
  */
 export async function GET(request: NextRequest) {
   const authHeader  = request.headers.get('authorization')

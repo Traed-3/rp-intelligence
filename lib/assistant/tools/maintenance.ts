@@ -1,5 +1,5 @@
 // Maintenance & Fleet, Repair Tickets, Shop & Time Clock.
-// The ticket look-ups and the four ticket changes are the original Ask RPS tools, moved here unchanged in behaviour.
+// The ticket look-ups and the four ticket changes are the original RP Assist tools, moved here unchanged in behaviour.
 
 import { generateTicketNumber } from '@/lib/gmail-parser'
 import { canWriteTickets } from '../access'
