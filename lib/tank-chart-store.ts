@@ -31,7 +31,7 @@ export async function readChartRow(admin: Admin, row: TankChartRow, actorId: str
     if (!charts.length) return await fail('No tank chart (inches against gallons) was found in this file. Fill it in by hand if it is one.')
     const [first, ...rest] = charts
     const now = new Date().toISOString()
-    const fields = (c: typeof first) => ({ title: c.title, manufacturer: c.manufacturer, capacity_gallons: c.capacity_gallons, diameter_in: c.diameter_in, length_in: c.length_in, page: c.page, points: c.points, read_status: 'read' as const, read_note: null, updated_at: now })
+    const fields = (c: typeof first) => ({ title: c.title, manufacturer: c.manufacturer, capacity_gallons: c.capacity_gallons, nominal_gallons: c.nominal_gallons, diameter_in: c.diameter_in, length_in: c.length_in, page: c.page, points: c.points, read_status: 'read' as const, read_note: null, updated_at: now })
     const { error } = await admin.from(TANK_CHART_TABLE).update(fields(first)).eq('id', id).eq('company_id', company_id)
     if (error) return await fail(error.message, 500)
     if (rest.length) {

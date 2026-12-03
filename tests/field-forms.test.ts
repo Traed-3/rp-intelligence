@@ -88,6 +88,7 @@ describe('Tank charts', () => {
     expect(tableFromModel('104.5,11150\n105,11200\nabout 106,11300\n107\n108,11500,extra\n,5')).toEqual([[104.5, 11150], [105, 11200]])
     const [c] = chartsFromModel({ charts: [{ title: ' 12K DW ', manufacturer: '', capacity_gallons: null, diameter_in: 0, length_in: null, page: 2.5, table: '1,10\n120,12044' }, { title: 'x', table: '' }] })
     expect(c).toMatchObject({ title: '12K DW', manufacturer: null, capacity_gallons: 12044, diameter_in: 120, page: null })
+    expect(chartsFromModel({ charts: [{ title: 'X', capacity_gallons: 12000, diameter_in: 120, table: '1,10\n118.375,11904' }] })[0]).toMatchObject({ capacity_gallons: 11904, nominal_gallons: 12000, diameter_in: 118.375 })
     expect(chartsFromModel({ charts: 'no' })).toEqual([])
     expect(chartsFromModel(null)).toEqual([])
   })

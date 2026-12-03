@@ -9,7 +9,8 @@ create table if not exists public.tank_charts (
   company_id       uuid not null references public.companies(id) on delete cascade,
   title            text not null,
   manufacturer     text,
-  capacity_gallons numeric,                                    -- max gallons of the tank; what the search matches on
+  capacity_gallons numeric,                                    -- ACTUAL max gallons (the chart's last line); the search matches this or nominal_gallons
+  nominal_gallons  numeric,                                    -- the size it is sold as (12,000)
   diameter_in      numeric,
   length_in        numeric,
   points           jsonb not null default '[]'::jsonb,         -- [[inches, gallons], ...]
@@ -24,9 +25,21 @@ create table if not exists public.tank_charts (
   updated_at       timestamptz not null default now()
 );
 create index if not exists tank_charts_company_capacity_idx on public.tank_charts (company_id, capacity_gallons);
+create index if not exists tank_charts_company_nominal_idx on public.tank_charts (company_id, nominal_gallons);
 
 -- Which chart the tech used for B on a droptube installation.
 alter table public.droptube_installs add column if not exists tank_chart_id uuid references public.tank_charts(id) on delete set null;
 
 -- Service role only, like the other Forms tables.
 alter table public.tank_charts enable row level security;
+
+-- Background read of charts loaded in bulk (GET /api/forms/tank-charts/read-pending), callable from pg_cron.
+create or replace function public.tank_charts_read_call(n int default 3) returns bigint
+language sql security definer set search_path = '' as $$
+  select net.http_get(
+    url := 'https://rpintelligence.app/api/forms/tank-charts/read-pending?limit=' || n,
+    headers := jsonb_build_object('Authorization',
+      'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'rps_sync_token')),
+    timeout_milliseconds := 295000)
+$$;
+revoke all on function public.tank_charts_read_call(int) from public, anon, authenticated;

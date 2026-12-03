@@ -64,14 +64,14 @@ export async function saveChart(id: string, _prev: SaveResult | null, formData: 
     const { admin, p, row } = await chartFor(id)
     const title = str(formData.get('title'), 120)
     if (!title) return { ok: false, error: 'Give the chart a name.' }
-    const cap = str(formData.get('capacity_gallons'), 30), dia = str(formData.get('diameter_in'), 30), len = str(formData.get('length_in'), 30)
-    for (const [label, v] of [['Max gallons', cap], ['Diameter', dia], ['Length', len]] as const) if (v && chartNum(v) === null) return { ok: false, error: `${label}: "${v}" does not read as a number.` }
+    const cap = str(formData.get('capacity_gallons'), 30), nom = str(formData.get('nominal_gallons'), 30), dia = str(formData.get('diameter_in'), 30), len = str(formData.get('length_in'), 30)
+    for (const [label, v] of [['Max gallons', cap], ['Nominal gallons', nom], ['Diameter', dia], ['Length', len]] as const) if (v && chartNum(v) === null) return { ok: false, error: `${label}: "${v}" does not read as a number.` }
     const tableText = String(formData.get('table') ?? '')
     const { points, skipped } = parseChartTable(tableText)
     if (tableText.trim() && !points.length) return { ok: false, error: 'None of the chart lines read as inches and gallons. Put one mark per line, like "105 11,200".' }
     const changed = JSON.stringify(points) !== JSON.stringify(row.points ?? [])
     const { error } = await admin.from(TANK_CHART_TABLE).update({
-      title, manufacturer: str(formData.get('manufacturer'), 80), capacity_gallons: chartNum(cap), diameter_in: chartNum(dia), length_in: chartNum(len),
+      title, manufacturer: str(formData.get('manufacturer'), 80), capacity_gallons: chartNum(cap), nominal_gallons: chartNum(nom), diameter_in: chartNum(dia), length_in: chartNum(len),
       notes: str(formData.get('notes'), 1000), points, updated_at: new Date().toISOString(),
       ...(changed ? { read_status: points.length ? 'manual' : row.file_path ? 'unread' : 'manual', read_note: null } : {}),
     }).eq('id', id).eq('company_id', p.company_id)
@@ -111,13 +111,14 @@ export async function findTankCharts(totalGallons: string, ullageGallons: string
   const total = chartNum(totalGallons)
   if (total === null || total <= 0) return []
   const { admin, p } = await me()
-  const { data } = await admin.from(TANK_CHART_TABLE).select('*').eq('company_id', p.company_id).eq('capacity_gallons', total).order('diameter_in', { ascending: true }).order('title').limit(25)
+  const { data } = await admin.from(TANK_CHART_TABLE).select('*').eq('company_id', p.company_id).or(`capacity_gallons.eq.${total},nominal_gallons.eq.${total}`).order('diameter_in', { ascending: true }).order('title').limit(25)
   const want = chartNum(ullageGallons)
   return ((data ?? []) as TankChartRow[]).map(r => {
     const at = inchesAt(r.points, want)
     return {
       id: r.id, title: r.title, manufacturer: r.manufacturer, size: chartSize(r), diameter_in: r.diameter_in,
       hasTable: (r.points ?? []).length > 0, hasFile: !!r.file_path,
+      actual: r.capacity_gallons !== null && Number(r.capacity_gallons) !== total ? gal(Number(r.capacity_gallons)) : null,
       b: at ? inch(at.inches).replace('"', '') : null, bGallons: at ? gal(at.gallons) : null,
     }
   })
