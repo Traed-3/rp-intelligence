@@ -11,6 +11,40 @@ export type DroptubeBrand = 'opw' | 'defender' | 'other'
 export const BRANDS: { value: DroptubeBrand; label: string }[] = [{ value: 'opw', label: 'OPW' }, { value: 'defender', label: 'Defender' }, { value: 'other', label: 'Other' }]
 export const brandLabel = (b: DroptubeBrand | null | undefined) => BRANDS.find(x => x.value === b)?.label ?? ''
 
+/** The droptubes RP buys (from the parts catalog). Anything else is picked as "Other" and typed in. */
+export const MODELS: { brand: DroptubeBrand; value: string; label: string }[] = [
+  { brand: 'opw', value: '71SO-400C', label: '71SO-400C (8 ft)' },
+  { brand: 'opw', value: '71SO-410C', label: '71SO-410C (10 ft)' },
+  { brand: 'opw', value: '71SO-4SC', label: '71SO-4SC (segmented)' },
+  { brand: 'opw', value: '71SOM-412C', label: '71SOM-412C (E85)' },
+  { brand: 'opw', value: '71SOM-4SC', label: '71SOM-4SC (E85, segmented)' },
+  { brand: 'opw', value: '61SOP-4002', label: '61SOP-4002 (coaxial)' },
+  { brand: 'opw', value: '61SOP-4012', label: '61SOP-4012 (coaxial)' },
+  { brand: 'defender', value: '708590903', label: 'Defender 708590903' },
+  { brand: 'defender', value: '708590930', label: 'Defender 708590930' },
+  { brand: 'defender', value: '708592902', label: 'Defender 708592902' },
+  { brand: 'defender', value: '708692901', label: 'Defender 708692901 (Wawa kit)' },
+  { brand: 'defender', value: '708694901', label: 'Defender 708694901' },
+]
+export const MODEL_OTHER = '__other'
+
+/** Tank / product is stored as one label ("Tank 1 RUL"), picked from two lists. */
+export const TANKS = ['Tank 1', 'Tank 2', 'Tank 3', 'Tank 4', 'Tank 5', 'Tank 6', 'Tank 7', 'Tank 8']
+export const GRADES: { value: string; label: string }[] = [
+  { value: 'RUL', label: 'RUL (regular)' }, { value: 'MUL', label: 'MUL (midgrade)' }, { value: 'PUL', label: 'PUL (premium)' },
+  { value: 'DSL', label: 'DSL (diesel)' }, { value: 'ORD', label: 'ORD (off-road diesel)' }, { value: 'KERO', label: 'KERO (kerosene)' },
+  { value: 'E85', label: 'E85' }, { value: 'REC', label: 'REC (ethanol-free)' }, { value: 'DEF', label: 'DEF' },
+]
+/** Splits a saved label back into the two lists. `other` = it was typed by hand and fits neither. */
+export function splitTankLabel(label: string | null | undefined): { tank: string; grade: string; other: boolean } {
+  const s = (label ?? '').trim().replace(/\s+/g, ' ')
+  if (!s) return { tank: '', grade: '', other: false }
+  const tank = TANKS.find(t => s.toLowerCase() === t.toLowerCase() || s.toLowerCase().startsWith(t.toLowerCase() + ' ')) ?? ''
+  const rest = s.slice(tank.length).trim()
+  const grade = GRADES.find(g => g.value.toLowerCase() === rest.toLowerCase())?.value ?? ''
+  return rest && !grade ? { tank: '', grade: '', other: true } : { tank, grade, other: false }
+}
+
 export const INTRO = 'This procedure is for installing and checking every model of droptube. Following it step by step puts the overfill prevention valve at 95% or lower.'
 export const IMPORTANT = 'Read these instructions completely and carefully before installing.'
 export const TOOLS = ['Tank stick', 'Marker', 'Tank chart']
@@ -93,6 +127,31 @@ export function ullageGallons(total: string | null | undefined): string {
   const t = num(total)
   return t === null || t <= 0 ? '' : commas(Math.floor(t * ULLAGE_FACTOR))
 }
+/** 95% of the tank, whole gallons: the most the valve may ever shut off at. */
+export function maxShutoffGallons(total: string | null | undefined): string {
+  const t = num(total)
+  return t === null || t <= 0 ? '' : commas(Math.floor(t * MAX_SHUTOFF_PCT / 100))
+}
+/** Inches the way a tank stick reads: to the nearest 1/8, as 101-1/2". */
+export function inFrac(n: number): string {
+  const e = Math.round(n * 8), whole = Math.trunc(e / 8), r = Math.abs(e % 8)
+  if (!r) return `${whole}"`
+  const g = r % 4 === 0 ? 4 : r % 2 === 0 ? 2 : 1
+  return `${whole ? `${whole}-` : e < 0 ? '-' : ''}${r / g}/${8 / g}"`
+}
+export const BOTTOM_GAP_IN = 3.5
+/**
+ * Step 3's marks, worked out from A and B. All measured DOWN from the sealing surface mark on the droptube:
+ * the top of the overfill valve sits A - B below it, and the tube is cut A - 3-1/2" below it.
+ */
+export function cutMarks(a: string | null | undefined, b: string | null | undefined): { valve: string; length: string; bottom: string } {
+  const A = num(a), B = num(b)
+  return {
+    valve: A !== null && B !== null && A > B ? inFrac(A - B) : '',
+    length: A !== null && A > BOTTOM_GAP_IN ? inFrac(A - BOTTOM_GAP_IN) : '',
+    bottom: A !== null && B !== null && B > BOTTOM_GAP_IN && A > B ? inFrac(B - BOTTOM_GAP_IN) : '',
+  }
+}
 export const showIn = (v: string | null | undefined) => { const s = (v ?? '').trim(); return !s ? '' : num(s) !== null && !/["”″]|in/i.test(s) ? `${s}"` : s }
 export const showGal = (v: string | null | undefined) => { const n = num(v); return n === null ? (v ?? '').trim() : commas(n) }
 
@@ -122,7 +181,7 @@ export const photosIn = (r: Pick<DroptubeRow, 'photos'>, slot: string) => (r.pho
 export function missingForFinish(r: DroptubeRow): string[] {
   const out: string[] = []
   if (!r.site_number?.trim() && !r.store_name?.trim()) out.push('Store name or number')
-  if (!r.tank_label?.trim()) out.push('Tank / product')
+  if (!r.tank_label?.trim()) out.push('Tank / grade')
   if (!r.brand) out.push('Droptube brand')
   if (!r.installed_by?.trim()) out.push('Installed by')
   if (!r.dim_a?.trim()) out.push('A: bottom of tank to sealing surface')

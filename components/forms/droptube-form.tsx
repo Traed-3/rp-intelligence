@@ -3,8 +3,8 @@
 import { useActionState, useMemo, useState, useTransition } from 'react'
 import { Camera, Check, Trash2 } from 'lucide-react'
 import {
-  type DroptubeRow, type DroptubeBrand, type DroptubePhoto, type Step, BRANDS, STEPS, CHECKS, PHOTO_SLOTS, OPW_FIELDS, OPW_NOTE, TOOLS, INTRO, IMPORTANT,
-  MAX_PER_SLOT, MAX_SHUTOFF_PCT, ullageGallons, opwCalc, opwUsed, droptubeWarnings,
+  type DroptubeRow, type DroptubeBrand, type DroptubePhoto, type Step, BRANDS, MODELS, MODEL_OTHER, TANKS, GRADES, splitTankLabel, STEPS, CHECKS, PHOTO_SLOTS, OPW_FIELDS, OPW_NOTE, TOOLS, INTRO, IMPORTANT,
+  MAX_PER_SLOT, MAX_SHUTOFF_PCT, BOTTOM_GAP, ullageGallons, maxShutoffGallons, cutMarks, showGal, opwCalc, opwUsed, droptubeWarnings,
 } from '@/lib/droptube'
 import { droptubeTank, droptubeLayout } from '@/lib/form-diagram'
 import { FormDiagram } from '@/components/forms/diagram'
@@ -45,6 +45,30 @@ export function DroptubeForm({ row, locked, action, search }: {
   const [address, setAddress] = useState(row.site_address ?? '')
   const [filled, setFilled] = useState<{ store: string; address: string } | null>(null)
   const [brand, setBrand] = useState<DroptubeBrand | null>(row.brand)
+  const [tl] = useState(() => splitTankLabel(row.tank_label))
+  const [tank, setTank] = useState(tl.tank)
+  const [grade, setGrade] = useState(tl.grade)
+  const [otherTank, setOtherTank] = useState(tl.other)
+  const [tankText, setTankText] = useState(tl.other ? row.tank_label ?? '' : '')
+  const tankLabel = otherTank ? tankText : [tank, grade].filter(Boolean).join(' ')
+  const pickTank = (which: 'tank' | 'grade', v: string) => {
+    if (v === MODEL_OTHER) { setTankText(tankLabel); setOtherTank(true); return }
+    if (otherTank) { setOtherTank(false); setTank(''); setGrade('') }
+    if (which === 'tank') setTank(v); else setGrade(v)
+  }
+  const [model, setModel] = useState(row.model ?? '')
+  const [otherModel, setOtherModel] = useState(!!row.model?.trim() && !MODELS.some(m => m.value === row.model))
+  const pickBrand = (v: DroptubeBrand | null) => {
+    setBrand(v)
+    // A listed model belongs to one brand: changing the brand clears a model from another.
+    if (!otherModel && MODELS.some(m => m.value === model && m.brand !== v)) setModel('')
+  }
+  const pickModel = (v: string) => {
+    if (v === MODEL_OTHER) { setOtherModel(true); setModel(''); return }
+    setOtherModel(false); setModel(v)
+    const hit = MODELS.find(m => m.value === v)
+    if (hit) setBrand(hit.brand)
+  }
   const [a, setA] = useState(row.dim_a ?? '')
   const [b, setB] = useState(row.dim_b ?? '')
   const [total, setTotal] = useState(row.total_gallons ?? '')
@@ -54,10 +78,16 @@ export function DroptubeForm({ row, locked, action, search }: {
   const [checks, setChecks] = useState<Record<string, boolean>>(row.checks ?? {})
   const [opw, setOpw] = useState<Record<string, string>>(row.opw ?? {})
   const [active, setActive] = useState<string | null>(null)
-  const tank = useMemo(() => droptubeTank(), []), layout = useMemo(() => droptubeLayout(), [])
+  const tankDrawing = useMemo(() => droptubeTank(), []), layout = useMemo(() => droptubeLayout(), [])
   const shownUllage = ownUllage ? ullage : ullageGallons(total)
-  const calc = opwCalc(opw)
-  const warnings = droptubeWarnings({ dim_a: a, dim_b: b, total_gallons: total, ullage_gallons: shownUllage, opw })
+  const marks = cutMarks(a, b), maxGal = maxShutoffGallons(total)
+  // The worksheet's 100% capacity is the tank's total gallons; it follows Step 2 once the worksheet is in use, until typed over.
+  const opwStarted = OPW_FIELDS.some(f => f.key !== 'y_gal' && (opw[f.key] ?? '').trim())
+  const [ownYGal, setOwnYGal] = useState(!!row.opw?.y_gal?.trim() && row.opw.y_gal !== showGal(row.total_gallons))
+  const yGalFollows = !ownYGal && opwStarted && !!showGal(total)
+  const opwNow = ownYGal ? opw : { ...opw, y_gal: opwStarted ? showGal(total) : '' }
+  const calc = opwCalc(opwNow)
+  const warnings = droptubeWarnings({ dim_a: a, dim_b: b, total_gallons: total, ullage_gallons: shownUllage, opw: opwNow })
   const step = (n: number) => STEPS.find(s => s.n === n)!
   const focus = (letter: string) => ({ onFocus: () => setActive(letter), onBlur: () => setActive(null) })
 
@@ -87,19 +117,48 @@ export function DroptubeForm({ row, locked, action, search }: {
           </div>
           <div><label className={lbl}>Store name</label><input name="store_name" value={store} onChange={e => setStore(e.target.value)} disabled={locked} placeholder="7-Eleven" className={inp} /></div>
           <div className="sm:col-span-2"><label className={lbl}>Store address</label><input name="site_address" value={address} onChange={e => setAddress(e.target.value)} disabled={locked} className={inp} /></div>
-          <div><label className={lbl}>Tank / product</label><input name="tank_label" defaultValue={row.tank_label ?? ''} disabled={locked} placeholder="Tank 1 RUL, PUL, DSL" className={inp} /></div>
+          <div>
+            <span className={lbl}>Tank / grade</span>
+            <input type="hidden" name="tank_label" value={tankLabel} />
+            <div className="flex gap-2">
+              <select aria-label="Tank" value={otherTank ? MODEL_OTHER : tank} onChange={e => pickTank('tank', e.target.value)} disabled={locked} className={inp}>
+                <option value="">Tank</option>
+                {TANKS.map(t => <option key={t} value={t}>{t}</option>)}
+                <option value={MODEL_OTHER}>Other (type it in)</option>
+              </select>
+              <select aria-label="Grade" value={otherTank ? MODEL_OTHER : grade} onChange={e => pickTank('grade', e.target.value)} disabled={locked} className={inp}>
+                <option value="">Grade</option>
+                {GRADES.map(g => <option key={g.value} value={g.value}>{g.label}</option>)}
+                <option value={MODEL_OTHER}>Other (type it in)</option>
+              </select>
+            </div>
+            {otherTank && <input value={tankText} onChange={e => setTankText(e.target.value)} disabled={locked} placeholder="Type the tank and grade" aria-label="Tank and grade" autoComplete="off" className={`${inp} mt-2`} />}
+          </div>
           <div>
             <span className={lbl}>Droptube brand</span>
             <div className="flex gap-2" role="group" aria-label="Droptube brand">
               {BRANDS.map(t => (
-                <button key={t.value} type="button" disabled={locked} aria-pressed={brand === t.value} onClick={() => setBrand(brand === t.value ? null : t.value)}
+                <button key={t.value} type="button" disabled={locked} aria-pressed={brand === t.value} onClick={() => pickBrand(brand === t.value ? null : t.value)}
                   className={`flex-1 px-3 py-2 rounded-lg border text-sm font-semibold transition-colors ${brand === t.value ? 'bg-primary border-primary text-primary-foreground' : 'bg-card border-gray-300 text-gray-600 hover:bg-gray-50'} disabled:cursor-default`}>
                   {t.label}
                 </button>
               ))}
             </div>
           </div>
-          <div><label className={lbl}>Model (optional)</label><input name="model" defaultValue={row.model ?? ''} disabled={locked} placeholder="71SO, Defender Series" className={inp} /></div>
+          <div>
+            <label htmlFor="model_pick" className={lbl}>Model (optional)</label>
+            <input type="hidden" name="model" value={model} />
+            <select id="model_pick" value={otherModel ? MODEL_OTHER : model} onChange={e => pickModel(e.target.value)} disabled={locked} className={inp}>
+              <option value="">Pick a model</option>
+              {BRANDS.filter(t => t.value !== 'other' && (!brand || brand === t.value)).map(t => (
+                <optgroup key={t.value} label={t.label}>
+                  {MODELS.filter(m => m.brand === t.value).map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
+                </optgroup>
+              ))}
+              <option value={MODEL_OTHER}>Other (type it in)</option>
+            </select>
+            {otherModel && <input value={model} onChange={e => setModel(e.target.value)} disabled={locked} placeholder="Type the model" aria-label="Model" autoComplete="off" className={`${inp} mt-2`} />}
+          </div>
           <div><label className={lbl}>Date</label><input name="install_date" type="date" defaultValue={row.install_date} disabled={locked} className={inp} /></div>
           <div className="sm:col-span-2"><label className={lbl}>Installed by</label><input name="installed_by" defaultValue={row.installed_by ?? ''} disabled={locked} className={inp} /></div>
         </div>
@@ -108,7 +167,7 @@ export function DroptubeForm({ row, locked, action, search }: {
       <StepCard step={step(1)}>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
           <StepText step={step(1)} />
-          <FormDiagram diagram={tank} active={active} className="w-full h-auto max-w-[18rem] mx-auto" />
+          <FormDiagram diagram={tankDrawing} active={active} className="w-full h-auto max-w-[18rem] mx-auto" />
         </div>
         <div className={`flex items-center gap-3 rounded-lg px-3 py-2.5 ${active === 'A' ? 'bg-amber-50' : 'bg-gray-50'}`}>
           <DimDot letter="A" on={active === 'A'} />
@@ -135,12 +194,27 @@ export function DroptubeForm({ row, locked, action, search }: {
             <input id="dim_b" name="dim_b" value={b} onChange={e => setB(e.target.value)} disabled={locked} inputMode="decimal" autoComplete="off" placeholder="105" {...focus('B')} className={`${box} w-28 shrink-0 text-right font-semibold`} />
           </div>
         </div>
+        {maxGal && <p className="text-sm text-gray-700">95% of this tank is <b>{maxGal} gallons</b>. The valve may never shut off above that.</p>}
         <p className="text-xs text-gray-500">Example from the procedure: a 12,044 gallon tank x .93 = 11,200 gallons, which the chart shows at 105 inches.</p>
       </StepCard>
 
       <StepCard step={step(3)}>
         <StepText step={step(3)} />
         <FormDiagram diagram={layout} active={active} className="w-full h-auto" />
+        <div className="rounded-lg bg-gray-50 divide-y divide-gray-200">
+          <div className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Worked out from A and B</div>
+          {[
+            ['Sealing surface mark down to the top of the overfill valve (A − B)', marks.valve, 'Fill in A and B'],
+            [`Sealing surface mark down to the bottom cut (A − ${BOTTOM_GAP})`, marks.length, 'Fill in A'],
+            [`Top of the overfill valve down to the bottom cut (B − ${BOTTOM_GAP})`, marks.bottom, 'Fill in A and B'],
+          ].map(([label, value, hint]) => (
+            <div key={label} className="flex items-center gap-3 px-3 py-2.5">
+              <span className="flex-1 text-sm text-gray-800">{label}</span>
+              <span className={`shrink-0 text-right text-sm ${value ? 'font-bold text-gray-900' : 'text-gray-400'}`}>{value || hint}</span>
+            </div>
+          ))}
+        </div>
+        <p className="text-xs text-gray-500">These are for marking and double-checking. Still lay the droptube next to the tank stick before you cut.</p>
       </StepCard>
 
       <StepCard step={step(4)}><StepText step={step(4)} /></StepCard>
@@ -184,8 +258,8 @@ export function DroptubeForm({ row, locked, action, search }: {
             </div>
             {OPW_FIELDS.filter(f => f.unit === 'gal').map(f => (
               <div key={f.key} className="flex items-center gap-3 px-3 py-2.5">
-                <label htmlFor={`opw_${f.key}`} className="flex-1 text-sm text-gray-800">({f.letter}) {f.label}, gallons</label>
-                <input id={`opw_${f.key}`} name={`opw_${f.key}`} value={opw[f.key] ?? ''} onChange={e => setOpw(prev => ({ ...prev, [f.key]: e.target.value }))} disabled={locked} inputMode="decimal" autoComplete="off" className={`${box} w-32 shrink-0 text-right font-semibold`} />
+                <label htmlFor={`opw_${f.key}`} className="flex-1 text-sm text-gray-800">({f.letter}) {f.label}, gallons{f.key === 'y_gal' && yGalFollows ? <span className="block text-xs text-gray-500">Taken from Step 2. Type over it if your chart says different.</span> : null}</label>
+                <input id={`opw_${f.key}`} name={`opw_${f.key}`} value={opwNow[f.key] ?? ''} onChange={e => { if (f.key === 'y_gal') setOwnYGal(e.target.value.trim() !== ''); setOpw(prev => ({ ...prev, [f.key]: e.target.value })) }} disabled={locked} inputMode="decimal" autoComplete="off" className={`${box} w-32 shrink-0 text-right font-semibold`} />
               </div>
             ))}
             <div className="flex items-center gap-3 px-3 py-2.5">
