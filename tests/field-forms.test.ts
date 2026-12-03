@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { inches, dimWarnings, showIn } from '@/lib/twistlok'
 import { num, ullageGallons, opwCalc, droptubeWarnings, cutMarks, inFrac, maxShutoffGallons, splitTankLabel } from '@/lib/droptube'
+import { parseChartTable, inchesAt, chartProblems, cleanPoints, chartNum } from '@/lib/tank-charts'
+import { chartsFromModel, tableFromModel } from '@/lib/tank-chart-read'
 import { twistlokSection, twistlokPlan, droptubeTank, droptubeLayout } from '@/lib/form-diagram'
 
 describe('Twist-Lok survey', () => {
@@ -59,5 +61,34 @@ describe('form drawings', () => {
       }
       for (const l of letters) expect(d.shapes.some(s => s.k === 'text' && s.text === l && s.dim === l)).toBe(true)
     }
+  })
+})
+
+describe('Tank charts', () => {
+  it('reads a pasted chart, whatever the spacing, and skips headings', () => {
+    const { points, skipped } = parseChartTable('INCHES  GALLONS\n104 1/2  11,150\n105,11200\n105.5" = 11,251 gal\n\n106\t11300')
+    expect(points).toEqual([[104.5, 11150], [105, 11200], [105.5, 11251], [106, 11300]])
+    expect(skipped).toBe(1)
+    expect(cleanPoints([[2, 20], [1, 10], [1, 11], ['x', 3], [9999, 1]])).toEqual([[1, 11], [2, 20]])
+    expect([chartNum('12,044 gal'), chartNum('96"'), chartNum('abc'), chartNum('')]).toEqual([12044, 96, null, null])
+  })
+  it('finds the line closest to the 93% gallons, as step 2 says', () => {
+    const pts = parseChartTable('104 11100\n105 11205\n106 11310\n120 12044').points
+    expect(inchesAt(pts, 11200)).toEqual({ inches: 105, gallons: 11205 })
+    expect(inchesAt(pts, 11260)).toEqual({ inches: 106, gallons: 11310 })
+    expect(inchesAt(pts, 13000)).toBeNull()
+    expect(inchesAt([], 11200)).toBeNull()
+  })
+  it('flags a table that does not fit the tank', () => {
+    expect(chartProblems({ points: [[1, 10], [2, 8], [120, 12044]], capacity_gallons: 12044, diameter_in: 120 })).toHaveLength(1)
+    expect(chartProblems({ points: [[1, 10], [96, 10000]], capacity_gallons: 12044, diameter_in: 120 })).toHaveLength(2)
+    expect(chartProblems({ points: [[1, 10], [120, 12044]], capacity_gallons: 12044, diameter_in: 120 })).toEqual([])
+  })
+  it('only trusts chart lines from the reader that are exactly inches,gallons', () => {
+    expect(tableFromModel('104.5,11150\n105,11200\nabout 106,11300\n107\n108,11500,extra\n,5')).toEqual([[104.5, 11150], [105, 11200]])
+    const [c] = chartsFromModel({ charts: [{ title: ' 12K DW ', manufacturer: '', capacity_gallons: null, diameter_in: 0, length_in: null, page: 2.5, table: '1,10\n120,12044' }, { title: 'x', table: '' }] })
+    expect(c).toMatchObject({ title: '12K DW', manufacturer: null, capacity_gallons: 12044, diameter_in: 120, page: null })
+    expect(chartsFromModel({ charts: 'no' })).toEqual([])
+    expect(chartsFromModel(null)).toEqual([])
   })
 })

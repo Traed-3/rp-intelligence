@@ -1,16 +1,17 @@
 'use client'
 
-import { useActionState, useMemo, useState, useTransition } from 'react'
+import { useActionState, useEffect, useMemo, useState, useTransition } from 'react'
 import { Camera, Check, Trash2 } from 'lucide-react'
 import {
   type DroptubeRow, type DroptubeBrand, type DroptubePhoto, type Step, BRANDS, MODELS, MODEL_OTHER, TANKS, GRADES, splitTankLabel, STEPS, CHECKS, PHOTO_SLOTS, OPW_FIELDS, OPW_NOTE, TOOLS, INTRO, IMPORTANT,
-  MAX_PER_SLOT, MAX_SHUTOFF_PCT, BOTTOM_GAP, ullageGallons, maxShutoffGallons, cutMarks, showGal, opwCalc, opwUsed, droptubeWarnings,
+  MAX_PER_SLOT, MAX_SHUTOFF_PCT, BOTTOM_GAP, num, ullageGallons, maxShutoffGallons, cutMarks, showGal, opwCalc, opwUsed, droptubeWarnings,
 } from '@/lib/droptube'
 import { droptubeTank, droptubeLayout } from '@/lib/form-diagram'
 import { FormDiagram } from '@/components/forms/diagram'
 import { SitePicker } from '@/components/forms/site-picker'
 import { DimDot, box, inp, lbl } from '@/components/forms/form-bits'
 import type { SiteHit } from '@/lib/site-survey'
+import type { ChartHit } from '@/lib/tank-charts'
 import type { SubmitResult } from '@/app/(app)/forms/droptube/actions'
 
 const band = 'px-4 py-2.5 text-xs font-semibold uppercase tracking-wide bg-foreground text-background'
@@ -34,10 +35,12 @@ function StepCard({ step, children }: { step: Step; children?: React.ReactNode }
 }
 
 /** The procedure as one form: site and tank, then the five steps with their boxes, then the OPW worksheet and notes. */
-export function DroptubeForm({ row, locked, action, search }: {
+export function DroptubeForm({ row, locked, action, search, charts }: {
   row: DroptubeRow; locked: boolean
   action: (prev: SubmitResult | null, fd: FormData) => Promise<SubmitResult>
   search: (q: string) => Promise<SiteHit[]>
+  /** Tank charts on file for a tank of exactly these gallons, with the inches each shows for the 93% gallons. */
+  charts?: (totalGallons: string, ullageGallons: string) => Promise<ChartHit[]>
 }) {
   const [state, formAction, pending] = useActionState(action, null)
   const [site, setSite] = useState(row.site_number ?? '')
@@ -80,14 +83,30 @@ export function DroptubeForm({ row, locked, action, search }: {
   const [active, setActive] = useState<string | null>(null)
   const tankDrawing = useMemo(() => droptubeTank(), []), layout = useMemo(() => droptubeLayout(), [])
   const shownUllage = ownUllage ? ullage : ullageGallons(total)
-  const marks = cutMarks(a, b), maxGal = maxShutoffGallons(total)
+  // Tank charts for this tank, looked up a moment after the gallons stop changing.
+  const [found, setFound] = useState<{ key: string; hits: ChartHit[] } | null>(null)
+  const [pickedId, setPickedId] = useState<string | null>(row.tank_chart_id ?? null)
+  const chartKey = `${total.trim()}|${shownUllage.trim()}`
+  useEffect(() => {
+    if (!charts || locked || !total.trim()) return
+    let live = true
+    const t = setTimeout(() => { charts(total, shownUllage).then(hits => { if (live) setFound({ key: chartKey, hits }) }).catch(() => { if (live) setFound({ key: chartKey, hits: [] }) }) }, 500)
+    return () => { live = false; clearTimeout(t) }
+  }, [charts, locked, total, shownUllage, chartKey])
+  const hits = found && found.key === chartKey ? found.hits : null
+  // One chart for these gallons is the chart. Several: the tech picks.
+  const picked = hits?.length === 1 ? hits[0] : hits?.find(h => h.id === pickedId) ?? null
+  // B follows the picked chart until the tech types their own.
+  const bFromChart = !b.trim() && !!picked?.b
+  const shownB = b.trim() ? b : picked?.b ?? ''
+  const marks = cutMarks(a, shownB), maxGal = maxShutoffGallons(total)
   // The worksheet's 100% capacity is the tank's total gallons; it follows Step 2 once the worksheet is in use, until typed over.
   const opwStarted = OPW_FIELDS.some(f => f.key !== 'y_gal' && (opw[f.key] ?? '').trim())
   const [ownYGal, setOwnYGal] = useState(!!row.opw?.y_gal?.trim() && row.opw.y_gal !== showGal(row.total_gallons))
   const yGalFollows = !ownYGal && opwStarted && !!showGal(total)
   const opwNow = ownYGal ? opw : { ...opw, y_gal: opwStarted ? showGal(total) : '' }
   const calc = opwCalc(opwNow)
-  const warnings = droptubeWarnings({ dim_a: a, dim_b: b, total_gallons: total, ullage_gallons: shownUllage, opw: opwNow })
+  const warnings = droptubeWarnings({ dim_a: a, dim_b: shownB, total_gallons: total, ullage_gallons: shownUllage, opw: opwNow })
   const step = (n: number) => STEPS.find(s => s.n === n)!
   const focus = (letter: string) => ({ onFocus: () => setActive(letter), onBlur: () => setActive(null) })
 
@@ -190,10 +209,44 @@ export function DroptubeForm({ row, locked, action, search }: {
           </div>
           <div className={`flex items-center gap-3 px-3 py-2.5 ${active === 'B' ? 'bg-amber-50' : ''}`}>
             <DimDot letter="B" on={active === 'B'} />
-            <label htmlFor="dim_b" className="flex-1 text-sm font-medium text-gray-800">93% measurement: inches on the tank chart closest to those gallons</label>
-            <input id="dim_b" name="dim_b" value={b} onChange={e => setB(e.target.value)} disabled={locked} inputMode="decimal" autoComplete="off" placeholder="105" {...focus('B')} className={`${box} w-28 shrink-0 text-right font-semibold`} />
+            <label htmlFor="dim_b" className="flex-1 text-sm font-medium text-gray-800">93% measurement: inches on the tank chart closest to those gallons{bFromChart ? <span className="block text-xs font-normal text-gray-500">Read from the tank chart below. Type over it if your chart says different.</span> : null}</label>
+            <input id="dim_b" name="dim_b" value={shownB} onChange={e => setB(e.target.value)} disabled={locked} inputMode="decimal" autoComplete="off" placeholder="105" {...focus('B')} className={`${box} w-28 shrink-0 text-right font-semibold`} />
           </div>
         </div>
+        {picked && <input type="hidden" name="tank_chart_id" value={picked.id} />}
+        {hits && (
+          <div className="rounded-lg border border-gray-200 overflow-hidden">
+            <div className="px-3 py-2 text-xs font-semibold uppercase tracking-wide bg-gray-50 text-gray-500">{hits.length === 0 ? 'Tank chart' : hits.length === 1 ? 'Tank chart for this tank' : `${hits.length} tank charts match ${showGal(total)} gallons. Pick the one for this tank`}</div>
+            {hits.length === 0 ? (
+              <p className="px-3 py-2.5 text-sm text-gray-600">No tank chart on file for exactly {showGal(total)} gallons. <a href="/forms/tank-charts" target="_blank" rel="noopener" className="text-blue-600 underline">Add one or look it up</a></p>
+            ) : (
+              <ul className="divide-y divide-gray-100">
+                {hits.map(h => {
+                  const on = picked?.id === h.id
+                  return (
+                    <li key={h.id} className={`px-3 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 ${on ? 'bg-emerald-50' : ''}`}>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-medium text-gray-900">{h.size}</span>
+                        <span className="block text-xs text-gray-500">{[h.title, h.manufacturer].filter(Boolean).join(' · ')}</span>
+                        <span className="block text-xs text-gray-700">{h.b ? <>Reads <b>{h.b}&quot;</b> at {h.bGallons} gallons</> : h.hasTable ? 'The 93% gallons are not on this chart’s table' : 'Chart not read yet: open it and read B off the page'}</span>
+                      </span>
+                      <a href={`/forms/tank-charts/${h.id}${h.hasFile ? '/file' : ''}`} target="_blank" rel="noopener" className="text-xs text-blue-600 underline">Open chart</a>
+                      {hits.length > 1 && !locked && (
+                        <button type="button" aria-pressed={on} onClick={() => setPickedId(on ? null : h.id)} className={`px-3 py-1.5 rounded-lg border text-xs font-semibold ${on ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-card border-gray-300 text-gray-700 hover:bg-gray-50'}`}>{on ? 'Using this chart' : 'Use this chart'}</button>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+            {picked?.b && b.trim() && num(b) !== num(picked.b) && (
+              <p className="px-3 py-2 text-sm text-amber-900 bg-amber-50 border-t border-amber-200">B is typed as {b.trim()}, but this chart reads {picked.b}&quot;. <button type="button" onClick={() => setB('')} className="underline font-semibold">Use {picked.b}&quot;</button></p>
+            )}
+            {picked?.diameter_in && num(a) !== null && num(a)! <= picked.diameter_in && (
+              <p className="px-3 py-2 text-sm text-amber-900 bg-amber-50 border-t border-amber-200">A ({a.trim()}&quot;) is not more than this tank&apos;s {picked.diameter_in}&quot; diameter. Check A, or that this is the right chart.</p>
+            )}
+          </div>
+        )}
         {maxGal && <p className="text-sm text-gray-700">95% of this tank is <b>{maxGal} gallons</b>. The valve may never shut off above that.</p>}
         <p className="text-xs text-gray-500">Example from the procedure: a 12,044 gallon tank x .93 = 11,200 gallons, which the chart shows at 105 inches.</p>
       </StepCard>

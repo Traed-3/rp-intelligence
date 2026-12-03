@@ -672,6 +672,23 @@ Instructions / Step 1 page three times; the copy kept has it once).
   100% capacity follows Step 2's total gallons once the worksheet is in use. Tank / grade and Model are DROP-DOWNS
   (`TANKS`, `GRADES`, `MODELS` in lib/droptube.ts, each with "Other (type it in)"); still stored as text in `tank_label`
   ("Tank 2 PUL", `splitTankLabel` reads it back) and `model`. Picking a model sets the brand. New model = add it to `MODELS`.
+- **TANK CHARTS** (Trae, 12/3/26: "look up tank charts based on max gallons and diameter by uploading all the tank charts I can
+  find ... put the total gallons [in the droptube form] and pull up any tank charts that match that exact gallons; more than
+  one, display a list"). `/forms/tank-charts` (Forms tile, link on the droptube list) = the library: search by max gallons
+  (EXACT) and / or diameter, upload box (many PDFs / pictures at once; file goes straight to storage through a signed upload,
+  `construction-docs/<company>/tank-charts/<uuid>/`), "Type a chart in by hand". `/forms/tank-charts/[id]` = one chart: size,
+  what it reads at 93% and 95%, the table (one mark per line, editable / pasteable), Open the chart file, Read the chart.
+  Table `tank_charts` (migration tank_charts.sql, APPLIED 2026-12-03 via Supabase MCP; service-role only): ONE ROW PER CHART
+  (tank size); a chart book makes several rows sharing `file_path`. `points` jsonb = [[inches, gallons], ...].
+  Reader: lib/tank-chart-read.ts (`readTankChart`; model TANK_CHART_MODEL -> claude-opus-5-5, streamed, JSON-schema output,
+  at most 12 charts per file), called by POST /forms/tank-charts/[id]/read (maxDuration 300; one read at a time per chart;
+  never overwrites a table a person typed, `read_status = manual`). It copies printed rows only; the page tells people to
+  check a few lines, and `chartProblems` flags a table that does not fit the tank. Rules: lib/tank-charts.ts
+  (`parseChartTable`, `inchesAt` = the line whose gallons are CLOSEST to the 93% gallons, as Step 2 says).
+  On the droptube form: `findTankCharts(total, ullage)` runs half a second after the gallons stop changing. One match = that
+  chart and B fills in from it (typed B always wins; a mismatch offers "Use <chart's inches>"); several = a list with
+  "Use this chart"; none = a link to the library. The chart used is saved in `droptube_installs.tank_chart_id`.
+  Not done: the chart is not printed on the droptube PDF; no bulk delete; a read file over 12 charts has to be split.
 - Tables `twistlok_surveys`, `droptube_installs` (migration supabase/migrations/twistlok_droptube_forms.sql, APPLIED
   2026-11-30 via Supabase MCP), service-role only like the other Forms tables. Measurements are text so "36 1/2" stays as typed.
 - Same access as the rest of Forms (`requireFieldSurveys`; techs see their own, construction office roles see all).

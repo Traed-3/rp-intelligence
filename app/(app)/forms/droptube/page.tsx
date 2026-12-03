@@ -26,7 +26,7 @@ export default async function DroptubeListPage() {
           <h1 className="rp-title"><TitleIcon icon={Fuel} tone="gold" />Droptube Installation</h1>
           <p className="text-sm text-gray-500 mt-0.5">The droptube installation procedure, step by step: measure, tank chart, mark, assemble, verify. One per tank, with the measurements results and the photos management needs.</p>
         </div>
-        <Link href="/forms" className="text-sm text-gray-500 hover:text-gray-700">← Forms</Link>
+        <div className="flex gap-4 text-sm"><Link href="/forms/tank-charts" className="text-blue-600 hover:underline">Tank charts</Link><Link href="/forms" className="text-gray-500 hover:text-gray-700">← Forms</Link></div>
       </div>
 
       <StartOnSite action={createInstall} search={findFormSites} button="Start an installation" blankHint="Leave it blank to start without a site." />

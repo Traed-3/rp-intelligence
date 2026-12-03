@@ -106,6 +106,7 @@ export type DroptubeRow = {
   tank_label: string | null; brand: DroptubeBrand | null; model: string | null
   install_date: string; installed_by: string | null
   dim_a: string | null; total_gallons: string | null; ullage_gallons: string | null; dim_b: string | null
+  tank_chart_id?: string | null
   checks: Record<string, boolean> | null; opw: Record<string, string> | null
   photos: DroptubePhoto[] | null; notes: string | null
   status: 'draft' | 'complete'; completed_at: string | null; emailed_to: string | null; emailed_at: string | null
