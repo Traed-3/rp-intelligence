@@ -88,13 +88,14 @@ describe('Tank charts', () => {
     expect(tableFromModel('104.5,11150\n105,11200\nabout 106,11300\n107\n108,11500,extra\n,5')).toEqual([[104.5, 11150], [105, 11200]])
     const [c] = chartsFromModel({ charts: [{ title: ' 12K DW ', manufacturer: '', capacity_gallons: null, diameter_in: 0, length_in: null, page: 2.5, table: '1,10\n120,12044' }, { title: 'x', table: '' }] })
     expect(c).toMatchObject({ title: '12K DW', manufacturer: null, capacity_gallons: 12044, diameter_in: 120, page: null })
+    expect(chartsFromModel({ charts: [{ title: 'X', capacity_gallons: 12000, diameter_in: 120, table: '1,10\n118.375,11904' }] })[0]).toMatchObject({ capacity_gallons: 11904, nominal_gallons: 12000, diameter_in: 118.375 })
     expect(chartsFromModel({ charts: 'no' })).toEqual([])
     expect(chartsFromModel(null)).toEqual([])
   })
 })
 
 describe('Tank charts and the sites that use them', () => {
-  const hit = (id: string, cap: number, siteTanks?: string[]): ChartHit => ({ id, title: id, manufacturer: null, size: `${cap} gal`, diameter_in: 120, hasTable: true, hasFile: false, capacity_gallons: cap, capacity: String(cap), b: '105', bGallons: '11,200', ...(siteTanks ? { siteTanks } : {}) })
+  const hit = (id: string, cap: number, siteTanks?: string[]): ChartHit => ({ id, title: id, manufacturer: null, size: `${cap} gal`, diameter_in: 120, hasTable: true, hasFile: false, capacity_gallons: cap, nominal_gallons: null, capacity: String(cap), actual: null, b: '105', bGallons: '11,200', ...(siteTanks ? { siteTanks } : {}) })
   it('spells a site number the way the database does', () => {
     expect([siteKey('SU -1800 (80015635)'), siteKey('su 1800'), siteKey('SU-5201A'), siteKey('1600-CPG'), siteKey('Wawa 8659'), siteKey(' 34006 '), siteKey('12345 / 40051'), siteKey('--'), siteKey(null)])
       .toEqual(['SU1800', 'SU1800', 'SU5201A', 'CPG1600', 'WAWA8659', '34006', '40051', null, null])
@@ -111,6 +112,9 @@ describe('Tank charts and the sites that use them', () => {
     // the tech's own pick always wins; one gallons match alone is still the chart
     expect(pickChart(site, gallons, { pickedId: 'z', tankLabel: 'Tank 2 PUL', totalGallons: 12044 }).picked?.id).toBe('z')
     expect(pickChart([], [hit('z', 12044)], { pickedId: null, tankLabel: '', totalGallons: 12044 }).picked?.id).toBe('z')
+    // the tech typed the nominal size (12,000) of the site's 11,904 gallon tank
+    const nominal = [{ ...hit('n', 11904, ['Tank 1 RUL']), nominal_gallons: 12000 }]
+    expect(pickChart(nominal, [], { pickedId: null, tankLabel: 'Tank 1 RUL', totalGallons: 12000 }).picked?.id).toBe('n')
   })
   it('lists a chart\'s sites on one line', () => {
     const l = (site_number: string, tank_label: string | null) => ({ site_number, site_key: siteKey(site_number), tank_label })

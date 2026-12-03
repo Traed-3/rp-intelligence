@@ -110,7 +110,8 @@ export function ChartEditForm({ row, action }: { row: TankChartRow; action: (pre
       <div className="p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="sm:col-span-2"><label className={lbl}>Name</label><input name="title" defaultValue={row.title} className={inp} placeholder="Xerxes 12,000 gal DW 10 ft" /></div>
         <div><label className={lbl}>Manufacturer</label><input name="manufacturer" defaultValue={row.manufacturer ?? ''} className={inp} /></div>
-        <div><label className={lbl}>Max gallons of tank</label><input name="capacity_gallons" defaultValue={n(row.capacity_gallons)} inputMode="decimal" className={inp} placeholder="12044" /></div>
+        <div><label className={lbl}>Max gallons (actual, the chart&apos;s last line)</label><input name="capacity_gallons" defaultValue={n(row.capacity_gallons)} inputMode="decimal" className={inp} placeholder="11904" /></div>
+        <div><label className={lbl}>Nominal gallons (the size it is sold as)</label><input name="nominal_gallons" defaultValue={n(row.nominal_gallons ?? null)} inputMode="decimal" className={inp} placeholder="12000" /></div>
         <div><label className={lbl}>Diameter (inches)</label><input name="diameter_in" defaultValue={n(row.diameter_in)} inputMode="decimal" className={inp} placeholder="120" /></div>
         <div><label className={lbl}>Length (inches, optional)</label><input name="length_in" defaultValue={n(row.length_in)} inputMode="decimal" className={inp} /></div>
         <div className="sm:col-span-3"><label className={lbl}>Notes (optional)</label><input name="notes" defaultValue={row.notes ?? ''} className={inp} placeholder="Single wall, where it came from, which sites have this tank" /></div>

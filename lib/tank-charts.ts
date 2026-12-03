@@ -11,7 +11,8 @@ export type ChartPoint = [number, number]
 export type TankChartRow = {
   id: string; company_id: string
   title: string; manufacturer: string | null
-  capacity_gallons: number | null; diameter_in: number | null; length_in: number | null
+  /** ACTUAL capacity: the gallons on the chart's last line. `nominal_gallons` is the size it is sold as (12,000). */
+  capacity_gallons: number | null; nominal_gallons?: number | null; diameter_in: number | null; length_in: number | null
   points: ChartPoint[] | null
   file_path: string | null; file_name: string | null; page: number | null
   read_status: 'unread' | 'reading' | 'read' | 'failed' | 'manual'; read_note: string | null
@@ -93,9 +94,10 @@ export function chartProblems(r: Pick<TankChartRow, 'points' | 'capacity_gallons
 export const gal = (n: number | null | undefined) => n === null || n === undefined ? '' : Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })
 export const inch = (n: number | null | undefined) => n === null || n === undefined ? '' : `${trim(Number(n))}"`
 /** "12,044 gal · 120" dia x 246" long" */
-export function chartSize(r: Pick<TankChartRow, 'capacity_gallons' | 'diameter_in' | 'length_in'>): string {
+export function chartSize(r: Pick<TankChartRow, 'capacity_gallons' | 'nominal_gallons' | 'diameter_in' | 'length_in'>): string {
   const dims = [r.diameter_in ? `${inch(r.diameter_in)} dia` : '', r.length_in ? `${inch(r.length_in)} long` : ''].filter(Boolean).join(' x ')
-  return [r.capacity_gallons ? `${gal(r.capacity_gallons)} gal` : 'gallons not set', dims].filter(Boolean).join(' · ')
+  const nominal = r.nominal_gallons && Number(r.nominal_gallons) !== Number(r.capacity_gallons) ? ` (${gal(r.nominal_gallons)} nominal)` : ''
+  return [r.capacity_gallons ? `${gal(r.capacity_gallons)} gal${nominal}` : r.nominal_gallons ? `${gal(r.nominal_gallons)} gal nominal` : 'gallons not set', dims].filter(Boolean).join(' · ')
 }
 export const safeFileName = (name: string) => name.replace(/[^\w.\-]+/g, '_').slice(-80) || 'tank-chart'
 
@@ -103,8 +105,10 @@ export const safeFileName = (name: string) => name.replace(/[^\w.\-]+/g, '_').sl
 export type ChartHit = {
   id: string; title: string; manufacturer: string | null; size: string
   diameter_in: number | null; hasTable: boolean; hasFile: boolean
-  /** The tank's max gallons on this chart, as a number and as the form shows it ("12,044"). */
-  capacity_gallons: number | null; capacity: string | null
+  /** The tank's ACTUAL gallons on this chart (its last line) and its nominal size, as numbers; `capacity` = the actual as the form shows it ("12,044"). */
+  capacity_gallons: number | null; nominal_gallons: number | null; capacity: string | null
+  /** The chart's actual capacity, when the gallons typed matched its nominal size instead. */
+  actual: string | null
   /** Inches on this chart for the 93% gallons, and the gallons on that line. */
   b: string | null; bGallons: string | null
   /** Set when the chart is linked to the form's site: the tanks it is linked for ("Tank 2 PUL"; empty = the site in general). */
@@ -136,12 +140,12 @@ const sameTank = (a: string | null | undefined, b: string | null | undefined) =>
 
 /**
  * The droptube form's chart list and the chart it uses without being told: the site's own charts first, then the
- * gallons matches. Used by itself: the one site chart linked for THIS tank whose gallons agree with what was typed;
+ * gallons matches. Used by itself: the one site chart linked for THIS tank whose gallons (actual or nominal) agree with what was typed;
  * failing that, the only chart on file for exactly those gallons. A chart the tech picked always wins.
  */
 export function pickChart(siteHits: ChartHit[], gallonHits: ChartHit[], o: { pickedId: string | null; tankLabel: string; totalGallons: number | null }): { all: ChartHit[]; picked: ChartHit | null } {
   const all = [...siteHits, ...gallonHits.filter(h => !siteHits.some(s => s.id === h.id))]
-  const mine = o.totalGallons === null || !tidyTank(o.tankLabel) ? [] : siteHits.filter(h => h.capacity_gallons === o.totalGallons && (h.siteTanks ?? []).some(t => sameTank(t, o.tankLabel)))
+  const mine = o.totalGallons === null || !tidyTank(o.tankLabel) ? [] : siteHits.filter(h => (h.capacity_gallons === o.totalGallons || h.nominal_gallons === o.totalGallons) && (h.siteTanks ?? []).some(t => sameTank(t, o.tankLabel)))
   const auto = mine.length === 1 ? mine[0] : gallonHits.length === 1 ? gallonHits[0] : null
   return { all, picked: all.find(h => h.id === o.pickedId) ?? auto }
 }

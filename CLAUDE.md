@@ -688,6 +688,12 @@ Instructions / Step 1 page three times; the copy kept has it once).
   On the droptube form: `findTankCharts(total, ullage)` runs half a second after the gallons stop changing. One match = that
   chart and B fills in from it (typed B always wins; a mismatch offers "Use <chart's inches>"); several = a list with
   "Use this chart"; none = a link to the library. The chart used is saved in `droptube_installs.tank_chart_id`.
+  Bulk loads: charts put in storage + `tank_charts` rows directly (read_status unread) are read by
+  GET /api/forms/tank-charts/read-pending?limit=N (Vault token or CRON_SECRET; public path in proxy.ts; lib/tank-chart-store.ts
+  `readChartRow` is the one read routine). 12/3/26: the charts found in Dropbox (list in
+  ~/Documents/Claude/Tank Charts Found/_index.md) were loaded this way with a temporary pg_cron job.
+  ACTUAL vs NOMINAL: `capacity_gallons` = the chart's last line (11,904), `nominal_gallons` = the heading's size (12,000). Both
+  searches match either; the droptube form says when the gallons typed are the nominal size and offers the actual.
   SITES THAT USE A CHART (Trae, 12/3/26: "anytime a drop tube is done we are going to upload the tank chart - I want a way
   to connect it to the site numbers that use that chart"). Table `tank_chart_sites` (migration tank_chart_sites.sql, APPLIED
   2026-12-03 via Supabase MCP; service-role only): many to many, one row per chart + site + tank (`tank_label` "Tank 2 PUL",

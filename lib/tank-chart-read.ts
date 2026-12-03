@@ -10,7 +10,7 @@ export const MAX_CHARTS_PER_FILE = 12
 
 export type ChartRead = {
   title: string; manufacturer: string | null
-  capacity_gallons: number | null; diameter_in: number | null; length_in: number | null
+  capacity_gallons: number | null; nominal_gallons: number | null; diameter_in: number | null; length_in: number | null
   page: number | null; points: ChartPoint[]
 }
 
@@ -25,7 +25,7 @@ const SCHEMA = {
         properties: {
           title: { type: 'string', description: 'Short name a tech would recognise, e.g. "Xerxes 12,000 gal DW 10 ft" or "Steel 10,000 gal 96 in SW".' },
           manufacturer: { type: ['string', 'null'] },
-          capacity_gallons: { type: ['number', 'null'], description: 'Total (100%) capacity of the tank in gallons: the nominal/actual capacity printed on the chart, else the gallons on the last line of the table.' },
+          capacity_gallons: { type: ['number', 'null'], description: 'Nominal size of the tank in gallons as printed in the heading (e.g. 12000 for a "12,000 Gallon" tank). null if no size is printed.' },
           diameter_in: { type: ['number', 'null'], description: 'Inside diameter of the tank in inches (the depth on the last line of the table if not printed).' },
           length_in: { type: ['number', 'null'], description: 'Tank length in inches, only if printed.' },
           page: { type: ['integer', 'null'], description: 'Page of the file this chart starts on (1 = first).' },
@@ -79,8 +79,11 @@ export function chartsFromModel(parsed: unknown): ChartRead[] {
     return {
       title: (typeof r.title === 'string' ? r.title.trim().slice(0, 120) : '') || 'Tank chart',
       manufacturer: typeof r.manufacturer === 'string' && r.manufacturer.trim() ? r.manufacturer.trim().slice(0, 80) : null,
-      capacity_gallons: num(r.capacity_gallons) ?? (last ? last[1] : null),
-      diameter_in: num(r.diameter_in) ?? (last ? last[0] : null),
+      // The table is the tank: its last line is the actual capacity and the inside diameter. The heading's round
+      // number (12,000 gallon, 10 ft) is kept as the nominal size.
+      capacity_gallons: last ? last[1] : num(r.capacity_gallons),
+      nominal_gallons: num(r.capacity_gallons),
+      diameter_in: last ? last[0] : num(r.diameter_in),
       length_in: num(r.length_in), page, points,
     }
   }).filter(c => c.points.length > 0 || c.capacity_gallons !== null)

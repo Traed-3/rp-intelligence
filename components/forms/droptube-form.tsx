@@ -43,7 +43,7 @@ export function DroptubeForm({ row, locked, action, search, charts, siteCharts, 
   /** Tank charts on file for a tank of exactly these gallons, with the inches each shows for the 93% gallons. */
   charts?: (totalGallons: string, ullageGallons: string) => Promise<ChartHit[]>
   /** Tank charts linked to this site (offered ahead of the gallons matches). */
-  siteCharts?: (site: string, ullageGallons: string) => Promise<ChartHit[]>
+  siteCharts?: (site: string, ullageGallons: string, totalGallons: string) => Promise<ChartHit[]>
   /** Upload a chart from the form: it goes into the library tied to this site and tank. */
   upload?: {
     prepare: (filename: string) => Promise<{ path?: string; token?: string; error?: string }>
@@ -106,20 +106,20 @@ export function DroptubeForm({ row, locked, action, search, charts, siteCharts, 
   // The charts tied to this site, looked up a moment after the store number stops changing.
   const [siteFound, setSiteFound] = useState<{ key: string; hits: ChartHit[] } | null>(null)
   const siteQ = site.trim()
-  const siteChartKey = `${siteQ.toLowerCase()}|${shownUllage.trim()}|${again}`
+  const siteChartKey = `${siteQ.toLowerCase()}|${total.trim()}|${shownUllage.trim()}|${again}`
   useEffect(() => {
     if (!siteCharts || locked || siteQ.length < 2) return
     let live = true
-    const t = setTimeout(() => { siteCharts(siteQ, shownUllage).then(h => { if (live) setSiteFound({ key: siteChartKey, hits: h }) }).catch(() => { if (live) setSiteFound({ key: siteChartKey, hits: [] }) }) }, 500)
+    const t = setTimeout(() => { siteCharts(siteQ, shownUllage, total).then(h => { if (live) setSiteFound({ key: siteChartKey, hits: h }) }).catch(() => { if (live) setSiteFound({ key: siteChartKey, hits: [] }) }) }, 500)
     return () => { live = false; clearTimeout(t) }
-  }, [siteCharts, locked, siteQ, shownUllage, siteChartKey])
+  }, [siteCharts, locked, siteQ, total, shownUllage, siteChartKey])
   const siteHits = siteFound && siteFound.key === siteChartKey && siteQ.length >= 2 ? siteFound.hits : []
   // The site's chart for this tank is the chart; failing that, the one chart for these gallons. Several: the tech picks.
   const { all: allCharts, picked } = pickChart(siteHits, hits ?? [], { pickedId, tankLabel, totalGallons: num(total) })
   const chooseChart = (h: ChartHit) => {
     setPickedId(h.id)
     // A site chart for a tank of other gallons than typed (or none typed yet): the chart's own gallons go in Step 2.
-    if (h.capacity && h.capacity_gallons !== num(total)) { setTotal(h.capacity); setOwnUllage(false); setUllage('') }
+    if (h.capacity && h.capacity_gallons !== num(total) && h.nominal_gallons !== num(total)) { setTotal(h.capacity); setOwnUllage(false); setUllage('') }
   }
   // B follows the picked chart until the tech types their own.
   const bFromChart = !b.trim() && !!picked?.b
@@ -264,6 +264,9 @@ export function DroptubeForm({ row, locked, action, search, charts, siteCharts, 
                   )
                 })}
               </ul>
+            )}
+            {picked?.actual && (
+              <p className="px-3 py-2 text-sm text-amber-900 bg-amber-50 border-t border-amber-200">{showGal(total)} is this tank&apos;s nominal size. The chart&apos;s last line, the actual capacity, is {picked.actual} gallons. <button type="button" onClick={() => setTotal(picked.actual!)} className="underline font-semibold">Use {picked.actual}</button></p>
             )}
             {picked?.b && b.trim() && num(b) !== num(picked.b) && (
               <p className="px-3 py-2 text-sm text-amber-900 bg-amber-50 border-t border-amber-200">B is typed as {b.trim()}, but this chart reads {picked.b}&quot;. <button type="button" onClick={() => setB('')} className="underline font-semibold">Use {picked.b}&quot;</button></p>
