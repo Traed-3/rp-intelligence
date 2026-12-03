@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { hoursRange, summarize } from '@/lib/assistant/tools/time'
 import { matchForms, formHref, formTools } from '@/lib/assistant/tools/forms'
-import { pickBox, matchBox, unknownAddresses, mailAddresses } from '@/lib/assistant/tools/mail'
+import { pickBox, matchBox, unknownAddresses, mailAddresses, typedName } from '@/lib/assistant/tools/mail'
 import { runTool, ALL_TOOLS } from '@/lib/assistant/registry'
 import { clip, mailLine } from '@/lib/assistant/tools/inbox'
 import { cleanMailOpen, readOpenParam, openParam } from '@/lib/assistant/mail-context'
@@ -203,6 +203,11 @@ describe('words inside an email cannot make RP Assist act', () => {
     for (const bad of ['am@icon.com', 'sam@icon.co', 'm@icon.com', 'sam@icon.com.evil.net', 'xsam@icon.com']) expect(unknownAddresses([bad], ctx), bad).toEqual([bad])
     expect(unknownAddresses(['sam@icon.com'], { mailSeen: new Set(['list']), said: 'mail xsam@icon.com.evil.net' })).toEqual(['sam@icon.com'])
     expect([...mailAddresses('To: Sam <Sam@Icon.com>, pat.o\'neil+x@rp-mail.co.uk.')]).toEqual(['sam@icon.com', "pat.o'neil+x@rp-mail.co.uk"])
+  })
+  it('a looked-up name only counts when the person typed that whole name', () => {
+    const said = 'email starsky dodson that the permit for 34006 came in. cc icon.'
+    for (const ok of ['Starsky', 'starsky dodson', 'ICON', 'dodson']) expect(typedName(ok, said), ok).toBe(true)
+    for (const bad of ['st', 'an', 'star', 'per', 'e', 'starsky smith', 'evil', '']) expect(typedName(bad, said), bad).toBe(false)
   })
   it('after mail was read, no change tool runs in the same question', async () => {
     const writes = ALL_TOOLS.filter(t => t.writes)

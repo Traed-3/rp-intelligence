@@ -48,6 +48,14 @@ export function unknownAddresses(addrs: string[], ctx: Pick<AssistantCtx, 'mailS
   return addrs.map(a => a.toLowerCase()).filter(a => !typed.has(a) && !ctx.foundAddrs?.has(a))
 }
 
+/** Did the person type this name themselves? At least three letters, and every word of it a whole word they typed. */
+export function typedName(query: string, said: string): boolean {
+  const q = query.trim().toLowerCase()
+  if (q.replace(/[^a-z0-9]/g, '').length < 3) return false
+  const words = new Set(said.toLowerCase().split(/[^a-z0-9.&'@-]+/).map(w => w.replace(/^[.'-]+|[.'-]+$/g, '')).filter(Boolean))
+  return q.split(/\s+/).every(w => words.has(w))
+}
+
 /** Every whole email address in a piece of text, lower case. Whole addresses only: "sam@icon.com" is not found inside "sam@icon.com.evil.net". */
 export function mailAddresses(text: string): Set<string> {
   return new Set((text.toLowerCase().match(/[a-z0-9._%+'-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/g) ?? []).map(a => a.replace(/^[.']+|[.']+$/g, '')))
@@ -89,7 +97,10 @@ export const mailTools: ToolDef[] = [
       const all = [...people, ...others]
       // Trusted for a new message after mail was read (unknownAddresses): only a look-up for a name the person typed
       // themselves, and only people who work here or addresses they have already sent mail to.
-      if ((ctx.said ?? '').includes(q.toLowerCase())) for (const a of [...people.map(p => p.address), ...sentTo]) (ctx.foundAddrs ??= new Set()).add(a)
+      if (typedName(q, ctx.said ?? '')) {
+        const fits = (name: string | null, address: string) => q.toLowerCase().split(/\s+/).every(w => `${name ?? ''} ${address}`.toLowerCase().includes(w))
+        for (const m of all) if ((seen.has(m.address) || sentTo.has(m.address)) && fits(m.name, m.address)) (ctx.foundAddrs ??= new Set()).add(m.address)
+      }
       return out({ found: all.length, matches: all, ...(all.length ? {} : { message: 'No address found. Ask the person for the email address.' }) })
     },
   },

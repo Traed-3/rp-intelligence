@@ -1050,7 +1050,8 @@ the shop. Trae, 11/24/26: "I want it to encompass the entire app."
     HARD LOCKS, not just instructions (security review 12/3/26): once any mail look-up has run in a question
     (`ctx.mailSeen`), (1) no `writes` tool runs for the rest of that question (registry.ts `runTool`), (2) `write_email`
     only takes a WHOLE address the person typed in the chat (`ctx.said`, `mailAddresses`, exact match) or one that
-    find_email_address returned for a name the person typed AND that is staff or an address their mailboxes have SENT to
+    find_email_address returned for a name the person typed as whole words (`typedName`, 3+ letters), whose own name or
+    address fits that name, AND that is staff or an address their mailboxes have SENT to
     (`unknownAddresses` in tools/mail.ts; someone who only wrote in is never trusted, since any name can be put on mail), (3) the email card carries `caution` and shows "Written after reading your
     mail. Check who it goes to...". A reply only ever goes to the people on the message answered (draftPrep).
     `write_reply` (draftPrep for To/Cc/subject, same guards over the quoted original too) returns an `email` card with
