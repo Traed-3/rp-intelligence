@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { inches, dimWarnings, showIn } from '@/lib/twistlok'
-import { num, ullageGallons, opwCalc, droptubeWarnings } from '@/lib/droptube'
+import { num, ullageGallons, opwCalc, droptubeWarnings, cutMarks, inFrac, maxShutoffGallons, splitTankLabel } from '@/lib/droptube'
 import { twistlokSection, twistlokPlan, droptubeTank, droptubeLayout } from '@/lib/form-diagram'
 
 describe('Twist-Lok survey', () => {
@@ -23,6 +23,21 @@ describe('Droptube installation', () => {
     expect(ullageGallons('12,044 gal')).toBe('11,200')
     expect([ullageGallons(''), ullageGallons('abc'), ullageGallons('0')]).toEqual(['', '', ''])
     expect(num('105"')).toBe(105)
+  })
+  it('works out the marks for step 3 from A and B', () => {
+    expect(cutMarks('132', '105')).toEqual({ valve: '27"', length: '128-1/2"', bottom: '101-1/2"' })
+    expect(cutMarks('96 1/2', '80.25')).toEqual({ valve: '16-1/4"', length: '93"', bottom: '76-3/4"' })
+    expect(cutMarks('132', '')).toEqual({ valve: '', length: '128-1/2"', bottom: '' })
+    expect(cutMarks('100', '120').valve).toBe('')
+    expect([inFrac(0.5), inFrac(12.125), inFrac(7.99)]).toEqual(['1/2"', '12-1/8"', '8"'])
+    expect(maxShutoffGallons('12,044')).toBe('11,441')
+  })
+  it('splits a saved tank label back into the tank and grade lists', () => {
+    expect(splitTankLabel('Tank 1 RUL')).toEqual({ tank: 'Tank 1', grade: 'RUL', other: false })
+    expect(splitTankLabel('tank 2')).toEqual({ tank: 'Tank 2', grade: '', other: false })
+    expect(splitTankLabel('PUL')).toEqual({ tank: '', grade: 'PUL', other: false })
+    expect(splitTankLabel('North tank, 89 octane').other).toBe(true)
+    expect(splitTankLabel(null)).toEqual({ tank: '', grade: '', other: false })
   })
   it('does the OPW worksheet arithmetic and flags a shut-off above 95%', () => {
     expect(opwCalc({ b: '138', d: '18', x_gal: '11,200', y_gal: '12044' })).toEqual({ x: 121.5, pct: 93 })

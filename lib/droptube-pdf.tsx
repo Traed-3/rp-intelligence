@@ -7,7 +7,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { Document, Page, Text, View, Image, StyleSheet, Font, renderToBuffer } from '@react-pdf/renderer'
 import {
   type DroptubeRow, CHECKS, PHOTO_SLOTS, OPW_FIELDS, OPW_NOTE, DROPTUBE_BUCKET, MAX_SHUTOFF_PCT,
-  brandLabel, showIn, showGal, opwCalc, opwUsed, photosIn, storeLine, fmtDate,
+  brandLabel, showIn, showGal, cutMarks, BOTTOM_GAP, opwCalc, opwUsed, photosIn, storeLine, fmtDate,
 } from '@/lib/droptube'
 import { droptubeTank, droptubeLayout } from '@/lib/form-diagram'
 import { PdfDiagram } from '@/lib/form-diagram-pdf'
@@ -79,6 +79,7 @@ export function DroptubePdfDoc({ r, photos }: { r: DroptubeRow; photos: Droptube
     </View>
   )
   const opw = opwUsed(r.opw), calc = opwCalc(r.opw)
+  const marks = cutMarks(r.dim_a, r.dim_b)
   // Photos in the procedure's order, numbered as the paper numbers them, two to a page.
   const ordered = PHOTO_SLOTS.flatMap((slot, i) => photos.filter(p => p.slot === slot.key).map(p => ({ ...p, n: i + 1, label: slot.label })))
   const pages: (typeof ordered)[] = []
@@ -98,6 +99,8 @@ export function DroptubePdfDoc({ r, photos }: { r: DroptubeRow; photos: Droptube
         <Result label="Max gallons of tank" value={showGal(r.total_gallons)} />
         <Result label="93% ullage, gallons (max gallons x .93)" value={showGal(r.ullage_gallons)} />
         <Result letter="B" label="93% ullage, inches (from the tank chart)" value={showIn(r.dim_b)} />
+        {marks.valve ? <Result label="Sealing surface to top of overfill valve (A - B)" value={marks.valve} /> : null}
+        {marks.length ? <Result label={`Sealing surface to bottom of droptube (A - ${BOTTOM_GAP})`} value={marks.length} /> : null}
 
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }} wrap={false}>
           <PdfDiagram diagram={droptubeTank()} width={178} />

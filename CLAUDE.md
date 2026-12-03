@@ -666,6 +666,12 @@ Instructions / Step 1 page three times; the copy kept has it once).
   slot in `construction-docs/<company>/droptube-installs/<id>/`, listed in `photos` jsonb [{slot, path}], thumbnails at
   GET /forms/droptube/[id]/photo/[n]. PDF lib/droptube-pdf.tsx: results page (+ OPW worksheet when filled), then the
   photos two to a page under the procedure's caption. No signature on this one (the paper has none).
+  WORKED OUT FOR THE TECH (Trae, 12/3/26: "I want the math to automatically figure once you put figure in"): besides the
+  93% gallons, the form shows 95% of the tank (`maxShutoffGallons`), Step 3's marks from A and B (`cutMarks`: A - B,
+  A - 3-1/2", B - 3-1/2", to the nearest 1/8 via `inFrac`; the first two also print on the PDF) and the OPW worksheet's
+  100% capacity follows Step 2's total gallons once the worksheet is in use. Tank / grade and Model are DROP-DOWNS
+  (`TANKS`, `GRADES`, `MODELS` in lib/droptube.ts, each with "Other (type it in)"); still stored as text in `tank_label`
+  ("Tank 2 PUL", `splitTankLabel` reads it back) and `model`. Picking a model sets the brand. New model = add it to `MODELS`.
 - Tables `twistlok_surveys`, `droptube_installs` (migration supabase/migrations/twistlok_droptube_forms.sql, APPLIED
   2026-11-30 via Supabase MCP), service-role only like the other Forms tables. Measurements are text so "36 1/2" stays as typed.
 - Same access as the rest of Forms (`requireFieldSurveys`; techs see their own, construction office roles see all).
