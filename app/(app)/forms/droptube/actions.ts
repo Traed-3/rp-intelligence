@@ -67,7 +67,11 @@ export async function submitInstall(id: string, _prev: SubmitResult | null, form
     const total = str(formData.get('total_gallons'), 30)
     const opw: Record<string, string> = {}
     for (const f of OPW_FIELDS) { const v = str(formData.get(`opw_${f.key}`), 30); if (v) opw[f.key] = v }
+    // The tank chart B was read from, when the tech used one from the library (it has to be one of this company's).
+    const chartId = str(formData.get('tank_chart_id'), 40)
+    const chart = chartId && /^[0-9a-f-]{36}$/i.test(chartId) ? (await admin.from('tank_charts').select('id').eq('id', chartId).eq('company_id', p.company_id).maybeSingle()).data : null
     const patch = {
+      tank_chart_id: chart?.id ?? null,
       site_number: str(formData.get('site_number'), 40), store_name: str(formData.get('store_name')), site_address: str(formData.get('site_address'), 300),
       tank_label: str(formData.get('tank_label')), brand: isBrand(brand) ? brand : null, model: str(formData.get('model')),
       install_date: str(formData.get('install_date')) ?? row!.install_date, installed_by: str(formData.get('installed_by')),

@@ -1,0 +1,124 @@
+'use server'
+
+import { revalidatePath } from 'next/cache'
+import { redirect } from 'next/navigation'
+import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
+import { canEditFieldSurveys } from '@/lib/field-surveys'
+import { canReadConstruction } from '@/lib/construction'
+import {
+  type TankChartRow, type ChartHit, TANK_CHART_BUCKET, TANK_CHART_TABLE, CHART_FILE_TYPES,
+  chartNum, parseChartTable, inchesAt, chartSize, safeFileName, gal, inch,
+} from '@/lib/tank-charts'
+
+const BASE = '/forms/tank-charts'
+const str = (v: FormDataEntryValue | null, max = 200) => { const s = (v as string | null)?.trim().slice(0, max); return s || null }
+
+/** Signed-in person with Forms access. Everyone with Forms can look up and add charts. */
+async function me() {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) throw new Error('Not signed in')
+  const admin = createAdminClient()
+  const { data: p } = await admin.from('profiles').select('id, company_id, role').eq('id', user.id).single()
+  if (!p || !canEditFieldSurveys(p)) throw new Error('No access to Forms')
+  return { admin, p }
+}
+async function chartFor(id: string) {
+  const { admin, p } = await me()
+  const { data } = await admin.from(TANK_CHART_TABLE).select('*').eq('id', id).eq('company_id', p.company_id).maybeSingle()
+  if (!data) throw new Error('Tank chart not found')
+  return { admin, p, row: data as TankChartRow }
+}
+
+/** Step 1 of an upload: a one-time signed address so the file goes straight to storage (chart books are too big to post through the app). */
+export async function prepareChartUpload(filename: string): Promise<{ path?: string; token?: string; error?: string }> {
+  try {
+    const { admin, p } = await me()
+    if (!CHART_FILE_TYPES.test(filename)) return { error: `${filename}: a tank chart has to be a PDF or a picture (JPG, PNG, HEIC).` }
+    const path = `${p.company_id}/tank-charts/${crypto.randomUUID()}/${safeFileName(filename)}`
+    const { data, error } = await admin.storage.from(TANK_CHART_BUCKET).createSignedUploadUrl(path)
+    if (error || !data) return { error: error?.message ?? 'Could not start the upload.' }
+    return { path, token: data.token }
+  } catch (e) { return { error: e instanceof Error ? e.message : String(e) } }
+}
+
+/** Step 2: the file is in storage; put it in the library. It starts as one unread chart named after the file. */
+export async function addChartFile(path: string, filename: string): Promise<{ id?: string; error?: string }> {
+  try {
+    const { admin, p } = await me()
+    if (!path.startsWith(`${p.company_id}/tank-charts/`) || path.includes('..')) return { error: 'That file is not in the tank chart folder.' }
+    const title = filename.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim().slice(0, 120) || 'Tank chart'
+    const { data, error } = await admin.from(TANK_CHART_TABLE).insert({ company_id: p.company_id, created_by: p.id, title, file_path: path, file_name: filename.slice(0, 160) }).select('id').single()
+    if (error || !data) return { error: error?.message ?? 'Could not save the chart.' }
+    revalidatePath(BASE)
+    return { id: data.id }
+  } catch (e) { return { error: e instanceof Error ? e.message : String(e) } }
+}
+
+export type SaveResult = { ok: boolean; error?: string; note?: string }
+
+/** Save what a person typed on the chart's page. A table typed or pasted here replaces the one on file. */
+export async function saveChart(id: string, _prev: SaveResult | null, formData: FormData): Promise<SaveResult> {
+  try {
+    const { admin, p, row } = await chartFor(id)
+    const title = str(formData.get('title'), 120)
+    if (!title) return { ok: false, error: 'Give the chart a name.' }
+    const cap = str(formData.get('capacity_gallons'), 30), dia = str(formData.get('diameter_in'), 30), len = str(formData.get('length_in'), 30)
+    for (const [label, v] of [['Max gallons', cap], ['Diameter', dia], ['Length', len]] as const) if (v && chartNum(v) === null) return { ok: false, error: `${label}: "${v}" does not read as a number.` }
+    const tableText = String(formData.get('table') ?? '')
+    const { points, skipped } = parseChartTable(tableText)
+    if (tableText.trim() && !points.length) return { ok: false, error: 'None of the chart lines read as inches and gallons. Put one mark per line, like "105 11,200".' }
+    const changed = JSON.stringify(points) !== JSON.stringify(row.points ?? [])
+    const { error } = await admin.from(TANK_CHART_TABLE).update({
+      title, manufacturer: str(formData.get('manufacturer'), 80), capacity_gallons: chartNum(cap), diameter_in: chartNum(dia), length_in: chartNum(len),
+      notes: str(formData.get('notes'), 1000), points, updated_at: new Date().toISOString(),
+      ...(changed ? { read_status: points.length ? 'manual' : row.file_path ? 'unread' : 'manual', read_note: null } : {}),
+    }).eq('id', id).eq('company_id', p.company_id)
+    if (error) return { ok: false, error: error.message }
+    revalidatePath(BASE); revalidatePath(`${BASE}/${id}`)
+    return { ok: true, note: skipped ? `${skipped} line${skipped === 1 ? '' : 's'} did not read as inches and gallons and ${skipped === 1 ? 'was' : 'were'} left out.` : undefined }
+  } catch (e) { return { ok: false, error: e instanceof Error ? e.message : String(e) } }
+}
+
+/** A chart with no file: typed in from a paper chart. */
+export async function createBlankChart(): Promise<void> {
+  const { admin, p } = await me()
+  const { data, error } = await admin.from(TANK_CHART_TABLE).insert({ company_id: p.company_id, created_by: p.id, title: 'New tank chart', read_status: 'manual' }).select('id').single()
+  if (error || !data) throw new Error(error?.message ?? 'Could not start the chart')
+  revalidatePath(BASE)
+  redirect(`${BASE}/${data.id}`)
+}
+
+/** Remove a chart from the library: the construction office roles, or the person who added it. The file goes too once no other chart uses it. */
+export async function deleteChart(id: string): Promise<void> {
+  const { admin, p, row } = await chartFor(id)
+  if (!canReadConstruction(p) && row.created_by !== p.id) throw new Error('Only the office or the person who added this chart can remove it')
+  await admin.from(TANK_CHART_TABLE).delete().eq('id', id).eq('company_id', p.company_id)
+  if (row.file_path) {
+    const { count } = await admin.from(TANK_CHART_TABLE).select('id', { count: 'exact', head: true }).eq('company_id', p.company_id).eq('file_path', row.file_path)
+    if (!count) await admin.storage.from(TANK_CHART_BUCKET).remove([row.file_path])
+  }
+  revalidatePath(BASE)
+  redirect(BASE)
+}
+
+/**
+ * For the droptube form: every chart on file for a tank of EXACTLY these gallons, each with the inches it shows
+ * for the 93% gallons. One match is the chart; several are a list for the tech to pick from.
+ */
+export async function findTankCharts(totalGallons: string, ullageGallons: string): Promise<ChartHit[]> {
+  const total = chartNum(totalGallons)
+  if (total === null || total <= 0) return []
+  const { admin, p } = await me()
+  const { data } = await admin.from(TANK_CHART_TABLE).select('*').eq('company_id', p.company_id).eq('capacity_gallons', total).order('diameter_in', { ascending: true }).order('title').limit(25)
+  const want = chartNum(ullageGallons)
+  return ((data ?? []) as TankChartRow[]).map(r => {
+    const at = inchesAt(r.points, want)
+    return {
+      id: r.id, title: r.title, manufacturer: r.manufacturer, size: chartSize(r), diameter_in: r.diameter_in,
+      hasTable: (r.points ?? []).length > 0, hasFile: !!r.file_path,
+      b: at ? inch(at.inches).replace('"', '') : null, bGallons: at ? gal(at.gallons) : null,
+    }
+  })
+}
