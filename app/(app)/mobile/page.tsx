@@ -13,7 +13,8 @@ import { SignOutLink } from '@/components/mobile/sign-out-link'
 import { ChevronRight } from 'lucide-react'
 import { ClipboardCheck, ClipboardList, Clock, HardHat, Hourglass, ListChecks, ReceiptText, SlidersHorizontal, TriangleAlert, Wrench, type AppIcon } from '@/components/icons/solar'
 import { buildNav, byNavGroup, flatNav } from '@/lib/nav-items'
-import { visible, loadUiPrefs } from '@/lib/ui-prefs'
+import { visible, loadUiPrefs, textSizeOf } from '@/lib/ui-prefs'
+import { TextSizePicker } from '@/components/mobile/text-size-picker'
 import { hasComplianceGrant } from '@/lib/compliance-guard'
 import { hasRpmail } from '@/lib/rpmail/has'
 
@@ -217,6 +218,7 @@ export default async function MobilePage() {
 
       {/* Install hint + share + sign out */}
       <div className="px-6 pb-24 text-center space-y-3">
+        <TextSizePicker value={textSizeOf(prefs)} />
         <p className="text-xs text-gray-400">
           Add to Home Screen for quick access:{' '}
           <Link href="/help/home-screen" className="font-medium underline">show me how</Link>

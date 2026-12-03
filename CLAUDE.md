@@ -1251,3 +1251,17 @@ sign-in page went to `2024-Shared Folder/JSA : Sign in/<site>/JSA <site> <date>`
   and the receipt importer skip a job received more than 45 days after the paper's date (jobs copied in before July 2026 are
   exempt: their received date is the copy date). Found on SU-700-26A, which was showing February and March receipts that belonged
   to WOT0063070 and WOT0073106 (added as SU-700-26B / 26C).
+
+---
+
+## PHONE TEXT SIZE (added 2026-12-03)
+
+Trae, 12/3/26: "a setting on the mobile side of rp intel that allows you to increase the font."
+- Where: a **Text size** box at the bottom of the phone home (/mobile), components/mobile/text-size-picker.tsx. Standard / Large /
+  Larger / Largest. It is on the phone home, not in Settings, because techs cannot open Settings. A tap saves at once.
+- Stored per person in `profiles.ui_prefs.textSize` (`TEXT_SIZES`, `textSizeOf`, `textSizeCss` in lib/ui-prefs.ts; action
+  `saveTextSize` in settings/personalize/actions.ts). A Personalize save or "Back to standard" leaves it alone, like the clock reminder.
+- How: the (app) layout prints one `<style>` that raises the root font size below 768 px wide (the app is sized in rem, so text,
+  buttons and spacing grow together) and grows the fixed-pixel sizes (`text-[10px]` / 11 / 13 / 15) to match. The computer
+  screen is never changed. A NEW fixed-pixel text size must be added to `FIXED_PX` in lib/ui-prefs.ts or it will not grow.
+- Not covered: the login page and the separate mail window (/mail), which are outside the (app) layout.

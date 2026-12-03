@@ -18,11 +18,44 @@ export type CardStyle = typeof CARD_STYLES[number]['key']
 export const DEFAULT_CARD_STYLE: CardStyle = 'gold-icons'
 const isCardStyle = (v: unknown): v is CardStyle => CARD_STYLES.some(c => c.key === v)
 
+/**
+ * Phone text size (Trae, 12/03/26). Picked on the phone home screen, so every person has it, techs included.
+ * It only applies at phone width; the computer screen is never changed. `scale` multiplies the standard size.
+ */
+export const TEXT_SIZES = [
+  { key: 'standard', label: 'Standard', scale: 1 },
+  { key: 'large', label: 'Large', scale: 1.12 },
+  { key: 'larger', label: 'Larger', scale: 1.24 },
+  { key: 'largest', label: 'Largest', scale: 1.36 },
+] as const
+export type TextSize = typeof TEXT_SIZES[number]['key']
+export const DEFAULT_TEXT_SIZE: TextSize = 'standard'
+const isTextSize = (v: unknown): v is TextSize => TEXT_SIZES.some(t => t.key === v)
+
 /** `clock_reminder` is the person's own "remind me to clock out" time, set on the Time Clock page (lib/time-clock.ts). */
-export type UiPrefs = { dashboard?: ListPref; nav?: ListPref; tabs?: string[]; cardStyle?: CardStyle; clock_reminder?: ClockReminder }
+export type UiPrefs = { dashboard?: ListPref; nav?: ListPref; tabs?: string[]; cardStyle?: CardStyle; textSize?: TextSize; clock_reminder?: ClockReminder }
 
 /** The person's square style, or the standard one. */
 export const cardStyleOf = (prefs: UiPrefs): CardStyle => prefs.cardStyle ?? DEFAULT_CARD_STYLE
+
+/** The person's phone text size, or the standard one. */
+export const textSizeOf = (prefs: UiPrefs): TextSize => prefs.textSize ?? DEFAULT_TEXT_SIZE
+
+/** The app's standard root size (html in globals.css) and the fixed-pixel text sizes the pages use. */
+const ROOT_PX = 17
+const FIXED_PX = [10, 11, 13, 15]
+
+/**
+ * The style rules for a text size, or '' for standard. Nearly everything in the app is sized from the root,
+ * so a bigger root makes text, buttons and spacing grow together. The few fixed-pixel sizes are grown to match.
+ * Phone width only (below Tailwind's md).
+ */
+export function textSizeCss(size: TextSize): string {
+  const scale = TEXT_SIZES.find(t => t.key === size)?.scale ?? 1
+  if (scale === 1) return ''
+  const px = (n: number) => `${Math.round(n * scale * 100) / 100}px`
+  return `@media (max-width:767.98px){html{font-size:${px(ROOT_PX)}}${FIXED_PX.map(n => `[class*="text-[${n}px]"]{font-size:${px(n)}}`).join('')}}`
+}
 
 /** Most tabs that fit the phone bottom bar next to "More" without crowding. */
 export const MAX_TABS = 5
@@ -46,6 +79,7 @@ export function parsePrefs(raw: unknown): UiPrefs {
   const n = listPref(o.nav); if (n) out.nav = n
   const t = strings(o.tabs, MAX_TABS); if (t.length) out.tabs = t
   if (isCardStyle(o.cardStyle) && o.cardStyle !== DEFAULT_CARD_STYLE) out.cardStyle = o.cardStyle
+  if (isTextSize(o.textSize) && o.textSize !== DEFAULT_TEXT_SIZE) out.textSize = o.textSize
   const r = parseClockReminder(o.clock_reminder); if (r) out.clock_reminder = r
   return out
 }

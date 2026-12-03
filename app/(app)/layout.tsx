@@ -8,7 +8,7 @@ import { assistantSuggestions } from '@/lib/assistant/suggestions'
 import { hasComplianceGrant } from '@/lib/compliance-guard'
 import { isSurveyOnly, DEFAULT_NEW_USER_ROLE } from '@/lib/field-surveys'
 import { hasRpmail } from '@/lib/rpmail/has'
-import { loadUiPrefs } from '@/lib/ui-prefs'
+import { loadUiPrefs, textSizeCss, textSizeOf } from '@/lib/ui-prefs'
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient()
@@ -49,8 +49,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const { data: mailOn } = await admin.from('rpmail_users').select('enabled').eq('profile_id', user.id).maybeSingle()
   const prefs = await loadUiPrefs(admin, user.id)   // the person's own menu order / hidden entries / phone tabs
 
+  const textCss = textSizeCss(textSizeOf(prefs))   // the person's phone text size (set on the phone home screen)
+
   return (
     <div className="flex min-h-screen bg-surface">
+      {textCss && <style>{textCss}</style>}
       <AppNav email={user.email ?? ''} role={profile?.role ?? DEFAULT_NEW_USER_ROLE} userId={user.id} blockedModules={blockedModules} complianceGranted={complianceGranted} prefs={prefs} hasRpmail={!!rpmail} />
 
       {/* Notification bell — top right on desktop */}
