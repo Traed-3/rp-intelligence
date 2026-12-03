@@ -11,6 +11,17 @@ export type AssistantCtx = AssistantWho & {
   page: string | null
   /** RPMail is on screen: the mailbox (and message) open there, as the browser reported it. Never trusted for access. */
   mailOpen?: { mailbox?: string; id?: string } | null
+  /**
+   * Set once a mail look-up has run in this question: what was looked at ('list' for an update or a list, or the id of
+   * a message read in full). Mail is other people's writing, so from then on, for the rest of this question:
+   *   - no change tool runs (registry.ts runTool), and
+   *   - a new email may only go to an address the person typed or that find_email_address returned (tools/mail.ts).
+   */
+  mailSeen?: Set<string>
+  /** Everything the person typed in this chat, lower case: the addresses they gave themselves. */
+  said?: string
+  /** Addresses find_email_address returned in this question. */
+  foundAddrs?: Set<string>
   /** Buttons and cards a tool wants shown under the answer (see ChatCard). The route sends them to the chat box. */
   cards: ChatCard[]
 }
@@ -27,7 +38,9 @@ export type ChatCard =
   | { kind: 'open'; label: string; href: string; print?: boolean; note?: string }
   | { kind: 'email'; mailbox: string; from: string; to: string; cc: string; subject: string; body: string; card: boolean; sent?: string
       /** A reply: the id of the message being answered (in `mailbox`). RPMail quotes it underneath and keeps the conversation. */
-      reply?: string }
+      reply?: string
+      /** Written after other mail was read in the same question: the card asks the person to check it before sending. */
+      caution?: boolean }
   /** A message already in a mailbox, with a button that opens it in RPMail. */
   | { kind: 'mail'; mailbox: string; id: string; label: string; note?: string }
 

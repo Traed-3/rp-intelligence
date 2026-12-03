@@ -17,7 +17,7 @@ import { contentRules, contentGuard } from '@/lib/rpmail/company'
 import { getPrefs, listMailboxes } from '@/lib/rpmail/prefs'
 import { Busy, NotConnected, UserError } from '@/lib/rpmail/gmail'
 import { isMessageId } from '../mail-context'
-import { type ToolDef, out, str, num, today, addDays } from '../types'
+import { type AssistantCtx, type ToolDef, out, str, num, today, addDays } from '../types'
 import { OFF, boxLine, matchBox, person } from './mail'
 
 const HOUR = 3_600_000
@@ -53,6 +53,9 @@ async function mailSafe(fn: () => Promise<string>): Promise<string> {
   }
 }
 
+/** Note that mail was looked at in this question (see AssistantCtx.mailSeen). */
+const seen = (ctx: AssistantCtx, what: string) => { (ctx.mailSeen ??= new Set()).add(what) }
+
 const connected = (boxes: Mailbox[]) => boxes.filter(b => b.token_secret_id)
 const nameMap = (boxes: Mailbox[]) => new Map(boxes.map(b => [b.id, b.name]))
 const NO_BOX = 'This person has no mailbox signed in yet. They can sign one in at `/rpmail`.'
@@ -77,6 +80,7 @@ export const inboxTools: ToolDef[] = [
       // The same mailboxes the person left ticked for their lists in RPMail settings.
       const counted = connected(listMailboxes(all, await getPrefs(me)))
       if (!connected(all).length) return NO_BOX
+      seen(ctx, 'list')
       const names = nameMap(all), ids = counted.map(b => b.id), hours = num(input.hours, 24, 1, 168)
       const [infos, needsRes, jobs, fresh] = await Promise.all([
         boxInfos(me, all),
@@ -119,6 +123,7 @@ export const inboxTools: ToolDef[] = [
       if (!all.length) return NO_BOX
       const boxes = whichBoxes(all, str(input.mailbox, 120))
       if (boxes === 'unclear') return out({ ok: false, message: 'Ask which mailbox they mean.', mailboxes: all.map(boxLine) })
+      seen(ctx, 'list')
       const names = nameMap(all), search = str(input.search, 200), limit = num(input.limit, 15, 1, 30)
       const folder = input.folder === 'sent' || input.folder === 'all' || input.folder === 'inbox' ? input.folder : search ? 'all' : 'inbox'
       const days = input.days == null ? 0 : num(input.days, 0, 1, 365)
@@ -150,6 +155,7 @@ export const inboxTools: ToolDef[] = [
       const id = str(input.id, 40)
       if (!isMessageId(id)) return out({ ok: false, message: 'No such message. Use an id from mail_update or list_emails.' })
       const m = await readMessage(me, { mailbox: str(input.mailbox_id, 40), id })
+      seen(ctx, m.id)
       const body = clip(m.text)
       // A button to open it in RPMail. A few at most under one answer; the newest reads win.
       const label = m.subject || '(no subject)'
@@ -197,7 +203,10 @@ export const inboxTools: ToolDef[] = [
       pricingGuard(box.address, [...to, ...cc], text, crewReads)
       contentGuard(await contentRules(ctx.companyId), box.address, [...to, ...cc], text, crewReads)
       ctx.cards = ctx.cards.filter(c => c.kind !== 'email')
-      ctx.cards.push({ kind: 'email', mailbox: box.id, from: `${box.name} <${box.address}>`, to: to.join(', '), cc: cc.join(', '), subject: d.subject, body, card: sig.card, reply: id })
+      // A reply only ever goes to the people on the message being answered (RPMail's own reply rules), never to an
+      // address the model chose. If other mail was looked at in this question, the card asks for a careful read.
+      const caution = [...(ctx.mailSeen ?? [])].some(x => x !== id)
+      ctx.cards.push({ kind: 'email', mailbox: box.id, from: `${box.name} <${box.address}>`, to: to.join(', '), cc: cc.join(', '), subject: d.subject, body, card: sig.card, reply: id, ...(caution ? { caution } : {}) })
       return out({
         ready: true, from: box.address, to, cc, subject: d.subject,
         tell: 'The reply is now under your answer with Send and Save draft buttons. It has NOT been sent or saved. Tell the person to read it and press Send, or Save draft to keep it in Drafts; never say it was sent.',

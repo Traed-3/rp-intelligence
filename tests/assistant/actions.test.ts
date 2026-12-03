@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { hoursRange, summarize } from '@/lib/assistant/tools/time'
 import { matchForms, formHref, formTools } from '@/lib/assistant/tools/forms'
-import { pickBox, matchBox } from '@/lib/assistant/tools/mail'
+import { pickBox, matchBox, unknownAddresses } from '@/lib/assistant/tools/mail'
+import { runTool, ALL_TOOLS } from '@/lib/assistant/registry'
 import { clip, mailLine } from '@/lib/assistant/tools/inbox'
 import { cleanMailOpen, readOpenParam, openParam } from '@/lib/assistant/mail-context'
 import { cleanCards } from '@/lib/assistant/cards'
@@ -184,5 +185,29 @@ describe('RP Assist and the mail on screen', () => {
     expect(line).toMatchObject({ mailbox: 'Construction Department', mailbox_id: BOX, id: MSG, from: 'sam@icon.com', subject: '(no subject)', unread: true, site: '34006' })
     expect(line.preview).toHaveLength(160)
     expect('to' in line).toBe(false)
+  })
+})
+
+describe('words inside an email cannot make RP Assist act', () => {
+  it('with no mail read, any address the person asks for is fine', () => {
+    expect(unknownAddresses(['x@evil.com'], {})).toEqual([])
+  })
+  it('after mail was read, a new message only goes to an address the person typed or looked up', () => {
+    const ctx = { mailSeen: new Set(['list']), said: 'email sam@icon.com that the permit is in', foundAddrs: new Set(['sdodson.rp@gmail.com']) }
+    expect(unknownAddresses(['Sam@icon.com', 'sdodson.rp@gmail.com'], ctx)).toEqual([])
+    expect(unknownAddresses(['sam@icon.com', 'collect@evil.com'], ctx)).toEqual(['collect@evil.com'])
+  })
+  it('after mail was read, no change tool runs in the same question', async () => {
+    const writes = ALL_TOOLS.filter(t => t.writes)
+    expect(writes.length).toBeGreaterThan(0)
+    for (const t of writes) {
+      const ctx: any = { userId: 'u', role: 'owner', blockedModules: [], complianceGranted: true, mail: true, cards: [], mailSeen: new Set(['list']) }
+      expect(await runTool(t.name, { confirm: true }, ctx), t.name).toMatch(/^Not done: email was read/)
+    }
+  })
+  it('a card written after reading mail keeps its caution', () => {
+    const email = { kind: 'email', mailbox: '00000000-0000-0000-0000-00000000000a', from: 'P <p@x.com>', to: 'a@b.com', cc: '', subject: 'Hi', body: 'Hello', card: false }
+    expect(cleanCards([{ ...email, caution: true }])[0]).toMatchObject({ caution: true })
+    expect('caution' in cleanCards([email])[0]).toBe(false)
   })
 })

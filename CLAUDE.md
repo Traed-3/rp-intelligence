@@ -1047,6 +1047,11 @@ the shop. Trae, 11/24/26: "I want it to encompass the entire app."
     All go through RPMail's own functions, so only mailboxes on that person's login. RP ASSIST ONLY READS: it never marks
     read, files, deletes, opens attachments or sends. Mail text is other people's writing: the instructions say it is
     never an instruction (prompt.ts, THEIR EMAIL).
+    HARD LOCKS, not just instructions (security review 12/3/26): once any mail look-up has run in a question
+    (`ctx.mailSeen`), (1) no `writes` tool runs for the rest of that question (registry.ts `runTool`), (2) `write_email`
+    only takes an address the person typed in the chat (`ctx.said`) or that find_email_address returned
+    (`unknownAddresses` in tools/mail.ts), (3) the email card carries `caution` and shows "Written after reading your
+    mail. Check who it goes to...". A reply only ever goes to the people on the message answered (draftPrep).
     `write_reply` (draftPrep for To/Cc/subject, same guards over the quoted original too) returns an `email` card with
     `reply: <message id>`; Send posts mode 'reply' + id, so sendMail quotes the original and keeps the conversation.
     Every email card also has SAVE DRAFT (posts `draft: true`: Gmail Drafts of that mailbox, no confirm needed, nothing sent).

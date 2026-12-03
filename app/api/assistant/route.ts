@@ -66,6 +66,9 @@ export async function POST(request: NextRequest) {
   while (history.length && history[0].role !== 'user') history.shift()
   if (!history.length || history[history.length - 1].role !== 'user') return NextResponse.json({ error: 'No message.' }, { status: 400 })
 
+  // What the person typed themselves (never an answer, never a look-up result): the addresses they gave.
+  ctx.said = history.filter(m => m.role === 'user').map(m => String(m.content)).join('\n').toLowerCase()
+
   const tools = toolsFor(ctx)
   const apiTools = toApiTools(tools)
   const system: Anthropic.Beta.BetaTextBlockParam[] = [

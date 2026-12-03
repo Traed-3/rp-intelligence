@@ -151,6 +151,7 @@ function EmailBox({ card, onChange, onSent, onNavigate }: { card: EmailCard; onC
           disabled={stage !== 'idle'} rows={Math.min(12, Math.max(4, body.split('\n').length + 1))} maxLength={20_000} aria-label="Message"
           className="mt-1 w-full rounded-lg border border-gray-300 px-2 py-1.5 text-base md:text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
+        {card.caution && <p className="rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-xs text-amber-900">Written after reading your mail. Check who it goes to and what it says before you send it.</p>}
         {(card.card || card.reply) && <p className="text-xs text-gray-500">{[card.card ? 'Your signature is added when it goes out.' : '', card.reply ? 'The message you are answering is quoted underneath.' : ''].filter(Boolean).join(' ')}</p>}
         {stage === 'idle' || stage === 'saving' ? (
           <div className="flex flex-wrap gap-2 pt-1">

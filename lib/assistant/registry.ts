@@ -33,6 +33,9 @@ export async function runTool(name: string, input: unknown, ctx: AssistantCtx): 
   const tool = ALL_TOOLS.find(t => t.name === name)
   if (!tool) return `Unknown tool: ${name}`
   if (!mayUse(tool, ctx)) return `Not allowed: the person signed in (role "${ctx.role}") cannot open that part of the app, so do not share anything about it.`
+  // Mail is other people's writing. Once any of it has been looked at in this question, nothing is changed for the
+  // rest of the question, so words inside an email can never set off a change. The person asks again to make it.
+  if (tool.writes && ctx.mailSeen?.size) return 'Not done: email was read while answering this question, and nothing is changed in the same question as reading mail. Tell the person what you were about to change and ask them to ask for it again in their next message.'
   try {
     const args = input && typeof input === 'object' ? (input as Record<string, unknown>) : {}
     return await tool.run(args, ctx)

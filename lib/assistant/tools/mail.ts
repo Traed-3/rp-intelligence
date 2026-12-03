@@ -37,6 +37,17 @@ export function pickBox(boxes: BoxInfo[], asked: string, defaultFrom: string | n
   return boxes.find(b => b.id === defaultFrom) ?? boxes.find(b => b.kind === 'personal') ?? boxes[0]
 }
 
+/**
+ * After mail has been looked at in a question, a NEW message may only go to an address the person typed in the chat
+ * or one find_email_address returned. So words inside an email can never pick who a message goes to.
+ * (With no mail read in the question, nothing is held back: the list is empty.)
+ */
+export function unknownAddresses(addrs: string[], ctx: Pick<AssistantCtx, 'mailSeen' | 'said' | 'foundAddrs'>): string[] {
+  if (!ctx.mailSeen?.size) return []
+  const said = (ctx.said ?? '').toLowerCase()
+  return addrs.map(a => a.toLowerCase()).filter(a => !said.includes(a) && !ctx.foundAddrs?.has(a))
+}
+
 export const boxLine = (b: Pick<BoxInfo, 'name' | 'address' | 'kind'>) => ({ name: b.name, address: b.address, kind: b.kind })
 
 export async function person(ctx: AssistantCtx): Promise<Me | null> {
@@ -62,6 +73,7 @@ export const mailTools: ToolDef[] = [
       const seen = new Set(people.map(p => p.address))
       const others = book.contacts.filter(c => !seen.has(c.addr)).map(c => ({ name: c.name || null, address: c.addr, who: 'emailed before' }))
       const all = [...people, ...others]
+      for (const a of all) (ctx.foundAddrs ??= new Set()).add(a.address.toLowerCase())
       return out({ found: all.length, matches: all, ...(all.length ? {} : { message: 'No address found. Ask the person for the email address.' }) })
     },
   },
@@ -94,12 +106,14 @@ export const mailTools: ToolDef[] = [
       const body = !box.card && box.signature.trim() ? `${typed}\n\n${box.signature.trim()}` : typed
       try {
         const { to, cc } = cleanRecipients(str(input.to, 2000), str(input.cc, 2000), true)
+        const strangers = unknownAddresses([...to, ...cc], ctx)
+        if (strangers.length) return out({ ready: false, message: `Email was read while answering this, so a new message can only go to an address the person typed themselves or one find_email_address returned. Not allowed yet: ${strangers.join(', ')}. Ask the person to type the address.` })
         const crewReads = await noPricingAddresses(ctx.companyId), text = [subject, body].join('\n')
         pricingGuard(box.address, [...to, ...cc], text, crewReads)
         contentGuard(await contentRules(ctx.companyId), box.address, [...to, ...cc], text, crewReads)
         // One message at a time under an answer: a re-write replaces the one before it.
         ctx.cards = ctx.cards.filter(c => c.kind !== 'email')
-        ctx.cards.push({ kind: 'email', mailbox: box.id, from: `${box.name} <${box.address}>`, to: to.join(', '), cc: cc.join(', '), subject, body, card: box.card })
+        ctx.cards.push({ kind: 'email', mailbox: box.id, from: `${box.name} <${box.address}>`, to: to.join(', '), cc: cc.join(', '), subject, body, card: box.card, ...(ctx.mailSeen?.size ? { caution: true } : {}) })
         return out({
           ready: true, from: box.address, to, cc, subject,
           other_mailboxes: boxes.filter(b => b.id !== box.id).map(boxLine),
