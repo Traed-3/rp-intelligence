@@ -3,14 +3,14 @@ import { notFound, redirect } from 'next/navigation'
 import { GraduationCap } from '@/components/icons/solar'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { TRAINING_VIDEOS, type TrainingRecord, isTrainingOffice, trainingDate } from '@/lib/training'
+import { TRAINING_VIDEOS, type TrainingRecord, isTrainingOffice, canEvaluateTraining, trainingDate } from '@/lib/training'
 import { TRAINING_PRACTICALS } from '@/lib/training-quiz'
 import { TitleIcon } from '@/components/ui/title-icon'
 import { PracticalForm } from '@/components/training/practical-form'
 
 export const dynamic = 'force-dynamic'
 
-// Hands-on evaluation (office only): the checklist someone in the office fills in and signs after watching a person
+// Hands-on evaluation (the office, and foremen the office has switched on): the checklist someone in the office fills in and signs after watching a person
 // run the machine. Reached from Training records, for a person who has watched the video, passed the quiz and signed.
 export default async function EvaluatePage({ searchParams }: { searchParams: Promise<{ slug?: string; person?: string }> }) {
   const { slug, person } = await searchParams
@@ -18,8 +18,9 @@ export default async function EvaluatePage({ searchParams }: { searchParams: Pro
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
   const admin = createAdminClient()
-  const { data: me } = await admin.from('profiles').select('company_id, role, full_name, email').eq('id', user.id).single()
-  if (!me || !isTrainingOffice(me.role)) notFound()
+  const { data: me } = await admin.from('profiles').select('company_id, role, full_name, email, training_evaluator').eq('id', user.id).single()
+  if (!me || !canEvaluateTraining(me)) notFound()
+  const office = isTrainingOffice(me.role)
   const video = TRAINING_VIDEOS.find(v => v.slug === slug); const practical = slug ? TRAINING_PRACTICALS[slug] : undefined
   if (!video?.hasPractical || !practical || !person || person === user.id) notFound()
   const [{ data: who }, { data: rec }] = await Promise.all([
@@ -37,7 +38,7 @@ export default async function EvaluatePage({ searchParams }: { searchParams: Pro
           <h1 className="rp-title"><TitleIcon icon={GraduationCap} tone="navy" />{practical.title}</h1>
           <p className="text-sm text-gray-500 mt-0.5">{name}{who.job_title ? ` · ${who.job_title}` : ''} · {video.title}</p>
         </div>
-        <Link href="/training/records" className="text-sm text-gray-500 hover:text-gray-700">← Training records</Link>
+        <Link href={office ? '/training/records' : '/training'} className="text-sm text-gray-500 hover:text-gray-700">{office ? '← Training records' : '← Training'}</Link>
       </div>
       {!r?.signed_at ? (
         <div className="rp-card p-4 text-sm text-gray-700">{name} has to watch the video, pass the quiz and sign before the hands-on evaluation.</div>

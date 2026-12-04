@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { type TrainingRecord, TRAINING_VIDEOS, trainingVideosFor, isTrainingOffice, nextFurthest, isWatchedThrough, trainingStatement } from '@/lib/training'
+import { type TrainingRecord, TRAINING_VIDEOS, trainingVideosFor, isTrainingOffice, canEvaluateTraining, nextFurthest, isWatchedThrough, trainingStatement } from '@/lib/training'
 import { TRAINING_QUIZZES, TRAINING_PRACTICALS, gradeQuiz } from '@/lib/training-quiz'
 
 const TABLE = 'training_records'
@@ -104,8 +104,8 @@ export async function saveTrainingPractical(slug: string, profileId: string, inp
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return { error: 'Not signed in' }
     const admin = createAdminClient()
-    const { data: ev } = await admin.from('profiles').select('id, company_id, role, full_name, email').eq('id', user.id).single()
-    if (!ev || !isTrainingOffice(ev.role)) return { error: 'Only the office can sign a hands-on evaluation.' }
+    const { data: ev } = await admin.from('profiles').select('id, company_id, role, full_name, email, training_evaluator').eq('id', user.id).single()
+    if (!ev || !canEvaluateTraining(ev)) return { error: 'Only the office or a foreman the office has approved can sign a hands-on evaluation.' }
     if (ev.id === profileId) return { error: 'Someone else has to evaluate you.' }
     const video = TRAINING_VIDEOS.find(v => v.slug === slug); const practical = TRAINING_PRACTICALS[slug]
     if (!video?.hasPractical || !practical) return { error: 'This video has no hands-on evaluation.' }
@@ -126,5 +126,23 @@ export async function saveTrainingPractical(slug: string, profileId: string, inp
     return {}
   } catch (e) {
     return { error: e instanceof Error ? e.message : 'Could not save the evaluation' }
+  }
+}
+
+/** The office switches a person on or off as a foreman who may sign hands-on evaluations. */
+export async function setTrainingEvaluator(profileId: string, on: boolean): Promise<{ error?: string }> {
+  try {
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return { error: 'Not signed in' }
+    const admin = createAdminClient()
+    const { data: me } = await admin.from('profiles').select('company_id, role').eq('id', user.id).single()
+    if (!me || !isTrainingOffice(me.role)) return { error: 'Only the office can change this.' }
+    const { error } = await admin.from('profiles').update({ training_evaluator: on === true }).eq('id', profileId).eq('company_id', me.company_id)
+    if (error) return { error: error.message }
+    revalidatePath('/training/records'); revalidatePath('/training')
+    return {}
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : 'Could not save' }
   }
 }

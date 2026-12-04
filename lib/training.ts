@@ -129,6 +129,8 @@ export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(
 /** The office: sees everyone's training records, and videos that are still in review. */
 export const TRAINING_OFFICE_ROLES: readonly string[] = ['owner', 'manager', 'construction_manager', 'construction_superintendent', 'construction_admin', 'shop_manager', 'office_staff']
 export const isTrainingOffice = (role: string | null | undefined) => TRAINING_OFFICE_ROLES.includes(role ?? '')
+/** Who may sign a hands-on evaluation: the office, and anyone the office has switched on as a foreman (profiles.training_evaluator). */
+export const canEvaluateTraining = (p: { role?: string | null; training_evaluator?: boolean | null } | null | undefined) => isTrainingOffice(p?.role) || p?.training_evaluator === true
 /** The videos this role may open. */
 export const trainingVideosFor = (role: string | null | undefined) => TRAINING_VIDEOS.filter(v => !v.review || isTrainingOffice(role))
 
