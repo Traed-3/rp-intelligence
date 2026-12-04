@@ -1380,4 +1380,4 @@ vendor in that area", then "backfill the info from old tickets ... old receipts"
   backfill again); no button to add a usage row by hand; stone / gravel quarries (Luck Stone, Rockville Quarry, Stuart M.
   Perry, Heidelberg) are not on the page.
 
-- **Sales reps:** `con_vendor_reps` (vendor_id, name, title, territory, phone, email, note, sort) holds a vendor's reps, one row each. `components/construction/vendor-reps.tsx` shows them on the lookup card and the vendor page. No edit screen yet; rows are added with SQL.
+- **Sales reps:** `con_vendor_reps` (vendor_id, name, title, territory, phone, email, note, sort) holds a vendor's reps, one row each. `components/construction/vendor-reps.tsx` shows them on the lookup card and the vendor page. Add, edit and remove them on the vendor page (`vendor-rep-editor.tsx`, actions `saveVendorRep` / `deleteVendorRep`); sort 0 = "Main rep", listed first.
