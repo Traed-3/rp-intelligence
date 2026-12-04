@@ -744,6 +744,25 @@ begin
     fix_requested_break = 30, fix_request_note = 'Stayed late to finish the pump swap, forgot to clock out until I got home.', is_approved = false, approved_by = null, approved_at = null
    where id = (select id from time_clock_entries where clock_out is not null order by clock_in desc, id offset 1 limit 1);
 
+  -- crew dispatch: the pick lists, and today's two crews (one sent, one still a draft)
+  insert into con_dispatch_options (company_id, kind, label, sort_order)
+  select c, 'equipment', x.l, x.o from unnest(array['Crew Truck 3','Dump Truck 4','Flatbed 14','Flatbed 18','Dump Trailer','Vac Trailer','Mini Excavator',
+    'Scissor Lift','Job Trailer','Water Trailer','Concrete Saw #1','Concrete Saw Walk Behind','P185 Air Compressor','Pressure Washer - Hot Water','NONE']) with ordinality as x(l, o);
+  insert into con_dispatch_options (company_id, kind, label, sort_order)
+  select c, 'tool', x.l, x.o from unnest(array['Caution Cones','Caution Barrels and tire weights','Concrete Blankets','Concrete Finishing Tools','Fence Panels',
+    'Rebar','Rebar Ties','Tarps','Testing Rigs/Packout','Water Hose','Ladder']) with ordinality as x(l, o);
+  insert into con_dispatches (company_id, dispatch_date, site_number, job_id, report_time, lead, crew, equipment, tools, instructions, goals, foreman_reminder, sort_order, dispatched_at, dispatched_by, created_by, updated_at)
+  select c, d0, v.site, v.job, v.t,
+    (select jsonb_build_object('name', full_name, 'email', email, 'profile_id', id) from profiles where id = casey),
+    (select coalesce(jsonb_agg(jsonb_build_object('name', full_name, 'email', email, 'profile_id', id) order by full_name), '[]'::jsonb)
+       from profiles where company_id = c and full_name = any(v.crew)),
+    v.equip, v.tools, v.ins, v.goals, v.remind, v.ord, v.sent, case when v.sent is not null then casey end, casey, coalesce(v.sent, now())
+  from (values
+    (site_nums[3], job_ids[7], '6:30', array['Blake Harper','Quinn Foster','Devon Price'], array['Crew Truck 3','Flatbed 14','Concrete Saw #1'], array['Caution Cones','Rebar','Rebar Ties'],
+      'Load the forms and rebar tonight. Meet the concrete truck at 9:00.', 'Finish backfill and pour island 2.', true, 0, now() - interval '14 hours'),
+    ('Shop', null::uuid, '7:00', array[]::text[], array['NONE'], array[]::text[], 'Details in the morning', 'Clean and restock the trucks.', false, 1, null::timestamptz)
+  ) as v(site, job, t, crew, equip, tools, ins, goals, remind, ord, sent);
+
   return 'demo data reset at ' || now();
 end;
 $$;

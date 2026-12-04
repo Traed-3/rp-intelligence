@@ -17,6 +17,8 @@ import { visible, loadUiPrefs, textSizeOf } from '@/lib/ui-prefs'
 import { TextSizePicker } from '@/components/mobile/text-size-picker'
 import { hasComplianceGrant } from '@/lib/compliance-guard'
 import { hasRpmail } from '@/lib/rpmail/has'
+import { fmtDispatchDay, isOn, type Dispatch } from '@/lib/crew-dispatch'
+import { nyDay } from '@/lib/time-clock'
 
 const STATUS_LABELS: Record<string, string> = {
   clocked_out: 'Clocked Out', at_shop: 'At Shop',
@@ -100,6 +102,12 @@ export default async function MobilePage() {
     .eq('assigned_to', profile!.id)
     .not('status', 'in', '(completed,closed,deferred)')
 
+  // Today's (or the next) crew dispatch for this person, if the office sent one.
+  const todayNy = nyDay(new Date())
+  const { data: dispatchRows } = await admin.from('con_dispatches').select('id, dispatch_date, site_number, report_time, lead, crew')
+    .eq('company_id', profile!.company_id).gte('dispatch_date', todayNy).not('dispatched_at', 'is', null).order('dispatch_date').limit(100)
+  const myDispatch = (dispatchRows ?? []).find(d => isOn(d as Pick<Dispatch, 'lead' | 'crew'>, profile!.id, user!.email))
+
   const firstName = profile?.full_name?.split(' ')[0] ?? 'there'
   const hour = new Date().getHours()
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
@@ -164,6 +172,16 @@ export default async function MobilePage() {
             </p>
           </div>
           <ChevronRight className="size-5 text-success" aria-hidden />
+        </Link>
+      )}
+
+      {myDispatch && (
+        <Link href="/my/dispatch" className="mx-4 mt-4 bg-card rounded-xl border border-hairline shadow-sm px-4 py-3 flex items-center justify-between">
+          <div>
+            <p className="rp-label">{myDispatch.dispatch_date === todayNy ? "Today's dispatch" : `Dispatch ${fmtDispatchDay(myDispatch.dispatch_date)}`}</p>
+            <p className="text-base font-semibold text-foreground mt-0.5">{myDispatch.site_number}{myDispatch.report_time ? ` · shop at ${myDispatch.report_time}` : ''}</p>
+          </div>
+          <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
         </Link>
       )}
 

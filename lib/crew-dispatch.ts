@@ -1,0 +1,80 @@
+/**
+ * Crew Dispatch — takes the place of the Smartsheet "Construction Dispatcher 2.0" (Trae, 12/04/26).
+ * One row per crew per day. Pressing Dispatch tells the lead and the team (bell, phone push, email) and copies the
+ * Construction Department mailbox and the person who sent it, the same people the Smartsheet workflow emailed.
+ * This file is the rules only (safe for the browser); reading sites and sending live in crew-dispatch-send.ts.
+ */
+export type DispatchPerson = { name: string; email: string | null; profile_id: string | null }
+
+export type Dispatch = {
+  id: string
+  company_id: string
+  dispatch_date: string
+  site_number: string
+  job_id: string | null
+  report_time: string | null
+  lead: DispatchPerson | null
+  crew: DispatchPerson[]
+  equipment: string[]
+  tools: string[]
+  instructions: string | null
+  goals: string | null
+  foreman_reminder: boolean
+  sort_order: number
+  dispatched_at: string | null
+  dispatched_by: string | null
+  updated_at: string
+}
+
+export type SiteAddress = { address: string | null; city: string | null; state: string | null }
+
+/** The times on the Smartsheet list. */
+export const REPORT_TIMES = ['4:30', '4:45', '5:00', '5:30', '6:00', '6:15', '6:30', '6:45', '7:00', '7:15', '7:30', '7:45', '8:00', '8:15', '8:30', '9:00', '9:30', '10:00', '10:30', '11:00', '11:30', '12:00'] as const
+
+export const FOREMAN_REMINDER = 'Make sure to complete the Tool Box Talk Sheet and the Site Sign In / Sign Out Sheet throughout the day.'
+
+/** Roles offered in the lead and team pickers. Construction people first. */
+export const DISPATCH_PEOPLE_ROLES: readonly string[] = ['construction_superintendent', 'construction_tech', 'construction_admin', 'construction_manager', 'manager', 'owner']
+
+/** Copied on every dispatch, as the Smartsheet workflow did. */
+export const DISPATCH_COPY_TO = 'econstruction.rp@gmail.com'
+
+export const MY_DISPATCH_LINK = '/my/dispatch'
+
+/** "SU 8001", "su-8001" and "SU8001" are the same site. */
+export function siteKey(s: string | null | undefined): string {
+  return (s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
+}
+
+export function fmtDispatchDay(isoDate: string): string {
+  const [y, m, d] = isoDate.split('-').map(Number)
+  return new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'long', month: 'numeric', day: 'numeric', year: '2-digit' })
+}
+
+/** Sent, and nothing was saved on it afterwards. */
+export function isCurrent(d: Pick<Dispatch, 'dispatched_at' | 'updated_at'>): boolean {
+  return !!d.dispatched_at && new Date(d.updated_at).getTime() <= new Date(d.dispatched_at).getTime()
+}
+
+export function everyone(d: Pick<Dispatch, 'lead' | 'crew'>): DispatchPerson[] {
+  const seen = new Set<string>()
+  const out: DispatchPerson[] = []
+  for (const p of [d.lead, ...(d.crew ?? [])]) {
+    if (!p?.name) continue
+    const k = p.profile_id ?? p.email?.toLowerCase() ?? p.name.toLowerCase()
+    if (seen.has(k)) continue
+    seen.add(k)
+    out.push(p)
+  }
+  return out
+}
+
+export function isOn(d: Pick<Dispatch, 'lead' | 'crew'>, profileId: string, email?: string | null): boolean {
+  const mail = email?.toLowerCase()
+  return everyone(d).some(p => p.profile_id === profileId || (!!mail && p.email?.toLowerCase() === mail))
+}
+
+export function addressLine(a?: SiteAddress | null): string {
+  if (!a) return ''
+  return [a.address, [a.city, a.state].filter(Boolean).join(', ')].filter(Boolean).join(', ')
+}

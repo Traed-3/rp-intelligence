@@ -1311,3 +1311,30 @@ Trae, 12/3/26: "a setting on the mobile side of rp intel that allows you to incr
   buttons and spacing grow together) and grows the fixed-pixel sizes (`text-[10px]` / 11 / 13 / 15) to match. The computer
   screen is never changed. A NEW fixed-pixel text size must be added to `FIXED_PX` in lib/ui-prefs.ts or it will not grow.
 - Not covered: the login page and the separate mail window (/mail), which are outside the (app) layout.
+
+---
+
+## CREW DISPATCH (added 2026-12-04)
+
+Trae, 12/4/26: Peggy fills in the Smartsheet "Construction Dispatcher 2.0" (sheet 8837024506505092) every day: one row per
+crew (site, shop spot time, lead, team, trucks, tools, instructions, goals), ticks Dispatch, and a Smartsheet workflow emails
+the row to the lead, the team, econstruction and herself. "Create something in rpintel she can do the same thing in."
+- Page `/construction/dispatch?date=` (menu Construction -> Crew Dispatch, hub tile). One card per crew per day with the
+  sheet's own fields. **Save and dispatch** tells the crew; **Save only** keeps a draft; **Dispatch all (N)** sends every card
+  that has not gone out or changed since. An empty day offers **Copy <last day>'s crews** (her rows barely change day to day);
+  copies are drafts, nothing is sent. Side boxes: construction crew not on any card, what the master schedule shows for the
+  day (has a crew / no crew yet), and New hire (a person with no login: name + email).
+- Telling the crew (`sendDispatch` in lib/crew-dispatch-send.ts): bell row (type `crew_dispatch`) + phone push to everyone
+  with a login, and an email (Resend) to each person, to `DISPATCH_COPY_TO` (the Construction Department mailbox) and to
+  whoever pressed it. The same people the Smartsheet workflow emailed. A card shows Dispatched / Changed since it was sent
+  (`isCurrent`: `updated_at` is set by the app, there is NO updated_at trigger on this table; keep it that way).
+- Crew side: `/my/dispatch` (under My Plate, so every role can open it) lists the person's dispatched cards from today on;
+  the phone home shows a "Today's dispatch" strip when there is one. A draft never shows to the crew.
+- Tables `con_dispatches` (lead / crew are jsonb {name, email, profile_id} so someone with no login can be on a crew) and
+  `con_dispatch_options` (kind equipment | tool | person; a label typed on a card is added to the list). Migration
+  supabase/migrations/construction_crew_dispatch.sql, APPLIED 2026-12-04 via Supabase MCP. The lists were seeded from the
+  Smartsheet's drop-downs; the two crews of 12/4/26 were loaded so the first Copy has something to copy.
+- lib/crew-dispatch.ts is rules only (the client card imports it): do not import server code there.
+- Not done: the Smartsheet workflow is still on (turn it off once Peggy has moved over); no history import (2,310 old rows);
+  no link from a job page to its dispatches (`job_id` is filled when the site has exactly one open job); time off is only
+  shown as a note from the schedule.
