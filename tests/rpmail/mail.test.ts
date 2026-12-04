@@ -313,6 +313,18 @@ describe('settings a person makes for themselves', () => {
     expect((await overview(me)).needs.map(n => n.id)).toContain(office)
   })
 
+  it('keeps the senders whose pictures always show, for this person only (Trae, 12/4/26)', async () => {
+    expect((await getPrefs(me)).pics_from).toEqual([])                         // nobody until the person picks someone
+    await setPrefs(me, { pics_from: [' Pat@Vendor.com ', 'pat@vendor.com', 'not-an-address', 42, 'x'.repeat(330) + '@a.com', 'news@shop.com'] })
+    expect((await getPrefs(me)).pics_from).toEqual(['pat@vendor.com', 'news@shop.com'])   // lower case, once each, real addresses only
+    await setPrefs(me, { undo_secs: 5 })                                       // saving something else keeps the list
+    expect((await getPrefs(me)).pics_from).toEqual(['pat@vendor.com', 'news@shop.com'])
+    const bob = addPerson(A, 'manager', 'Bob Manager', 'bob@gmail.com')
+    expect((await getPrefs({ id: bob.id })).pics_from).toEqual([])             // another person's screen is not changed
+    await setPrefs(me, { pics_from: ['news@shop.com'] })                       // Remove
+    expect((await getPrefs(me)).pics_from).toEqual(['news@shop.com'])
+  })
+
   it('counts the days of a date filter by the person\'s own clock', async () => {
     const late = world.gmail.add('ann@gmail.com', { from: 'pat@vendor.com', subject: 'Late night', date: Date.parse('2026-11-12T06:00:00Z') }).id   // 1 AM Eastern on the 12th, 10 PM Pacific on the 11th
     await syncMailbox(await mailboxFor(me, box))

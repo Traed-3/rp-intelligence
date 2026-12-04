@@ -31,6 +31,10 @@ export type Prefs = {
   /** Mailboxes the person left out of their own lists (Needs you, For you, the mail on My Plate cards, the morning summary).
    *  They can still open and read them; only these lists change, and only for this person. */
   lists_off: string[]
+  /** Senders whose pictures from the internet always show for this person (Trae, 12/4/26: "a setting that says always
+   *  allow pictures from this sender but don't change it"). Everyone else's stay hidden until Show pictures is pressed.
+   *  Addresses, lower case. Only this person's screen changes. */
+  pics_from: string[]
 }
 
 /** The dashboard blocks that are not mailboxes. They can be moved and closed like the mailbox blocks. */
@@ -54,12 +58,16 @@ const groups = (v: unknown): Group[] => (Array.isArray(v) ? v : []).slice(0, 30)
   return name && addrs.length ? [{ name, addrs }] : []
 })
 
+/** A list of sender addresses: lower case, each one that looks like an address, no repeats, at most 500. */
+const senders = (v: unknown): string[] =>
+  [...new Set((Array.isArray(v) ? v : []).map(a => String(a ?? '').trim().toLowerCase()).filter(a => a.length <= 320 && ADDR.test(a)))].slice(0, 500)
+
 export async function getPrefs(who: Pick<Me, 'id'>): Promise<Prefs> {
   const { data } = await createAdminClient().from('rpmail_prefs').select('data').eq('profile_id', who.id).maybeSingle()
   const d = (data?.data ?? {}) as Partial<Record<keyof Prefs, unknown>>
   return { hidden: ids(d.hidden), order: ids(d.order), undo_secs: undoSecs(d.undo_secs), notify: notifyPrefs(d.notify),
     sender_name: senderName(d.sender_name), default_from: one(d.default_from), start: one(d.start), density: d.density === 'compact' ? 'compact' : 'comfortable', tz: zone(d.tz), groups: groups(d.groups),
-    lists_off: ids(d.lists_off) }
+    lists_off: ids(d.lists_off), pics_from: senders(d.pics_from) }
 }
 
 /** Save some of this person's settings; anything not named keeps its value. Only this person's own screen changes. */
@@ -74,6 +82,7 @@ export async function setPrefs(who: Me, p: Partial<Record<keyof Prefs, unknown>>
     density: p.density === undefined ? cur.density : p.density === 'compact' ? 'compact' : 'comfortable',
     tz: p.tz === undefined ? cur.tz : zone(p.tz), groups: p.groups === undefined ? cur.groups : groups(p.groups),
     lists_off: p.lists_off === undefined ? cur.lists_off : ids(p.lists_off),
+    pics_from: p.pics_from === undefined ? cur.pics_from : senders(p.pics_from),
   }
   const { error } = await createAdminClient().from('rpmail_prefs').upsert({ profile_id: who.id, data: next, updated_at: new Date().toISOString() }, { onConflict: 'profile_id' })
   if (error) throw new Error('Could not save that.')
