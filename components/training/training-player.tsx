@@ -5,8 +5,12 @@ import { useRouter } from 'next/navigation'
 import { clock, END_SLACK } from '@/lib/training'
 import { saveTrainingProgress, signTraining } from '@/app/(app)/training/actions'
 import { SignaturePad } from '@/components/svc/signature-pad'
+import { TrainingQuiz } from '@/components/training/training-quiz'
 
 type Signed = { name: string; date: string; signature: string | null; statement: string }
+/** `quiz` is set while the quiz still has to be passed. `practical` is set when the video has a hands-on evaluation. */
+type Quiz = { pass: number; questions: { q: string; options: string[] }[] }
+type Practical = { done: { by: string; date: string; machine: string | null } | null }
 
 /**
  * The video, the list of its parts, and the sign-off underneath.
@@ -14,9 +18,10 @@ type Signed = { name: string; date: string; signature: string | null; statement:
  * point watched) or sped up, and the signature stays shut. The server keeps its own count (saveTrainingProgress),
  * so this is the friendly half of the rule, not the only half. Once watched, the video plays freely.
  */
-export function TrainingPlayer({ slug, src, poster, chapters, duration, startFurthest, startWatched, signed, statement, signerName }: {
+export function TrainingPlayer({ slug, src, poster, chapters, duration, startFurthest, startWatched, signed, statement, signerName, quiz, quizScore, practical }: {
   slug: string; src: string; poster?: string; chapters: { at: number; label: string }[]
   duration: number; startFurthest: number; startWatched: boolean; signed: Signed | null; statement: string; signerName: string
+  quiz?: Quiz | null; quizScore?: string | null; practical?: Practical | null
 }) {
   const router = useRouter()
   const video = useRef<HTMLVideoElement>(null)
@@ -100,7 +105,7 @@ export function TrainingPlayer({ slug, src, poster, chapters, duration, startFur
           <div className="mt-3" data-training-progress>
             <div className="h-2 rounded-full bg-gray-200 overflow-hidden"><div className={`h-full ${watched ? 'bg-green-600' : 'bg-blue-600'}`} style={{ width: `${pct}%` }} /></div>
             <p className="text-xs text-gray-600 mt-1.5">
-              {watched ? 'You watched the whole video. Sign below to finish.' : `Watched ${clock(shown)} of ${clock(duration)}. Watch it all the way through, then sign. It cannot be skipped ahead.`}
+              {watched ? (quiz ? 'You watched the whole video. Pass the quiz below, then sign.' : 'You watched the whole video. Sign below to finish.') : `Watched ${clock(shown)} of ${clock(duration)}. Watch it all the way through${quiz ? ', pass the quiz,' : ''} then sign. It cannot be skipped ahead.`}
             </p>
             {note && <p className="text-xs text-amber-700 mt-1">{note}</p>}
           </div>
@@ -113,8 +118,15 @@ export function TrainingPlayer({ slug, src, poster, chapters, duration, startFur
           <p className="text-sm text-green-900">{signed.statement}</p>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {signed.signature && <img src={signed.signature} alt="Signature" className="h-20 w-auto rounded bg-white border border-green-100 mt-3" />}
-          <p className="text-xs text-green-800 mt-1.5">Signed by {signed.name} on {signed.date}</p>
+          <p className="text-xs text-green-800 mt-1.5">Signed by {signed.name} on {signed.date}{quizScore ? ` · Quiz ${quizScore}` : ''}</p>
+          {practical && (practical.done ? (
+            <p className="text-sm text-green-900 mt-3 pt-3 border-t border-green-200" data-training-practical="done">Hands-on evaluation passed on {practical.done.date} with {practical.done.by}{practical.done.machine ? ` (${practical.done.machine})` : ''}.</p>
+          ) : (
+            <p className="text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-3 mt-3" data-training-practical="needed"><span className="font-semibold">Hands-on evaluation still needed.</span> Someone from the office will watch you run the machine and sign you off. Do not run it by yourself until then.</p>
+          ))}
         </div>
+      ) : watched && quiz ? (
+        <TrainingQuiz slug={slug} pass={quiz.pass} questions={quiz.questions} />
       ) : watched ? (
         <div className="mb-4" data-training-sign>
           <div className="rp-card p-4 mb-2 border-l-4 border-blue-600">
@@ -126,7 +138,7 @@ export function TrainingPlayer({ slug, src, poster, chapters, duration, startFur
         </div>
       ) : (
         <div className="rp-card p-4 mb-4 text-sm text-gray-600" data-training-locked>
-          <span className="font-semibold text-gray-900">Signature: </span>opens when you have watched the whole video.
+          <span className="font-semibold text-gray-900">{quiz ? 'Quiz and signature: ' : 'Signature: '}</span>{quiz ? 'open when you have watched the whole video.' : 'opens when you have watched the whole video.'}
         </div>
       )}
 

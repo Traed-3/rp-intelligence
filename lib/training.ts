@@ -31,6 +31,9 @@ export type TrainingVideo = {
   form?: { href: string; label: string }
   /** Bump when the video is replaced with new content: everyone has to watch and sign the new one. */
   version: number
+  /** Has a quiz that must be passed before signing / a hands-on evaluation the office signs (both in lib/training-quiz.ts). */
+  hasQuiz?: boolean
+  hasPractical?: boolean
   /** Still being reviewed: only the office (TRAINING_OFFICE_ROLES) sees it until this is taken off. */
   review?: boolean
 }
@@ -63,32 +66,34 @@ export const TRAINING_VIDEOS: TrainingVideo[] = [
   {
     slug: 'skid-steer',
     title: 'Skid Steer Operator Training',
-    summary: 'The full skid steer operator course: standards, operator fitness, the cab, the daily inspection, tracks, lift arms and attachments, stability and capacity, slopes and weather, travel and load handling, communication, and how we run the machine on fuel sites to pull dispensers, break out tank tops and replace tanks.',
+    summary: 'The full skid steer operator course: standards, operator fitness, the cab, the daily inspection, tracks, lift arms and attachments, stability and capacity, slopes and weather, travel and load handling, communication, and how we run the machine at gas stations to pull dispensers, break out tank tops and replace tanks.',
     audience: 'Everyone who runs or works around a skid steer',
-    video: { path: 'training-skid-steer/video.mp4', poster: 'training-skid-steer/poster.jpg', length: '20:18', seconds: 1218.1 },
+    video: { path: 'training-skid-steer/video.mp4', poster: 'training-skid-steer/poster.jpg', length: '21:18', seconds: 1278.2 },
     chapters: [
       { at: 0, label: 'Introduction' },
-      { at: 27, label: 'Standards and Why We Train' },
-      { at: 68, label: 'Safe Operation Begins With You' },
-      { at: 135, label: 'Inside the Cab' },
-      { at: 244, label: 'Walk-Around Inspection' },
-      { at: 337, label: 'Tracks and Undercarriage' },
-      { at: 378, label: 'Lift Arms and Attachments' },
-      { at: 504, label: 'How It Stays Upright' },
-      { at: 573, label: 'Capacity' },
-      { at: 650, label: 'Ground, Slopes and Weather' },
-      { at: 728, label: 'Getting In and Out' },
-      { at: 776, label: 'Traveling and Handling Loads' },
-      { at: 852, label: 'People and Communication' },
-      { at: 904, label: 'The Fuel Site' },
-      { at: 969, label: 'Pulling Dispensers' },
-      { at: 1015, label: 'Breaking and Hauling Concrete' },
-      { at: 1052, label: 'Tank Replacements' },
-      { at: 1085, label: 'Roads, Ramps and Trailers' },
-      { at: 1143, label: 'Fuel, Problems and Parking' },
-      { at: 1181, label: 'Your Responsibility' },
+      { at: 35, label: 'Standards and Why We Train' },
+      { at: 77, label: 'Safe Operation Begins With You' },
+      { at: 152, label: 'Inside the Cab' },
+      { at: 261, label: 'Walk-Around Inspection' },
+      { at: 361, label: 'Tracks and Undercarriage' },
+      { at: 402, label: 'Lift Arms and Attachments' },
+      { at: 529, label: 'How It Stays Upright' },
+      { at: 597, label: 'Capacity' },
+      { at: 683, label: 'Ground, Slopes and Weather' },
+      { at: 780, label: 'Getting In and Out' },
+      { at: 828, label: 'Traveling and Handling Loads' },
+      { at: 912, label: 'People and Communication' },
+      { at: 964, label: 'The Fuel Site' },
+      { at: 1029, label: 'Pulling Dispensers' },
+      { at: 1075, label: 'Breaking and Hauling Concrete' },
+      { at: 1112, label: 'Tank Replacements' },
+      { at: 1145, label: 'Roads, Ramps and Trailers' },
+      { at: 1203, label: 'Fuel, Problems and Parking' },
+      { at: 1241, label: 'Your Responsibility' },
     ],
     version: 2,
+    hasQuiz: true,
+    hasPractical: true,
   },
   {
     slug: 'pre-trip-inspection',
@@ -153,10 +158,25 @@ export type TrainingRecord = {
   id: string; company_id: string; profile_id: string | null; person_name: string | null; slug: string; version: number
   furthest_seconds: number; started_at: string; watched_at: string | null
   signed_name: string | null; signature: string | null; statement: string | null; signed_at: string | null; updated_at: string
+  quiz_score: number | null; quiz_total: number | null; quiz_attempts: number; quiz_passed_at: string | null
+  practical_at: string | null; practical_by: string | null; practical_by_name: string | null; practical_signature: string | null
+  practical_machine: string | null; practical_notes: string | null; practical_items: string[] | null
 }
-export type TrainingStatus = 'not_started' | 'in_progress' | 'needs_signature' | 'complete'
-export const trainingStatus = (r: Pick<TrainingRecord, 'watched_at' | 'signed_at' | 'furthest_seconds'> | null | undefined): TrainingStatus =>
-  !r ? 'not_started' : r.signed_at ? 'complete' : r.watched_at ? 'needs_signature' : Number(r.furthest_seconds) > 0 ? 'in_progress' : 'not_started'
-export const STATUS_LABEL: Record<TrainingStatus, string> = { not_started: 'Not started', in_progress: 'In progress', needs_signature: 'Watched - needs signature', complete: 'Completed' }
+export type TrainingStatus = 'not_started' | 'in_progress' | 'needs_quiz' | 'needs_signature' | 'needs_evaluation' | 'complete'
+type StatusRecord = Pick<TrainingRecord, 'watched_at' | 'signed_at' | 'furthest_seconds'> & Partial<Pick<TrainingRecord, 'quiz_passed_at' | 'practical_at'>>
+/** Where a person stands on a video. Pass the video so its quiz and hands-on evaluation count. */
+export const trainingStatus = (r: StatusRecord | null | undefined, v?: Pick<TrainingVideo, 'hasQuiz' | 'hasPractical'>): TrainingStatus =>
+  !r ? 'not_started'
+    : r.signed_at ? (v?.hasPractical && !r.practical_at ? 'needs_evaluation' : 'complete')
+    : r.watched_at ? (v?.hasQuiz && !r.quiz_passed_at ? 'needs_quiz' : 'needs_signature')
+    : Number(r.furthest_seconds) > 0 ? 'in_progress' : 'not_started'
+export const STATUS_LABEL: Record<TrainingStatus, string> = {
+  not_started: 'Not started', in_progress: 'In progress', needs_quiz: 'Watched - needs quiz', needs_signature: 'Needs signature',
+  needs_evaluation: 'Signed - needs hands-on evaluation', complete: 'Completed',
+}
+export const STATUS_TONE: Record<TrainingStatus, string> = {
+  complete: 'bg-green-100 text-green-800', needs_evaluation: 'bg-amber-100 text-amber-800', needs_signature: 'bg-amber-100 text-amber-800',
+  needs_quiz: 'bg-amber-100 text-amber-800', in_progress: 'bg-blue-100 text-blue-800', not_started: 'bg-gray-100 text-gray-600',
+}
 /** "11/30/2026" in Eastern time. */
 export const trainingDate = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString('en-US', { timeZone: 'America/New_York' }) : '')

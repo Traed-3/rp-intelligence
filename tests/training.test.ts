@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { TRAINING_VIDEOS, trainingVideosFor, nextFurthest, isWatchedThrough, trainingStatus, PROGRESS_SLACK, PROGRESS_RATE, END_SLACK } from '@/lib/training'
+import { TRAINING_QUIZZES, TRAINING_PRACTICALS, gradeQuiz } from '@/lib/training-quiz'
 
 describe('training sign-off', () => {
   const D = 453, t0 = 1_000_000_000_000
@@ -41,5 +42,31 @@ describe('training sign-off', () => {
     const hidden = TRAINING_VIDEOS.filter(v => v.review).map(v => v.slug)
     expect(trainingVideosFor('service_tech').some(v => hidden.includes(v.slug))).toBe(false)
     expect(trainingVideosFor('owner').length).toBe(TRAINING_VIDEOS.length)
+  })
+
+  it('a video with a quiz and a hands-on evaluation needs both', () => {
+    const v = { hasQuiz: true, hasPractical: true }
+    const base = { furthest_seconds: 100, watched_at: 'x', signed_at: null as string | null, quiz_passed_at: null as string | null, practical_at: null as string | null }
+    expect(trainingStatus(base, v)).toBe('needs_quiz')
+    expect(trainingStatus({ ...base, quiz_passed_at: 'x' }, v)).toBe('needs_signature')
+    expect(trainingStatus({ ...base, quiz_passed_at: 'x', signed_at: 'x' }, v)).toBe('needs_evaluation')
+    expect(trainingStatus({ ...base, quiz_passed_at: 'x', signed_at: 'x', practical_at: 'x' }, v)).toBe('complete')
+    expect(trainingStatus({ ...base, signed_at: 'x' })).toBe('complete')   // a video with neither
+  })
+  it('every quiz and evaluation matches a video that is flagged for it, and grading is right', () => {
+    for (const v of TRAINING_VIDEOS) {
+      expect(!!TRAINING_QUIZZES[v.slug]).toBe(!!v.hasQuiz)
+      expect(!!TRAINING_PRACTICALS[v.slug]).toBe(!!v.hasPractical)
+    }
+    for (const q of Object.values(TRAINING_QUIZZES)) {
+      expect(q.pass).toBeLessThanOrEqual(q.questions.length)
+      for (const x of q.questions) { expect(x.options.length).toBeGreaterThanOrEqual(3); expect(x.answer).toBeGreaterThanOrEqual(0); expect(x.answer).toBeLessThan(x.options.length) }
+      const right = q.questions.map(x => x.answer)
+      expect(gradeQuiz(q, right)).toMatchObject({ score: q.questions.length, passed: true, wrong: [] })
+      expect(gradeQuiz(q, right.map(a => (a + 1) % 3)).passed).toBe(false)
+      expect(gradeQuiz(q, 'junk').score).toBe(0)
+      const oneShort = right.map((a, i) => (i < q.questions.length - q.pass + 1 ? -1 : a))
+      expect(gradeQuiz(q, oneShort).passed).toBe(false)
+    }
   })
 })

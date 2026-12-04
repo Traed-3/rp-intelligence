@@ -3,7 +3,8 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { type TrainingRecord, trainingVideosFor, nextFurthest, isWatchedThrough, trainingStatement } from '@/lib/training'
+import { type TrainingRecord, TRAINING_VIDEOS, trainingVideosFor, isTrainingOffice, nextFurthest, isWatchedThrough, trainingStatement } from '@/lib/training'
+import { TRAINING_QUIZZES, TRAINING_PRACTICALS, gradeQuiz } from '@/lib/training-quiz'
 
 const TABLE = 'training_records'
 
@@ -57,6 +58,7 @@ export async function signTraining(slug: string, dataUrl: string): Promise<{ err
     if (!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(dataUrl) || dataUrl.length > 400_000) return { error: 'That signature did not come through. Clear it and sign again.' }
     const row = await load(admin, p.id, slug, video.version)
     if (!row?.watched_at) return { error: 'Watch the whole video first. The signature opens when it ends.' }
+    if (video.hasQuiz && !row.quiz_passed_at) return { error: 'Pass the quiz first. The signature opens when you pass.' }
     if (row.signed_at) return {}
     const now = new Date().toISOString()
     const { error } = await admin.from(TABLE).update({ signature: dataUrl, signed_name: p.full_name ?? p.email, person_name: p.full_name ?? p.email, statement: trainingStatement(video), signed_at: now, updated_at: now }).eq('id', row.id).is('signed_at', null)
@@ -65,5 +67,64 @@ export async function signTraining(slug: string, dataUrl: string): Promise<{ err
     return {}
   } catch (e) {
     return { error: e instanceof Error ? e.message : 'Could not save the signature' }
+  }
+}
+
+export type QuizResult = { error?: string; passed?: boolean; score?: number; total?: number; pass?: number; wrong?: number[] }
+
+/** Grade the quiz for a video. Only after the video has been watched through; it can be retaken until passed. */
+export async function submitTrainingQuiz(slug: string, answers: number[]): Promise<QuizResult> {
+  try {
+    const { admin, p, video } = await me(slug)
+    const quiz = TRAINING_QUIZZES[slug]
+    if (!video.hasQuiz || !quiz) return { error: 'This video has no quiz.' }
+    const row = await load(admin, p.id, slug, video.version)
+    if (!row?.watched_at) return { error: 'Watch the whole video first. The quiz opens when it ends.' }
+    if (row.quiz_passed_at) return { passed: true, score: row.quiz_score ?? quiz.questions.length, total: quiz.questions.length, pass: quiz.pass, wrong: [] }
+    if (!Array.isArray(answers) || answers.length !== quiz.questions.length || answers.some(a => !Number.isInteger(a))) return { error: 'Answer every question first.' }
+    const g = gradeQuiz(quiz, answers)
+    const now = new Date().toISOString()
+    const { error } = await admin.from(TABLE).update({ quiz_score: g.score, quiz_total: g.total, quiz_attempts: (row.quiz_attempts ?? 0) + 1, quiz_passed_at: g.passed ? now : null, updated_at: now }).eq('id', row.id)
+    if (error) return { error: error.message }
+    if (g.passed) { revalidatePath('/training'); revalidatePath(`/training/${slug}`); revalidatePath('/training/records') }
+    return { passed: g.passed, score: g.score, total: g.total, pass: quiz.pass, wrong: g.wrong }
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : 'Could not grade the quiz' }
+  }
+}
+
+/**
+ * The hands-on evaluation: someone in the office watched this person run the machine and signs that every line of
+ * the checklist was done right. Only after the person has signed for the video; nobody evaluates themself; a saved
+ * evaluation is never changed.
+ */
+export async function saveTrainingPractical(slug: string, profileId: string, input: { checked: boolean[]; machine: string; notes: string; signature: string }): Promise<{ error?: string }> {
+  try {
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return { error: 'Not signed in' }
+    const admin = createAdminClient()
+    const { data: ev } = await admin.from('profiles').select('id, company_id, role, full_name, email').eq('id', user.id).single()
+    if (!ev || !isTrainingOffice(ev.role)) return { error: 'Only the office can sign a hands-on evaluation.' }
+    if (ev.id === profileId) return { error: 'Someone else has to evaluate you.' }
+    const video = TRAINING_VIDEOS.find(v => v.slug === slug); const practical = TRAINING_PRACTICALS[slug]
+    if (!video?.hasPractical || !practical) return { error: 'This video has no hands-on evaluation.' }
+    if (!Array.isArray(input.checked) || input.checked.length !== practical.items.length || !input.checked.every(c => c === true)) return { error: 'Every line has to be checked to pass. If something was not done right, have the operator do it again.' }
+    if (!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(input.signature) || input.signature.length > 400_000) return { error: 'That signature did not come through. Clear it and sign again.' }
+    const machine = String(input.machine ?? '').trim().slice(0, 120)
+    if (!machine) return { error: 'Enter which machine it was done on.' }
+    const { data: row } = await admin.from(TABLE).select('id, signed_at, practical_at').eq('company_id', ev.company_id).eq('profile_id', profileId).eq('slug', slug).eq('version', video.version).maybeSingle()
+    if (!row?.signed_at) return { error: 'This person has to watch the video, pass the quiz and sign first.' }
+    if (row.practical_at) return {}
+    const now = new Date().toISOString()
+    const { error } = await admin.from(TABLE).update({
+      practical_at: now, practical_by: ev.id, practical_by_name: ev.full_name ?? ev.email, practical_signature: input.signature,
+      practical_machine: machine, practical_notes: String(input.notes ?? '').trim().slice(0, 2000) || null, practical_items: practical.items, updated_at: now,
+    }).eq('id', row.id).is('practical_at', null)
+    if (error) return { error: error.message }
+    revalidatePath('/training'); revalidatePath(`/training/${slug}`); revalidatePath('/training/records')
+    return {}
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : 'Could not save the evaluation' }
   }
 }
