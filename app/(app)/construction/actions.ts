@@ -1,5 +1,6 @@
 'use server'
 
+import { geocodeVendor } from '@/lib/vendor-lookup'
 import { hidesPricing } from '@/lib/role-access'
 import { createClient } from '@/lib/supabase/server'
 import { IS_DEMO } from '@/lib/demo'
@@ -440,15 +441,32 @@ export async function saveVendor(id: string | null, _state: ActionState, formDat
     account_number: str(formData.get('account_number')),
     notes:          str(formData.get('notes')),
     is_active:      formData.get('is_active') != null,
+    subtype:        str(formData.get('subtype')),
+    service_area:   str(formData.get('service_area')),
+    address:        str(formData.get('address')),
+    city:           str(formData.get('city')),
+    state:          str(formData.get('state'))?.toUpperCase() ?? null,
+    zip:            str(formData.get('zip')),
+  }
+  // Where the vendor is, for the Concrete Vendors lookup. Looked up again only when the address changed.
+  const where = { address: fields.address, city: fields.city, state: fields.state, zip: fields.zip }
+  let spot: { lat: number | null; lng: number | null } | null = null
+  if (id) {
+    const { data: was } = await admin.from('con_vendors').select('address, city, state, zip, lat').eq('id', id).eq('company_id', profile.company_id).maybeSingle()
+    const moved = !was || was.lat == null || (['address', 'city', 'state', 'zip'] as const).some(k => (was[k] ?? null) !== (where[k] ?? null))
+    if (moved) spot = (await geocodeVendor(where)) ?? { lat: null, lng: null }
+  } else {
+    spot = (await geocodeVendor(where)) ?? { lat: null, lng: null }
   }
   if (id) {
-    const { error } = await admin.from('con_vendors').update(fields).eq('id', id).eq('company_id', profile.company_id)
+    const { error } = await admin.from('con_vendors').update({ ...fields, ...(spot ?? {}) }).eq('id', id).eq('company_id', profile.company_id)
     if (error) return { error: error.message }
   } else {
-    const { error } = await admin.from('con_vendors').insert({ ...fields, company_id: profile.company_id })
+    const { error } = await admin.from('con_vendors').insert({ ...fields, ...(spot ?? {}), company_id: profile.company_id })
     if (error) return { error: error.message }
   }
   revalidatePath('/construction/vendors')
+  revalidatePath('/construction/concrete')
   redirect('/construction/vendors')
 }
 

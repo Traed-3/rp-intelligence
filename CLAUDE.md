@@ -1339,3 +1339,31 @@ the row to the lead, the team, econstruction and herself. "Create something in r
 - Not done: the Smartsheet workflow is still on (turn it off once Peggy has moved over); no history import (2,310 old rows);
   no link from a job page to its dispatches (`job_id` is filled when the site has exactly one open job); time off is only
   shown as a note from the schedule.
+
+---
+
+## CONCRETE VENDORS LOOKUP (added 2026-12-04)
+
+Trae, 12/4/26: "put a site and address in or put a site number in or just put a city in and it will pull up our concrete
+vendor in that area", then "backfill the info from old tickets ... old receipts".
+- Page `/construction/concrete?q=` (menu Construction -> Concrete Vendors, hub tile, link on Vendors). One box. The server
+  (`resolvePlace` in lib/vendor-lookup.ts) tries, in order: a site number on file (alone or at the front of what was typed;
+  `siteKey` reads "SU -1800 (80015635)", "su 1800", "Wawa 680", "0662"), a street address, then a town (the state comes
+  from our own sites in that town, so "Winchester" is VA). Address lookup = US Census geocoder, then OpenStreetMap leaning
+  toward VA / MD / WV; no API key. A site's point is saved on `con_sites.lat/lng` the first time it is looked up.
+- "In the area" = the vendor's plant OR a past pour with them within 50 miles, closest first; a vendor used within 25 miles
+  gets a green "Used N mi from here" tag. Sections: ready mix & mobile mix, concrete subs (always all of them: they travel),
+  concrete dump / recycling within 40 miles (vendors with category `disposal`). Miles are straight-line. No text typed =
+  every concrete vendor.
+- Data: `con_vendors` gained subtype, address, city, state, zip, lat, lng, service_area (edited on the vendor's own page;
+  `saveVendor` looks the point up again only when the address changed). `con_vendor_usage` = one row per time a vendor was
+  used or quoted on a job (site, date, what, amount, unit price); a summary starting "QUOTE" is shown but never counts as
+  "used". Migration supabase/migrations/concrete_vendor_lookup.sql, APPLIED 2026-12-04 via Supabase MCP.
+- Backfill 12/4/26: 45 usage rows from the Construction Receipts inbox (`billing_inbox_documents`), the old job-folder
+  receipts in `con_documents` (2020-2022), and the vendors' own notes. Vendors added from them: Chaney Fredericksburg,
+  Titan Dulles (Sterling), L. Reyes Concrete (the "RCC" receipts), Gull Corporation. A vendor only shows on this page when
+  its category is exactly `concrete` (or `disposal` for the dump list).
+- Vendor cost prices show to every Construction role (they are what we pay, not what we charge).
+- Not done: usage rows are not added automatically when a new concrete receipt comes in (add the row, or ask Claude to
+  backfill again); no button to add a usage row by hand; stone / gravel quarries (Luck Stone, Rockville Quarry, Stuart M.
+  Perry, Heidelberg) are not on the page.
