@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { TRAINING_VIDEOS, trainingVideosFor, nextFurthest, isWatchedThrough, trainingStatus, PROGRESS_SLACK, PROGRESS_RATE, END_SLACK } from '@/lib/training'
+import { TRAINING_VIDEOS, trainingVideosFor, nextFurthest, isWatchedThrough, trainingStatus, canEvaluateTraining, PROGRESS_SLACK, PROGRESS_RATE, END_SLACK } from '@/lib/training'
 import { TRAINING_QUIZZES, TRAINING_PRACTICALS, gradeQuiz } from '@/lib/training-quiz'
 
 describe('training sign-off', () => {
@@ -44,6 +44,13 @@ describe('training sign-off', () => {
     expect(trainingVideosFor('owner').length).toBe(TRAINING_VIDEOS.length)
   })
 
+  it('the office and switched-on foremen may sign a hands-on evaluation, nobody else', () => {
+    expect(canEvaluateTraining({ role: 'owner' })).toBe(true)
+    expect(canEvaluateTraining({ role: 'construction_tech', training_evaluator: true })).toBe(true)
+    expect(canEvaluateTraining({ role: 'construction_tech', training_evaluator: false })).toBe(false)
+    expect(canEvaluateTraining({ role: 'construction_tech' })).toBe(false)
+    expect(canEvaluateTraining(null)).toBe(false)
+  })
   it('a video with a quiz and a hands-on evaluation needs both', () => {
     const v = { hasQuiz: true, hasPractical: true }
     const base = { furthest_seconds: 100, watched_at: 'x', signed_at: null as string | null, quiz_passed_at: null as string | null, practical_at: null as string | null }

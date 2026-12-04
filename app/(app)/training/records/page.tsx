@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { TRAINING_VIDEOS, type TrainingRecord, isTrainingOffice, trainingStatus, trainingDate, clock, STATUS_LABEL, STATUS_TONE } from '@/lib/training'
 import { TitleIcon } from '@/components/ui/title-icon'
+import { EvaluatorToggle } from '@/components/training/evaluator-toggle'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,7 +21,7 @@ export default async function TrainingRecordsPage() {
   if (!me || !isTrainingOffice(me.role)) notFound()
 
   const [{ data: people }, { data: recs }] = await Promise.all([
-    admin.from('profiles').select('id, full_name, email, job_title, is_active').eq('company_id', me.company_id).order('full_name'),
+    admin.from('profiles').select('id, full_name, email, job_title, is_active, role, training_evaluator').eq('company_id', me.company_id).order('full_name'),
     admin.from('training_records').select('*').eq('company_id', me.company_id),
   ])
   const videos = TRAINING_VIDEOS
@@ -64,6 +65,7 @@ export default async function TrainingRecordsPage() {
                 <td className="px-4 py-3">
                   <p className="font-medium text-gray-900">{p.full_name ?? p.email}</p>
                   {p.job_title && <p className="text-xs text-gray-500">{p.job_title}</p>}
+                  {videos.some(v => v.hasPractical) && (isTrainingOffice(p.role) ? <p className="text-xs text-gray-400 mt-1.5">Office: can sign hands-on evaluations</p> : <EvaluatorToggle profileId={p.id} on={p.training_evaluator === true} />)}
                 </td>
                 {videos.map(v => {
                   const r = rec(p.id, v.slug, v.version); const st = trainingStatus(r, v)
