@@ -6,7 +6,8 @@ import { contentRules, contentGuard } from './company'
 import { getPrefs, dayStartIn, DEFAULT_TZ } from './prefs'
 import { knownSites, loadMessages, toRow, walkParts, bodyText, gmailFind, FIND_MAX, PLAIN_STAR, type IndexRow } from './sync'
 import { buildRaw, cleanRecipients, pricingGuard, type OutFile } from './mime'
-import { parseAddrs, decodeWords, splitAddrList, dropBlocks, senderConfirmed } from './parse'
+import { parseAddrs, decodeWords, splitAddrList, dropBlocks, senderConfirmed, AUTH_SERVERS } from './parse'
+import { isRelayBox } from './relay'
 import { takeAttachments, takePictures, dropAttachments, MAX_ATTACH } from './compose-ops'
 import { randomBytes } from 'crypto'
 import { draftCarry, draftId, getDraft } from './drafts'
@@ -240,17 +241,17 @@ export async function readMessage(who: Me, p: Record<string, string>) {
     const got = await Promise.all(want.map(f => gmail<{ data?: string }>(box.id, `messages/${id}/attachments/${f.attachmentId}`).catch(() => null)))
     want.forEach((f, i) => { const d = got[i]?.data; if (d) safe = safe!.split('cid:' + f.cid).join(`data:${f.type};base64,${b64url(d).toString('base64')}`) })
   }
-  const h = headerMap(m.payload)
+  const h = headerMap(m.payload)   // first of each name: the topmost Authentication-Results, added on arrival
   const snooze = snoozes.get(m.threadId)
-  const [thread] = await Promise.all([rest, saved])
+  const [thread, proton] = await Promise.all([rest, isRelayBox(box.id), saved])
   return {
     ...toItem({ ...row, star_kind: (kept?.star_kind as string | null) ?? null }), cc_addrs: row.cc_addrs, to_full: decodeWords(h['to'] ?? ''), cc_full: decodeWords(h['cc'] ?? ''),
     text: bodyText(plain, html).slice(0, 400_000), html: safe && safe.length < 3_000_000 ? safe : null,
     attachments: files.map((f, i) => ({ i, name: f.name, type: f.type, size: f.size, inline: f.inline })).filter(f => !f.inline || !safe),
     thread,
     done: !!done, hidden: isHidden(m.labelIds), ...(snooze ? { snooze } : {}),
-    // The receiving server confirmed the sender's domain: only then may "Always show pictures from" act (12/4/26).
-    sender_ok: senderConfirmed(h['authentication-results'], row.from_addr),
+    // The mailbox's own provider confirmed the sender's domain: only then may "Always show pictures from" act (12/4/26).
+    sender_ok: senderConfirmed(h['authentication-results'], row.from_addr, proton ? AUTH_SERVERS.proton : AUTH_SERVERS.gmail),
   }
 }
 

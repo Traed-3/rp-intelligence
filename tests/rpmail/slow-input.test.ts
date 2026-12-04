@@ -44,7 +44,7 @@ describe('mail that was received', () => {
     for (const h of [imgs, quotes, classes]) { htmlHasQuote(h); ownPictures(h); wantsRemotePictures(h); shownText(h, true) }
   })
   quick('a huge or bracket-packed Authentication-Results header', () => {
-    for (const h of ['mx; ' + 'dkim=pass header.d=x.com '.repeat(N / 20), 'mx; ' + '('.repeat(N) + 'dmarc=pass', 'mx;' + ';'.repeat(N * 2), 'mx; spf=pass smtp.mailfrom=' + 'a'.repeat(N)]) senderConfirmed(h, 'pat@vendor.com')
+    for (const h of ['mx; ' + 'dkim=pass header.d=x.com '.repeat(N / 20), 'mx; ' + '('.repeat(N) + 'dmarc=pass', 'mx; ' + '"'.repeat(N) + 'x', 'mx; ' + '(\\'.repeat(N / 2), 'mx;' + ';'.repeat(N * 2), 'mx; spf=pass smtp.mailfrom=' + 'a'.repeat(N)]) senderConfirmed(h, 'pat@vendor.com', ['mx'])
   })
   quick('plain text made to look like quoted mail over and over', () => {
     for (const t of ['\nOn '.repeat(N / 4), '\n' + ' '.repeat(N), '\n_'.repeat(N / 2), ('\nOn ' + 'x'.repeat(190)).repeat(N / 200), '\nFrom: x'.repeat(N / 8)]) splitPlainQuote(t)

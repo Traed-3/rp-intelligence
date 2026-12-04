@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseAddrs, findSite, findPo, isBulk, subjectKey, asksForSomething, senderConfirmed } from '@/lib/rpmail/parse'
+import { parseAddrs, findSite, findPo, isBulk, subjectKey, asksForSomething, senderConfirmed, AUTH_SERVERS } from '@/lib/rpmail/parse'
 import { headerMap } from '@/lib/rpmail/gmail'
 import { pricingGuard, cleanRecipients, buildRaw } from '@/lib/rpmail/mime'
 import { sanitizeHtml, groupThreads } from '@/lib/rpmail/mail-ops'
@@ -29,26 +29,44 @@ describe('reading headers', () => {
 })
 
 describe('was it really from that sender? (Always show pictures, 12/4/26)', () => {
-  const gm = 'mx.google.com; '
-  it('says yes only when the receiving server confirmed the From domain', () => {
-    expect(senderConfirmed(gm + 'dkim=pass header.i=@vendor.com header.s=s1 header.b=abc; spf=pass (google.com: domain of pat@vendor.com designates 1.2.3.4 as permitted sender) smtp.mailfrom=pat@vendor.com; dmarc=pass (p=NONE sp=NONE dis=NONE) header.from=vendor.com', 'pat@vendor.com')).toBe(true)
-    expect(senderConfirmed(gm + 'dmarc=pass (p=REJECT) header.from=vendor.com', 'Pat@Vendor.com')).toBe(true)
-    expect(senderConfirmed(gm + 'dkim=pass header.d=mail.vendor.com', 'pat@vendor.com')).toBe(true)      // signed by a part of their own domain
-    expect(senderConfirmed(gm + 'spf=pass smtp.mailfrom=bounce@em.vendor.com', 'pat@vendor.com')).toBe(true)
+  const gm = 'mx.google.com; ', G = AUTH_SERVERS.gmail, P = AUTH_SERVERS.proton
+  const ok = (h: string, from = 'pat@vendor.com', s: readonly string[] = G) => senderConfirmed(h, from, s)
+  it('says yes only when the mailbox\'s own provider confirmed the From domain', () => {
+    expect(ok(gm + 'dkim=pass header.i=@vendor.com header.s=s1 header.b=abc; spf=pass (google.com: domain of pat@vendor.com designates 1.2.3.4 as permitted sender) smtp.mailfrom=pat@vendor.com; dmarc=pass (p=NONE sp=NONE dis=NONE) header.from=vendor.com')).toBe(true)
+    expect(ok(gm + 'dmarc=pass (p=REJECT) header.from=vendor.com', 'Pat@Vendor.com')).toBe(true)
+    expect(ok(gm + 'dkim=pass header.d=mail.vendor.com')).toBe(true)      // signed by a part of their own domain
+    expect(ok(gm + 'spf=pass smtp.mailfrom=bounce@em.vendor.com')).toBe(true)
+    expect(ok(gm + 'dmarc=pass header.from="vendor.com"')).toBe(true)     // a quoted value
+    expect(ok('mail.protonmail.ch; dkim=pass (Good 2048 bit rsa-sha256 signature) header.d=vendor.com header.a=rsa-sha256', 'pat@vendor.com', P)).toBe(true)
   })
   it('says no to a fake: checks failed, or passed for someone else', () => {
-    expect(senderConfirmed(gm + 'dkim=fail header.i=@vendor.com; spf=softfail smtp.mailfrom=x@evil.io; dmarc=fail (p=NONE) header.from=vendor.com', 'pat@vendor.com')).toBe(false)
-    expect(senderConfirmed(gm + 'dkim=pass header.i=@evil.io; spf=pass smtp.mailfrom=x@evil.io; dmarc=fail header.from=vendor.com', 'pat@vendor.com')).toBe(false)
-    expect(senderConfirmed(gm + 'dkim=pass header.d=vendor.com.evil.io', 'pat@vendor.com')).toBe(false)   // only looks like their domain
-    expect(senderConfirmed(gm + 'dkim=pass header.d=notvendor.com', 'pat@vendor.com')).toBe(false)
-    expect(senderConfirmed('dmarc=pass header.from=vendor.com', 'pat@vendor.com')).toBe(false)             // no server named: not a real result
-    expect(senderConfirmed(gm + '(dmarc=pass header.from=vendor.com) none', 'pat@vendor.com')).toBe(false)  // a remark in brackets is not a result
-    expect(senderConfirmed(undefined, 'pat@vendor.com')).toBe(false)
-    expect(senderConfirmed(gm + 'dmarc=pass header.from=vendor.com', '')).toBe(false)
+    expect(ok(gm + 'dkim=fail header.i=@vendor.com; spf=softfail smtp.mailfrom=x@evil.io; dmarc=fail (p=NONE) header.from=vendor.com')).toBe(false)
+    expect(ok(gm + 'dkim=pass header.i=@evil.io; spf=pass smtp.mailfrom=x@evil.io; dmarc=fail header.from=vendor.com')).toBe(false)
+    expect(ok(gm + 'dkim=pass header.d=vendor.com.evil.io')).toBe(false)   // only looks like their domain
+    expect(ok(gm + 'dkim=pass header.d=notvendor.com')).toBe(false)
+    expect(ok(gm + 'dmarc=pass')).toBe(false)                              // DMARC must name the From domain itself
+    expect(ok(gm + 'dmarc=pass header.from=mail.vendor.com')).toBe(false)  // ...exactly
+    expect(ok(gm + 'spf=pass smtp.helo=vendor.com')).toBe(false)           // the server's greeting name proves nothing about From
+    expect(ok(gm + 'dkim=pass header.d=vendor.com!evil')).toBe(false)      // not a plain domain name
+    expect(ok(undefined as never)).toBe(false)
+    expect(ok(gm + 'dmarc=pass header.from=vendor.com', '')).toBe(false)
+  })
+  it('trusts only a header the mailbox\'s own provider wrote', () => {
+    expect(ok('dmarc=pass header.from=vendor.com')).toBe(false)                          // no server named
+    expect(ok('evil.io; dmarc=pass header.from=vendor.com')).toBe(false)                 // a server that is not Gmail
+    expect(ok('mail.protonmail.ch; dmarc=pass header.from=vendor.com')).toBe(false)      // Proton's name on a Gmail mailbox
+    expect(ok(gm + 'dmarc=pass header.from=vendor.com', 'pat@vendor.com', P)).toBe(false) // Gmail's name on a Proton mailbox
+  })
+  it('reads the header the way the standard does: quotes kept whole, comments dropped, broken headers refused', () => {
+    expect(ok(gm + '(dmarc=pass header.from=vendor.com) none')).toBe(false)                                  // a remark is not a result
+    expect(ok(gm + 'none (a (nested) remark; dmarc=pass header.from=vendor.com)')).toBe(false)                // nested remarks are remarks too
+    expect(ok(gm + 'spf=fail smtp.mailfrom="x@evil.io; dmarc=pass header.from=vendor.com"')).toBe(false)     // a ";" inside quotes does not start a result
+    expect(ok(gm + 'dkim=fail header.d="evil.io; dmarc=pass header.from=vendor.com')).toBe(false)            // a quote that never closes
+    expect(ok(gm + 'dkim=fail (unclosed remark; dmarc=pass header.from=vendor.com')).toBe(false)             // a remark that never closes
   })
   it('reads only the topmost Authentication-Results, the one the receiving server added above what the sender wrote', () => {
     const h = headerMap({ headers: [{ name: 'Authentication-Results', value: gm + 'dmarc=fail header.from=vendor.com' }, { name: 'From', value: 'pat@vendor.com' }, { name: 'Authentication-Results', value: gm + 'dmarc=pass header.from=vendor.com' }] } as never)
-    expect(senderConfirmed(h['authentication-results'], 'pat@vendor.com')).toBe(false)
+    expect(ok(h['authentication-results'])).toBe(false)
   })
 })
 
