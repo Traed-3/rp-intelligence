@@ -1337,6 +1337,9 @@ the row to the lead, the team, econstruction and herself. "Create something in r
   `con_dispatch_options` (kind equipment | tool | person; a label typed on a card is added to the list). Migration
   supabase/migrations/construction_crew_dispatch.sql, APPLIED 2026-12-04 via Supabase MCP. The lists were seeded from the
   Smartsheet's drop-downs; the two crews of 12/4/26 were loaded so the first Copy has something to copy.
+- Office guide: Technical Help -> "Crew Dispatch: sending the crews out" (slug `crew-dispatch` in lib/help.ts, PDF only). Source:
+  iCloud-free copy at ~/Documents/Claude/Claude - RPS Support Documents/Tech Guides/_source/crew-dispatch-guide.html; print it with
+  Chrome headless and re-run scripts/upload-help-files.mjs. It quotes button names: update it when one changes.
 - lib/crew-dispatch.ts is rules only (the client card imports it): do not import server code there.
 - 9/8 - 12/3/26 (77 cards) were loaded from the Smartsheet on 12/4/26 as already dispatched; older rows were not.
 - Not done: the Smartsheet workflow is still on (turn it off once Peggy has moved over);
