@@ -1379,3 +1379,5 @@ vendor in that area", then "backfill the info from old tickets ... old receipts"
 - Not done: usage rows are not added automatically when a new concrete receipt comes in (add the row, or ask Claude to
   backfill again); no button to add a usage row by hand; stone / gravel quarries (Luck Stone, Rockville Quarry, Stuart M.
   Perry, Heidelberg) are not on the page.
+
+- **Sales reps:** `con_vendor_reps` (vendor_id, name, title, territory, phone, email, note, sort) holds a vendor's reps, one row each. `components/construction/vendor-reps.tsx` shows them on the lookup card and the vendor page. No edit screen yet; rows are added with SQL.
