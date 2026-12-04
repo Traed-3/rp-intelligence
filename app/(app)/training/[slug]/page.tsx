@@ -7,6 +7,7 @@ import { roleMayVisit } from '@/lib/role-access'
 import { canUseFieldSurveys } from '@/lib/field-surveys'
 import { TRAINING_BUCKET, type TrainingRecord, trainingVideosFor, trainingStatement, trainingDate } from '@/lib/training'
 import { TrainingPlayer } from '@/components/training/training-player'
+import { quizForClient } from '@/lib/training-quiz'
 import { TitleIcon } from '@/components/ui/title-icon'
 
 export const dynamic = 'force-dynamic'
@@ -46,7 +47,7 @@ export default async function TrainingVideoPage({ params }: { params: Promise<{ 
         <div>
           <h1 className="rp-title"><TitleIcon icon={GraduationCap} tone="navy" />{item.title}</h1>
           <p className="text-sm text-gray-500 mt-0.5">{item.summary}</p>
-          <p className="text-xs text-gray-500 mt-1">{item.audience} · Video {item.video.length}{item.review ? ' · In review: only the office can see this one' : ''}</p>
+          <p className="text-xs text-gray-500 mt-1">{item.audience} · Video {item.video.length}{item.hasQuiz ? ' · Quiz' : ''}{item.hasPractical ? ' · Hands-on evaluation' : ''}{item.review ? ' · In review: only the office can see this one' : ''}</p>
         </div>
         <Link href="/training" className="text-sm text-gray-500 hover:text-gray-700">← Training</Link>
       </div>
@@ -54,6 +55,9 @@ export default async function TrainingVideoPage({ params }: { params: Promise<{ 
       {videoUrl ? (
         <TrainingPlayer slug={item.slug} src={videoUrl} poster={posterUrl ?? undefined} chapters={item.chapters} duration={item.video.seconds}
           startFurthest={Number(record?.furthest_seconds ?? 0)} startWatched={!!record?.watched_at} statement={trainingStatement(item)} signerName={me}
+          quiz={item.hasQuiz && !record?.quiz_passed_at ? quizForClient(item.slug) : null}
+          quizScore={record?.quiz_passed_at && record.quiz_total ? `${record.quiz_score} of ${record.quiz_total}` : null}
+          practical={item.hasPractical ? { done: record?.practical_at ? { by: record.practical_by_name ?? 'the office', date: trainingDate(record.practical_at), machine: record.practical_machine } : null } : null}
           signed={record?.signed_at ? { name: record.signed_name ?? me, date: trainingDate(record.signed_at), signature: record.signature, statement: record.statement ?? trainingStatement(item) } : null} />
       ) : (
         <div className="rp-card p-4 mb-4"><p className="text-sm text-gray-500">The video has not been loaded yet.</p></div>
