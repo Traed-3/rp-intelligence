@@ -929,6 +929,12 @@ is never changed from here). PER USER, NEVER PER ROLE.
   applies it in overview.ts to Needs you, For you / Your jobs, the mail on My Plate cards and the morning summary (also
   `ensureSummary`). The mailbox tiles, the mailbox's own Needs you view and access are unchanged; notifications keep `notify.off`. Times on the server go through `dayStartIn` /
   `inQuietHours` / `hourIn` with the person's `tz`. The page is /rpmail/settings (components/rpmail/rpmail-settings.tsx).
+  PICTURES (Trae, 12/4/26: "a setting that says always allow pictures from this sender but don't change it"): pictures from
+  the internet stay hidden by default (tracking). `pics_from` (sender addresses, lower case) = senders whose pictures always
+  show for THAT PERSON: "Always show pictures from <addr>" / "Stop showing them" under a message (`Pics` context in
+  rpmail-app.tsx flips the same switch as Show pictures), and Settings -> "Pictures in mail" (list, Remove, type one in).
+  Opening a message marks its conversation read (12/4/26); one click shows it right of the list (container query,
+  `@min-[520px]:`), double-click opens it in its own floating box (`PopBox`).
   Formatting (2026-11-23): the message box is components/rpmail/rich-editor.tsx (a contenteditable div driven by the browser's own editing
   commands; React is given NOTHING to draw inside it, the starting HTML is put in by hand once, or a re-draw wipes what is being typed).
   lib/rpmail/rich.ts `cleanRich` is the only thing that may fill the box or build outgoing HTML: it re-writes the HTML tag by tag into

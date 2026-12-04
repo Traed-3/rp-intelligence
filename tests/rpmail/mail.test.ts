@@ -313,6 +313,29 @@ describe('settings a person makes for themselves', () => {
     expect((await overview(me)).needs.map(n => n.id)).toContain(office)
   })
 
+  it('keeps the senders whose pictures always show, for this person only (Trae, 12/4/26)', async () => {
+    expect((await getPrefs(me)).pics_from).toEqual([])                         // nobody until the person picks someone
+    await setPrefs(me, { pics_from: [' Pat@Vendor.com ', 'pat@vendor.com', 'not-an-address', 42, 'x'.repeat(330) + '@a.com', 'news@shop.com'] })
+    expect((await getPrefs(me)).pics_from).toEqual(['pat@vendor.com', 'news@shop.com'])   // lower case, once each, real addresses only
+    await setPrefs(me, { undo_secs: 5 })                                       // saving something else keeps the list
+    expect((await getPrefs(me)).pics_from).toEqual(['pat@vendor.com', 'news@shop.com'])
+    const bob = addPerson(A, 'manager', 'Bob Manager', 'bob@gmail.com')
+    expect((await getPrefs({ id: bob.id })).pics_from).toEqual([])             // another person's screen is not changed
+    await setPrefs(me, { pics_from: ['news@shop.com'] })                       // Remove
+    expect((await getPrefs(me)).pics_from).toEqual(['news@shop.com'])
+  })
+
+  it('tells the page whether Gmail confirmed the sender, so a fake from a trusted address keeps its pictures hidden', async () => {
+    const real = world.gmail.add('ann@gmail.com', { from: 'Shop News <news@shop.com>', subject: 'Real', body: 'x', html: '<img src="https://shop.com/a.png">',
+      headers: { 'Authentication-Results': 'mx.google.com; dkim=pass header.i=@shop.com; spf=pass smtp.mailfrom=news@shop.com; dmarc=pass (p=REJECT) header.from=shop.com' } }).id
+    const fake = world.gmail.add('ann@gmail.com', { from: 'Shop News <news@shop.com>', subject: 'Fake', body: 'x', html: '<img src="https://evil.io/track.png">',
+      headers: { 'Authentication-Results': 'mx.google.com; spf=pass smtp.mailfrom=x@evil.io; dmarc=fail (p=NONE) header.from=shop.com' } }).id
+    await syncMailbox(await mailboxFor(me, box))
+    expect((await readMessage(me, { mailbox: box, id: real })).sender_ok).toBe(true)
+    expect((await readMessage(me, { mailbox: box, id: fake })).sender_ok).toBe(false)
+    expect((await readMessage(me, { mailbox: box, id: m1 })).sender_ok).toBe(false)   // no result at all: not confirmed
+  })
+
   it('counts the days of a date filter by the person\'s own clock', async () => {
     const late = world.gmail.add('ann@gmail.com', { from: 'pat@vendor.com', subject: 'Late night', date: Date.parse('2026-11-12T06:00:00Z') }).id   // 1 AM Eastern on the 12th, 10 PM Pacific on the 11th
     await syncMailbox(await mailboxFor(me, box))

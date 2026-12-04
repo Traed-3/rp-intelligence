@@ -70,6 +70,8 @@ export function RpmailSettings() {
 
       <ListBoxes boxes={st.boxes} off={p.lists_off ?? []} save={(next, msg) => save({ lists_off: next }, msg)} />
 
+      <PicsFrom list={p.pics_from ?? []} save={(next, msg) => save({ pics_from: next }, msg)} />
+
       <Card title="Sending">
         <label className="flex flex-wrap items-center gap-2">Time to change your mind after pressing Send
           <select className="rp-input !w-auto" value={p.undo_secs ?? 10} onChange={e => void save({ undo_secs: Number(e.target.value) })}>
@@ -180,6 +182,35 @@ function Groups({ start, save }: { start: Group[]; save: (g: { name: string; add
         {dirty && <button className={btn('default')} onClick={() => void save(rows)}>Save groups</button>}
         {dirty && <span className="text-xs text-muted-foreground">Not saved yet. A group needs a name and at least one address that looks right; anything else is left out.</span>}
       </div>
+    </Card>
+  )
+}
+
+/** Senders whose pictures from the internet always show for this person (Trae, 12/4/26). Pictures stay hidden for
+ *  everyone else, so a sender cannot tell when or where a message was opened. Added from under a message
+ *  ("Always show pictures from ...") or typed here; Remove hides them again. */
+function PicsFrom({ list, save }: { list: string[]; save: (next: string[], msg: string) => Promise<void> }) {
+  const [add, setAdd] = useState('')
+  const [busy, setBusy] = useState(false)
+  const run = async (next: string[], msg: string) => { setBusy(true); await save(next, msg); setBusy(false) }
+  const typed = add.trim().toLowerCase()
+  return (
+    <Card title="Pictures in mail" hint="Pictures from the internet (logos, newsletter pictures) stay hidden until you press Show pictures under a message, so a sender cannot tell when or where you opened their mail. Pictures attached to a message always show. Pictures from the senders below always show too, on mail the receiving server confirmed as really from them (a fake using their address stays hidden).">
+      {!list.length && <p className="text-muted-foreground">No senders yet. Under a message with hidden pictures, press <strong className="text-foreground">Always show pictures from</strong> that sender.</p>}
+      {list.length > 0 && (
+        <ul className="divide-y divide-hairline rounded-md border border-border">
+          {list.map(a => (
+            <li key={a} className="flex items-center gap-2 px-3 py-1.5">
+              <span className="min-w-0 flex-1 truncate font-mono text-xs text-foreground">{a}</span>
+              <button className={btn('ghost', 'xs')} disabled={busy} onClick={() => void run(list.filter(x => x !== a), `Pictures from ${a} are hidden again.`)}>Remove</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form className="flex flex-wrap gap-2" onSubmit={e => { e.preventDefault(); if (typed) void run([...new Set([...list, typed])], `Pictures from ${typed} will always show.`).then(() => setAdd('')) }}>
+        <input className="rp-input !w-72" type="email" maxLength={320} placeholder="sender@example.com" aria-label="Always show pictures from this address" value={add} onChange={e => setAdd(e.target.value)} />
+        <button className={btn()} type="submit" disabled={busy || !typed}>Add</button>
+      </form>
     </Card>
   )
 }

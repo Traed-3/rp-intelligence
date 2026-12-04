@@ -28,9 +28,12 @@ import { setMailOpen, readOpenParam, MAIL_EVENT, type MailAsk } from '@/lib/assi
 
 export type Notify = { on: boolean; what: 'needs' | 'people' | 'all'; quiet_from: string; quiet_to: string; off: string[] }
 export type Group = { name: string; addrs: string[] }
-export type Prefs = { hidden: string[]; order: string[]; undo_secs?: number; notify?: Notify; sender_name?: string; default_from?: string; start?: string; density?: 'comfortable' | 'compact'; tz?: string; groups?: Group[]; lists_off?: string[] }
+export type Prefs = { hidden: string[]; order: string[]; undo_secs?: number; notify?: Notify; sender_name?: string; default_from?: string; start?: string; density?: 'comfortable' | 'compact'; tz?: string; groups?: Group[]; lists_off?: string[]; pics_from?: string[] }
 /** Lists drawn tighter (one line less per message) when the person chose Compact in Settings. */
 const Compact = createContext(false)
+/** Senders whose pictures from the internet always show for this person (Settings, or "Always show pictures from" under
+ *  a message). Everyone else's stay hidden until Show pictures is pressed. */
+const Pics = createContext<{ on: (addr: string) => boolean; set: (addr: string, on: boolean) => void }>({ on: () => false, set: () => {} })
 /** True inside the mail window (/mail): sign-ins come back to it, and links to the rest of RP Intelligence open in the main window. */
 const Win = createContext(false)
 const connectHref = (id: string, win: boolean) => `/api/rpmail/connect?mailbox=${id}${win ? '&back=mail' : ''}`
@@ -41,6 +44,8 @@ type Summary = { day: string; created: number; data: { since: number; boxes: { i
 type Move = { id: number; mailbox_id: string; subject: string; from_place: string; to_place: string; undone: boolean; created_at: number }
 type Overview = { prefs?: Prefs; boxes: BoxInfo[]; needs: Item[]; foryou: Item[]; plate: { items: PlateItem[]; error: string | null }; summary: Summary | null; moves: Move[]; now: number }
 type Full = Item & { cc_addrs: string; to_full: string; cc_full: string; text: string; html: string | null; done: boolean; hidden: boolean
+  /** The receiving mail server confirmed it really comes from the sender's domain (only then may "Always show pictures" act). */
+  sender_ok?: boolean
   attachments: { i: number; name: string; type: string; size: number; inline: boolean }[]
   thread: ThreadItem[] }
 type Toast = { text: string; undo?: () => void } | null
@@ -530,6 +535,21 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
     await api('prefs', next)
   }), [act])
 
+  // "Always show pictures from this sender": this person's own list, nothing changes for anyone else.
+  const picsFrom = st?.prefs?.pics_from
+  const pics = useMemo(() => {
+    const list = picsFrom ?? []
+    return {
+      on: (addr: string) => !!addr && list.includes(addr.trim().toLowerCase()),
+      set: (addr: string, on: boolean) => {
+        const a = addr.trim().toLowerCase()
+        if (!a) return
+        void savePrefs({ pics_from: on ? [...new Set([...list, a])] : list.filter(x => x !== a) })
+        say(on ? `Pictures from ${a} will always show. Settings lists the senders you picked.` : `Pictures from ${a} are hidden again until you press Show pictures.`)
+      },
+    }
+  }, [picsFrom, savePrefs, say])
+
   // Mailboxes in the order this person chose (ones they have not placed keep their usual spot at the end).
   const boxes = useMemo(() => {
     const order = st?.prefs?.order ?? [], all = st?.boxes ?? []
@@ -839,6 +859,7 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
 
   return (
     <Win.Provider value={windowed}>
+    <Pics.Provider value={pics}>
     <Compact.Provider value={st.prefs?.density === 'compact'}>
     {windowed ? (
       <div className="flex h-dvh w-full overflow-hidden" onClick={closeMenus}>
@@ -874,6 +895,7 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
       </div>
     )}
     </Compact.Provider>
+    </Pics.Provider>
     </Win.Provider>
   )
 }
@@ -1707,7 +1729,13 @@ function Reader({ m, close, actions, labels, canEdit, makeLabel, makeRule, canSe
 
 /** One message, open: who and when, its own Reply / Forward / Print, attachments, and the text in its locked frame. */
 function MessageCard({ f, many, fold, canSend, actions }: { f: Full; many: boolean; fold: () => void; canSend: boolean; actions: Actions }) {
-  const [imgs, setImgs] = useState(false)       // pictures from the internet stay hidden until asked for, per message
+  const [shown, setImgs] = useState(false)      // pictures from the internet stay hidden until asked for, per message
+  const pics = useContext(Pics)
+  // ...unless this person chose to always see this sender's pictures. Anyone can type any From address, so that only acts
+  // on mail the receiving server confirmed as really coming from the sender's domain (security review, 12/4/26).
+  const listed = pics.on(f.from_addr)
+  const always = listed && !!f.sender_ok
+  const imgs = shown || always
   const [quoted, setQuoted] = useState(false)   // the mail a reply was answering stays folded: it is already in the stack above
   const [tall, setTall] = useState(false)
   const [zip, setZip] = useState('')
@@ -1770,7 +1798,23 @@ function MessageCard({ f, many, fold, canSend, actions }: { f: Full; many: boole
           {zip && <span className="self-center text-xs text-muted-foreground" role="status">{zip}</span>}
         </div>
       )}
-      {hasRemote && !imgs && <div className="px-4 py-1.5 border-t border-hairline text-xs text-muted-foreground flex items-center gap-2"><ImageIcon className="size-3.5" />Pictures from the internet are hidden. <button className="underline" onClick={() => setImgs(true)}>Show pictures</button></div>}
+      {hasRemote && (
+        <div className="px-4 py-1.5 border-t border-hairline text-xs text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1">
+          <ImageIcon className="size-3.5" />
+          {always
+            ? <>Pictures from {f.from_addr} always show. <button className="underline" onClick={() => pics.set(f.from_addr, false)}>Stop showing them</button></>
+            : listed
+              // On the list, but this message could not be confirmed as theirs: it may be a fake using their address.
+              ? <>
+                  {!imgs && <>Pictures are hidden: this message could not be confirmed as really coming from {f.from_addr}. <button className="underline" onClick={() => setImgs(true)}>Show pictures</button></>}
+                  <button className="underline" onClick={() => pics.set(f.from_addr, false)}>Stop always showing their pictures</button>
+                </>
+              : <>
+                  {!imgs && <>Pictures from the internet are hidden. <button className="underline" onClick={() => setImgs(true)}>Show pictures</button></>}
+                  {f.from_addr && f.sender_ok && <button className="underline" onClick={() => pics.set(f.from_addr, true)} title="Their pictures show by themselves from now on, on mail confirmed as really from them. Settings lists the senders you picked.">Always show pictures from {f.from_addr}</button>}
+                </>}
+        </div>
+      )}
       {f.html
         ? <iframe title={'Message from ' + f.from_name} sandbox="allow-popups allow-popups-to-escape-sandbox" srcDoc={doc} style={{ height: frame.px }} className="w-full resize-y border-t border-hairline bg-white" />
         : <pre className="px-4 py-3 border-t border-hairline whitespace-pre-wrap break-words text-sm text-foreground font-sans">{(hiding && split ? split.top : f.text) || '(no text)'}</pre>}

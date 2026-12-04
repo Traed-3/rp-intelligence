@@ -148,3 +148,65 @@ export function isBulk(headers: Record<string, string>, fromAddr: string): boole
 }
 
 export const splitAddrList = (s: string | null | undefined) => (s || '').split(/[,;]/).map(a => a.trim()).filter(Boolean)
+
+/** The name each provider's receiving servers put at the start of the Authentication-Results header they add (checked on
+ *  real mail 12/4/26: Gmail and Google Workspace "mx.google.com", Proton "mail.protonmail.ch"). */
+export const AUTH_SERVERS = { gmail: ['mx.google.com'], proton: ['mail.protonmail.ch'] } as const
+
+/** A domain name: two or more labels of letters, digits and inner hyphens, at most 253 characters. */
+function asDomain(v: string): string {
+  const d = v.replace(/^[^@]*@/, '').toLowerCase()
+  if (!d || d.length > 253) return ''
+  const labels = d.split('.')
+  return labels.length >= 2 && labels.every(l => /^[a-z0-9-]{1,63}$/.test(l) && !l.startsWith('-') && !l.endsWith('-')) ? d : ''
+}
+
+/** Authentication-Results split the way RFC 8601 reads it: parts at each ";", words at spaces, "quoted strings" kept whole
+ *  (even with ";" or spaces inside), (comments) dropped, nested ones too. Null when a quote or comment never closes. One pass. */
+function authParts(s: string): string[][] | null {
+  const parts: string[][] = [[]]
+  let tok = '', depth = 0, quoted = false
+  const push = () => { if (tok) { parts[parts.length - 1].push(tok); tok = '' } }
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i]
+    if (quoted) { if (c === '\\' && i + 1 < s.length) tok += s[++i]; else if (c === '"') quoted = false; else tok += c; continue }
+    if (depth) { if (c === '\\') i++; else if (c === '(') depth++; else if (c === ')') depth--; continue }
+    if (c === '"') quoted = true
+    else if (c === '(') { push(); depth = 1 }
+    else if (c === ';') { push(); parts.push([]) }
+    else if (c === ' ' || c === '\t' || c === '\r' || c === '\n') push()
+    else tok += c
+  }
+  if (quoted || depth) return null
+  push()
+  return parts
+}
+
+/**
+ * Did the mail server that received this message confirm it really comes from the domain in its From address? Anyone can
+ * type any From address, so "Always show pictures from <sender>" (12/4/26) only acts on mail that passed this check; a
+ * forged message from a trusted address keeps its pictures hidden.
+ *
+ * `results` is the TOPMOST Authentication-Results header only (Gmail or Proton adds it on arrival above everything the
+ * sender wrote), and it counts only when it names one of `servers`, the mailbox's own provider: a header the sender wrote
+ * in, on mail the provider added none to, does not. Then yes when DMARC passed with header.from exactly the From domain,
+ * or DKIM (header.d / header.i) or SPF (smtp.mailfrom) passed for the From domain, a domain inside it, or the domain it is
+ * inside. Every value must be a plain domain name. Anything else, a broken header, or none at all, is no.
+ */
+export function senderConfirmed(results: string | null | undefined, fromAddr: string, servers: readonly string[]): boolean {
+  const from = fromAddr.includes('@') ? asDomain(fromAddr.trim().replace(/>$/, '')) : ''
+  if (!results || !from) return false
+  const parts = authParts(results.slice(0, 6000))
+  if (!parts || !servers.includes((parts[0][0] ?? '').toLowerCase())) return false
+  const aligned = (v: string) => { const d = asDomain(v); return !!d && (d === from || from.endsWith('.' + d) || d.endsWith('.' + from)) }
+  for (const words of parts.slice(1)) {
+    const [head, result] = (words[0] ?? '').toLowerCase().split('=')
+    if (result !== 'pass') continue
+    const method = head.split('/')[0]
+    const prop = (k: string) => words.slice(1).find(w => w.toLowerCase().startsWith(k + '='))?.slice(k.length + 1) ?? ''
+    if (method === 'dmarc' && asDomain(prop('header.from')) === from) return true
+    if (method === 'dkim' && (aligned(prop('header.d')) || aligned(prop('header.i')))) return true
+    if (method === 'spf' && aligned(prop('smtp.mailfrom'))) return true
+  }
+  return false
+}

@@ -25,7 +25,9 @@ const PARTS: Part[] = [
     <>Click a message and the whole conversation shows on the right of the list, oldest at the top. The newest messages are open; the rest are one line each. Press a line to open it. (On a phone, or a narrow window, it takes the place of the list; <b>Back to the list</b> goes back.)</>,
     <>Double-click a message to open it in its own box over the page as well. Drag the box by its top bar, pull its bottom-right corner to make it bigger, and press <b>X</b> or Esc to close it. Several can be open at once.</>,
     <>Opening a message marks the whole conversation read, as in Gmail. Press <b>Mark unread</b> to keep it bold. In a shared mailbox, read or unread shows the same for everyone.</>,
-    <>Pictures from the internet are hidden until you press <b>Show pictures</b>. Under a reply, the mail it answered is folded away: press <b>Show the quoted mail</b> to see it.</>,
+    <>Pictures from the internet (logos, newsletter pictures) are hidden until you press <b>Show pictures</b>, so a sender cannot tell when or where you opened their mail. Pictures attached to a message always show.</>,
+    <>To always see one sender&rsquo;s pictures, press <b>Always show pictures from</b> that sender under their message. Their pictures show by themselves from then on, for you only, on mail Gmail (or Proton) confirmed as really from them; a fake using their address stays hidden. <b>Stop showing them</b> (under the message) or <b>Remove</b> in Settings, <b>Pictures in mail</b>, hides them again.</>,
+    <>Under a reply, the mail it answered is folded away: press <b>Show the quoted mail</b> to see it.</>,
   ] },
   { id: 'window', title: 'RPMail in its own window', steps: [
     <>Press <b>RPMail</b> in the menu on the left. Mail opens in a window of its own, so it stays open while you use the rest of RP Intelligence.</>,
@@ -74,6 +76,7 @@ const PARTS: Part[] = [
     <>For a signature with a logo and layout, copy it from Proton or Gmail settings and paste it in the box under <b>Designed signature</b>. It goes under every message from that mailbox; each message has a tick to leave it off.</>,
     <>Pick your time zone, the page RPMail opens on, compact lists, and address groups (a name for several people you email together).</>,
     <>Under <b>Mailboxes in my lists</b>, choose which mailboxes count toward your Needs you, Your jobs, the mail on your My Plate cards, and your morning summary.</>,
+    <>Under <b>Pictures in mail</b>, see the senders whose pictures always show for you, remove one, or type in another address.</>,
   ] },
   { id: 'phone', title: 'Notifications and your phone', steps: [
     <>Press <b>Notifications</b> at the top of RPMail to get a notice when new mail arrives. Pick which mailboxes, what kind of mail, and quiet hours.</>,

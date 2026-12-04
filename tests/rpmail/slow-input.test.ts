@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { cleanRich, keptWording, withoutEnding } from '@/lib/rpmail/rich'
 import { sanitizeHtml } from '@/lib/rpmail/mail-ops'
-import { htmlToText, dropBlocks } from '@/lib/rpmail/parse'
+import { htmlToText, dropBlocks, senderConfirmed } from '@/lib/rpmail/parse'
 import { htmlHasQuote, shownText, ownPictures, wantsRemotePictures, splitPlainQuote } from '@/lib/rpmail/thread-view'
 
 // Input built to waste time. Anyone can send mail to a mailbox, and anyone signed in can post a message to be sent,
@@ -42,6 +42,9 @@ describe('mail that was received', () => {
   quick('a flood of half-written pictures and quotes for the reader', () => {
     const imgs = '<img alt="x" '.repeat(N / 13), quotes = '<blockquote data-x="y" '.repeat(N / 23), classes = 'class="a b c '.repeat(N / 13)
     for (const h of [imgs, quotes, classes]) { htmlHasQuote(h); ownPictures(h); wantsRemotePictures(h); shownText(h, true) }
+  })
+  quick('a huge or bracket-packed Authentication-Results header', () => {
+    for (const h of ['mx; ' + 'dkim=pass header.d=x.com '.repeat(N / 20), 'mx; ' + '('.repeat(N) + 'dmarc=pass', 'mx; ' + '"'.repeat(N) + 'x', 'mx; ' + '(\\'.repeat(N / 2), 'mx;' + ';'.repeat(N * 2), 'mx; spf=pass smtp.mailfrom=' + 'a'.repeat(N)]) senderConfirmed(h, 'pat@vendor.com', ['mx'])
   })
   quick('plain text made to look like quoted mail over and over', () => {
     for (const t of ['\nOn '.repeat(N / 4), '\n' + ' '.repeat(N), '\n_'.repeat(N / 2), ('\nOn ' + 'x'.repeat(190)).repeat(N / 200), '\nFrom: x'.repeat(N / 8)]) splitPlainQuote(t)

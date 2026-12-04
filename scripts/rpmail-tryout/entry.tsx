@@ -57,7 +57,7 @@ const box = () => ({ id: BOX, name: 'Ann', address: ME, kind: 'personal', crew_r
 const OFFICE = '22222222-2222-4222-8222-222222222222'
 const office = () => ({ ...box(), id: OFFICE, name: 'Office', address: 'office@example.com', kind: 'shared', inbox: 4, unread: 1, signature: '', signature_html: null, can_delete: false })
 // Add ?off=1 to the address to start with the Office mailbox left out of the lists (to see the dashboard's note).
-const prefs: Record<string, unknown> = { hidden: [], order: [], undo_secs: 0, lists_off: location.search.includes('off=1') ? [OFFICE] : [] }
+const prefs: Record<string, unknown> = { hidden: [], order: [], undo_secs: 0, lists_off: location.search.includes('off=1') ? [OFFICE] : [], pics_from: location.search.includes('pics=1') ? ['newsletter@shop.com'] : [] }
 const state = () => ({ enabled: true, name: 'Ann Owner', role: 'owner', googleReady: true, personalAddress: ME, loginEmail: ME, boxes: [box(), office()], note: null, prefs })
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } })
 
@@ -111,7 +111,7 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const m = msgs.find(x => x.id === q.get('id'))
     if (!m) return json({ error: 'That message is no longer in Gmail.' }, 400)
     if (m.id === 'b3') return json({ error: 'Gmail is busy with this mailbox right now. Try again in a moment.' }, 429)
-    return json({ ...item(m), cc_addrs: '', to_full: m.to, cc_full: '', text: m.text, html: m.html ?? null, done: false, hidden: false,
+    return json({ ...item(m), cc_addrs: '', to_full: m.to, cc_full: '', text: m.text, html: m.html ?? null, done: false, hidden: false, sender_ok: !location.search.includes('forged=1'),
       attachments: (m.files ?? []).map((f, i) => ({ i, name: f.name, type: 'application/pdf', size: f.size, inline: false })),
       thread: msgs.filter(x => x.t === m.t && x.id !== m.id).sort((a, b) => a.date - b.date).map(x => { const i = item(x); return { id: i.id, date: i.date, from_name: i.from_name, from_addr: i.from_addr, to_addrs: i.to_addrs, snippet: i.snippet, unread: i.unread, sent: i.sent } }) })
   }
