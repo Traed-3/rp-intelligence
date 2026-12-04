@@ -70,10 +70,34 @@ export async function sendDispatch(admin: Admin, d: Dispatch, sender: { id: stri
 
   const mails = new Set<string>()
   for (const p of people) if (p.email) mails.add(p.email.toLowerCase())
-  mails.add(DISPATCH_COPY_TO)
-  if (sender.email) mails.add(sender.email.toLowerCase())
+  // The Construction Department mailbox is NOT copied on each card: it gets one email for the whole day (sendDayCopy).
+  mails.delete(DISPATCH_COPY_TO)
+  if (sender.email && sender.email.toLowerCase() !== DISPATCH_COPY_TO) mails.add(sender.email.toLowerCase())
   for (const to of mails) {
     await sendAlertEmail({ to, subject: title, title, messageHtml, link: MY_DISPATCH_LINK }).catch(() => {})
   }
   return { told: people.length }
+}
+
+/**
+ * The Construction Department mailbox's copy: ONE email per dispatch day (Trae, 12/4/26), listing every crew card of that
+ * day. It goes with the first dispatch of the day; later cards and re-sends that day do not email it again. The row in
+ * con_dispatch_day_copies is the claim, so two presses at once still send one email.
+ */
+export async function sendDayCopy(admin: Admin, companyId: string, date: string): Promise<boolean> {
+  const { data: claimed } = await admin.from('con_dispatch_day_copies').upsert({ company_id: companyId, dispatch_date: date }, { onConflict: 'company_id,dispatch_date', ignoreDuplicates: true }).select('dispatch_date')
+  if (!claimed?.length) return false
+
+  const { data: rows } = await admin.from('con_dispatches').select('*').eq('company_id', companyId).eq('dispatch_date', date).order('sort_order').order('created_at')
+  const cards = (rows ?? []) as Dispatch[]
+  if (!cards.length) {
+    await admin.from('con_dispatch_day_copies').delete().eq('company_id', companyId).eq('dispatch_date', date)   // nothing to send: give the day back
+    return false
+  }
+  const addresses = await loadSiteAddresses(admin, companyId, cards.map(c => c.site_number))
+  const head = (c: Dispatch) => `<h3 style="margin:22px 0 6px;font-size:16px;color:#111827">${escapeHtml(c.site_number || 'Assignment')}${c.dispatched_at ? '' : ' <span style="font-weight:400;color:#b45309">(not dispatched yet)</span>'}</h3>`
+  const messageHtml = cards.map(c => head(c) + dispatchEmailHtml(c, addresses.get(siteKey(c.site_number)))).join('') as SafeHtml
+  const title = `Crew dispatch for ${fmtDispatchDay(date)}: ${cards.length} ${cards.length === 1 ? 'crew' : 'crews'}`
+  await sendAlertEmail({ to: DISPATCH_COPY_TO, subject: title, title, messageHtml, link: `/construction/dispatch?date=${date}` }).catch(() => {})
+  return true
 }
