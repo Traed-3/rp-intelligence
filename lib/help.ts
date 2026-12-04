@@ -37,6 +37,21 @@ export const HELP_GUIDES: HelpGuide[] = [
       'Ticket → const.inv.rp@gmail.com, subject SITE# HOURS (xCREW). Receipt → const.receipt.rp@gmail.com, subject AMOUNT CODE TRUCK-or-SITE WHAT.',
     ],
   },
+  {
+    slug: 'crew-dispatch',
+    title: 'Crew Dispatch: sending the crews out',
+    summary: 'For the office: set up each crew for the day, dispatch them, and what the crew sees. Printable guide.',
+    audience: 'Construction office',
+    pdf: { path: 'crew-dispatch/guide.pdf', filename: 'RPS - Crew Dispatch (Office Guide).pdf', pages: 2 },
+    recap: [
+      'Construction → Crew Dispatch. The page opens on today; use the arrows or the date box for another day.',
+      "An empty day offers Copy the last day's crews. They come over as drafts; nothing is sent yet.",
+      'Fix each card: site, shop spot time, lead, team, trucks, tools, instructions, goals.',
+      'Save and dispatch tells that crew. Dispatch all sends every card that has not gone out or that changed.',
+      'The crew gets an alert and an email, and sees it under My Dispatch on their phone. The Construction Department mailbox gets one email per day, with the first dispatch.',
+      'Changed a card after it went out? Press Save and send again, or the crew still has the old one.',
+    ],
+  },
 ]
 
 /** The one guide that is a working page instead of a video: app/(app)/help/home-screen. Shown first on /help. */
