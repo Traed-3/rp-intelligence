@@ -55,7 +55,7 @@ export function RpmailSettings() {
       {err && <p className="rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">{err}</p>}
       {note && <p className="rounded-md border border-success/30 bg-success-soft px-3 py-2 text-sm text-success" role="status">{note}</p>}
 
-      <Card title="Your name on mail you send" hint={`This is the name people see next to your address. Leave it empty to use your RP Intelligence name (${st.name || 'not set'}).`}>
+      <Card title="Your name on mail you send" hint={`This is the name people see next to your address. Leave it empty to use your RP Intelligence name (${st.name || 'not set'}). Company mailboxes, like Construction Dept, always send under their own name instead.`}>
         <form className="flex flex-wrap gap-2" onSubmit={e => { e.preventDefault(); void save({ sender_name: shownName }, 'Name saved. It is used from your next message.').then(() => setName(null)) }}>
           <input className="rp-input !w-72" maxLength={60} placeholder={st.name} aria-label="Your name on mail you send" value={shownName} onChange={e => setName(e.target.value)} />
           <button className={btn('default')} type="submit">Save</button>

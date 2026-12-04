@@ -15,6 +15,8 @@ export type Mailbox = {
   crew_reads: boolean; token_secret_id: string | null; scope: string | null; connected_at: string | null
   history_id: string | null; sync: SyncState; last_sync_at: string | null; last_error: string | null
   failing_since: string | null; notify_mark: string | null
+  /** The name mail from here goes out under (a company mailbox). Empty: the sender's own name. */
+  send_name?: string | null
   /** What THIS person may do here beyond reading. Only set when the mailbox was fetched for a person (mailboxFor / myMailboxes). */
   can_send?: boolean; can_delete?: boolean
 }
@@ -66,7 +68,7 @@ export async function requireMe(): Promise<Me> {
   return m
 }
 
-export const BOX_COLS = 'id, company_id, address, name, kind, owner_id, crew_reads, token_secret_id, scope, connected_at, history_id, sync, last_sync_at, last_error, failing_since, notify_mark'
+export const BOX_COLS = 'id, company_id, address, name, kind, owner_id, crew_reads, token_secret_id, scope, connected_at, history_id, sync, last_sync_at, last_error, failing_since, notify_mark, send_name'
 
 /** The mailboxes this person may open: their own first, then shared ones by name. */
 export async function myMailboxes(who: Pick<Me, 'id' | 'company_id' | 'role'>): Promise<Mailbox[]> {
