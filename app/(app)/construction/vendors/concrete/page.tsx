@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { requireConstruction } from '@/lib/construction-guard'
 import { resolvePlace, milesBetween, type Place } from '@/lib/vendor-lookup'
 import { Search, MapPin, Phone, Mail } from 'lucide-react'
+import { VendorReps, type VendorRep } from '@/components/construction/vendor-reps'
 
 /**
  * Concrete Vendor Lookup (Trae, 12/4/26): type a site number, an address or just a city and get the concrete
@@ -20,7 +21,7 @@ type Usage = {
   id: string; vendor_id: string; site_number: string | null; site_address: string | null; lat: number | null; lng: number | null
   used_on: string | null; summary: string | null; amount: number | null; unit_price: number | null; unit: string | null; source: string | null
 }
-type Ranked = { v: Vendor; plantMi: number | null; uses: (Usage & { mi: number | null })[]; nearUseMi: number | null; score: number }
+type Ranked = { v: Vendor; reps: VendorRep[]; plantMi: number | null; uses: (Usage & { mi: number | null })[]; nearUseMi: number | null; score: number }
 
 const NEAR_MI = 30        // a plant or a past pour this close counts as "in the area"
 const USED_NEAR_MI = 25   // "we have used them near here"
@@ -40,7 +41,7 @@ function plantLine(v: Vendor) {
   return [v.address, cityLine].filter(Boolean).join(', ')
 }
 
-function rank(vendors: Vendor[], usage: Usage[], place: Place | null): Ranked[] {
+function rank(vendors: Vendor[], usage: Usage[], reps: VendorRep[], place: Place | null): Ranked[] {
   const byVendor = new Map<string, Usage[]>()
   for (const u of usage) byVendor.set(u.vendor_id, [...(byVendor.get(u.vendor_id) ?? []), u])
   return vendors.map(v => {
@@ -51,12 +52,12 @@ function rank(vendors: Vendor[], usage: Usage[], place: Place | null): Ranked[] 
     const real = uses.filter(u => !isQuote(u) && u.mi != null)
     const nearUseMi = real.length ? Math.min(...real.map(u => u.mi as number)) : null
     const score = Math.min(plantMi ?? 9e9, nearUseMi ?? 9e9)
-    return { v, plantMi, uses, nearUseMi, score }
+    return { v, reps: reps.filter(x => x.vendor_id === v.id), plantMi, uses, nearUseMi, score }
   }).sort((a, b) => a.score - b.score || a.v.name.localeCompare(b.v.name))
 }
 
 function VendorCard({ r, located }: { r: Ranked; located: boolean }) {
-  const { v, plantMi, uses, nearUseMi } = r
+  const { v, reps, plantMi, uses, nearUseMi } = r
   const plant = plantLine(v)
   const usedNear = nearUseMi != null && nearUseMi <= USED_NEAR_MI
   const priced = [...uses].filter(u => u.unit_price != null).sort((a, b) => (b.used_on ?? '').localeCompare(a.used_on ?? ''))[0]
@@ -98,6 +99,8 @@ function VendorCard({ r, located }: { r: Ranked; located: boolean }) {
         {v.account_number && <span>RPS account <span className="font-medium text-gray-900">{v.account_number}</span></span>}
         {v.service_area && <span className="text-gray-500">Covers: {v.service_area}</span>}
       </div>
+
+      <VendorReps reps={reps} />
 
       {priced && (
         <p className="mt-2 text-sm text-gray-900">
@@ -149,18 +152,20 @@ export default async function ConcreteLookupPage({ searchParams }: { searchParam
   const q = ((await searchParams).q ?? '').trim().slice(0, 120)
   const admin = createAdminClient()
 
-  const [{ data: vendorRows }, { data: usageRows }, place] = await Promise.all([
+  const [{ data: vendorRows }, { data: usageRows }, { data: repRows }, place] = await Promise.all([
     admin.from('con_vendors').select('id, name, category, subtype, contact_name, phone, email, account_number, notes, address, city, state, zip, lat, lng, service_area')
       .eq('company_id', company_id).eq('is_active', true).in('category', ['concrete', 'disposal']).order('name'),
     admin.from('con_vendor_usage').select('id, vendor_id, site_number, site_address, lat, lng, used_on, summary, amount, unit_price, unit, source').eq('company_id', company_id).limit(2000),
+    admin.from('con_vendor_reps').select('id, vendor_id, name, title, territory, phone, email, note, sort').eq('company_id', company_id).order('sort').order('name').limit(2000),
     q ? resolvePlace(admin, company_id, q) : Promise.resolve(null),
   ])
   const vendors = (vendorRows ?? []) as Vendor[]
   const usage = (usageRows ?? []) as Usage[]
+  const reps = (repRows ?? []) as VendorRep[]
   const concrete = vendors.filter(v => v.category === 'concrete')
   const located = !!place
 
-  const ranked = rank(concrete, usage, place)
+  const ranked = rank(concrete, usage, reps, place)
   const suppliers = ranked.filter(r => !isSub(r.v))
   const subs = ranked.filter(r => isSub(r.v))
 
@@ -168,7 +173,7 @@ export default async function ConcreteLookupPage({ searchParams }: { searchParam
   const near = suppliers.filter(r => r.score <= NEAR_MI)
   const shownSuppliers = !located ? suppliers : near.length ? near : suppliers.slice(0, 5)
   const dumps = located
-    ? rank(vendors.filter(v => v.category === 'disposal'), usage, place).filter(r => r.plantMi != null && r.plantMi <= DUMP_MI)
+    ? rank(vendors.filter(v => v.category === 'disposal'), usage, reps, place).filter(r => r.plantMi != null && r.plantMi <= DUMP_MI)
     : []
 
   return (
