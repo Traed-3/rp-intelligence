@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
       { source: '/maintenance/oil-changes', destination: '/maintenance/service-due', permanent: true },
       { source: '/maintenance/brakes', destination: '/maintenance/service-due', permanent: true },
       { source: '/maintenance/tires', destination: '/maintenance/service-due', permanent: true },
+      { source: '/construction/concrete', destination: '/construction/vendors/concrete', permanent: false },
       { source: '/construction/quotes', destination: '/billing/quotes', permanent: true },
       { source: '/construction/quotes/:path*', destination: '/billing/quotes/:path*', permanent: true },
       { source: '/construction/invoices', destination: '/billing/invoices', permanent: true },

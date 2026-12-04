@@ -179,12 +179,11 @@ export default async function ConcreteLookupPage({ searchParams }: { searchParam
           <p className="text-sm text-gray-500 mt-0.5">Type a site number, an address or a city to see who we use for concrete there.</p>
         </div>
         <div className="flex items-center gap-3">
-          <Link href="/construction/vendors" className="text-sm text-gray-500 hover:text-gray-700">All vendors</Link>
-          <Link href="/construction" className="text-sm text-gray-500 hover:text-gray-700">← Construction</Link>
+          <Link href="/construction/vendors" className="text-sm text-gray-500 hover:text-gray-700">← Vendors</Link>
         </div>
       </div>
 
-      <form action="/construction/concrete" className="relative mb-4 flex gap-2">
+      <form action="/construction/vendors/concrete" className="relative mb-4 flex gap-2">
         <div className="relative flex-1">
           <Search className="w-5 h-5 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input

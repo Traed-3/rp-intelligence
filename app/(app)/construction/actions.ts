@@ -466,7 +466,7 @@ export async function saveVendor(id: string | null, _state: ActionState, formDat
     if (error) return { error: error.message }
   }
   revalidatePath('/construction/vendors')
-  revalidatePath('/construction/concrete')
+  revalidatePath('/construction/vendors/concrete')
   redirect('/construction/vendors')
 }
 

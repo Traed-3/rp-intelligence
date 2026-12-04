@@ -4,7 +4,7 @@ import { requireConstruction } from '@/lib/construction-guard'
 import { VendorList, type VendorRow } from '@/components/construction/vendor-list'
 import { VendorForm } from '@/components/construction/vendor-form'
 import { saveVendor } from '../actions'
-import { Plus } from 'lucide-react'
+import { Plus, MapPin } from 'lucide-react'
 
 export default async function VendorsPage() {
   const { company_id, canWrite } = await requireConstruction()
@@ -23,11 +23,20 @@ export default async function VendorsPage() {
           <p className="text-sm text-gray-500 mt-0.5">Search by name, what they supply, contact, phone or city.</p>
         </div>
         <div className="flex items-center gap-3">
-          <Link href="/construction/concrete" className="text-sm text-blue-600 hover:text-blue-800">Concrete vendors by area</Link>
-          <Link href="/construction/materials" className="text-sm text-gray-500 hover:text-gray-700">Materials</Link>
+                    <Link href="/construction/materials" className="text-sm text-gray-500 hover:text-gray-700">Materials</Link>
           <Link href="/construction" className="text-sm text-gray-500 hover:text-gray-700">← Construction</Link>
         </div>
       </div>
+
+      {/* Concrete vendors for a site, an address or a city (Trae, 12/4/26: lives here, not as its own menu entry). */}
+      <Link href="/construction/vendors/concrete" className="rp-card rp-card-link flex items-center gap-3 px-4 py-3 mb-4">
+        <MapPin className="w-5 h-5 text-gold shrink-0" />
+        <span className="min-w-0">
+          <span className="block font-semibold text-gray-900">Find a concrete vendor by area</span>
+          <span className="block text-sm text-gray-500">Type a site number, an address or a city: closest plants, who we used nearby, and the last price.</span>
+        </span>
+        <span className="ml-auto text-sm font-medium text-blue-600 shrink-0">Open →</span>
+      </Link>
 
       <VendorList vendors={list as VendorRow[]} />
 
