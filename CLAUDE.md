@@ -723,6 +723,16 @@ Instructions / Step 1 page three times; the copy kept has it once).
     contents (MD5) against ~/Documents/Claude/Tank Charts Found. Site spelling follows con_sites where the site exists.
     Not linked: Sheetz code 12K-7 (49 tanks; that chart is not in the library), 28505 (chart #14A is an .xls), Rockingham
     Broadway (no site number), 45967 (both copies of its chart file are damaged).
+    12/4/26 additions (Trae: "if you see any site numbers that have any of these tank charts ... connect it"): store numbers
+    PRINTED ON the charts (7-Eleven chart 015 = STORE # 32493; chart 055 = 32447, 32472, 32482 MUL & PUL; Highland chart 121 =
+    27004, 30484, 32149), and the Sunoco tank lists in ~/Documents/Claude/Claude - RPS Support Documents/Tank Charts ("MACS COCO",
+    "MACS CODO", "Tank Data" sheets: every Sunoco location's tanks with the chart volume, which is how the "Sunoco ####" charts are
+    named). Those list sites by ADDRESS, so they were matched by house number + street + state to con_sites (138 sites), then to
+    the 7-Eleven directory, and in VA/MD/WV/DC otherwise named SU-<house number> (52 sites not in RP Intelligence yet; skipped when
+    that SU number already belongs to another address). Out-of-area Sunoco locations (TX, PA, NY ...) were not linked. 709 links.
+    CHART READER OUT OF CREDIT (12/4/26): every read fails "The chart reader is out of credit" (the Anthropic account). pg_cron
+    job `tank-chart-read-pending` (every 3 min, 4 charts) is PAUSED (cron.alter_job(23, active := false)); turn it back on after
+    credit is added, and unschedule it once `left` reaches 0. Ticket reads failed the same way.
   Not done: the chart is not printed on the droptube PDF; no bulk delete; a read file over 12 charts has to be split.
 - Tables `twistlok_surveys`, `droptube_installs` (migration supabase/migrations/twistlok_droptube_forms.sql, APPLIED
   2026-11-30 via Supabase MCP), service-role only like the other Forms tables. Measurements are text so "36 1/2" stays as typed.
