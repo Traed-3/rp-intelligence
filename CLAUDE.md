@@ -1232,6 +1232,7 @@ time - maybe thru a manager", plus his own reminder at 7 PM Mon-Fri, plus two we
 - `/training/records` (TRAINING_OFFICE_ROLES) shows every active person against every video with the date and signature.
 - `review: true` on a video keeps it office-only until Trae approves it. Lockout / Tagout (slug `lockout-tagout`) was released to everyone 11/30/26 (Trae). Replacing a video with new content: bump `version` so everyone signs again.
 - Skid Steer Safety (slug `skid-steer`, 12/01/26) is built the same way from `~/Developer/skid-steer-training/build` (male ElevenLabs voice "Chris", set in its content.py). Keep the uploaded video.mp4 under 50 MB: larger uploads fail.
+- 12/04/26: skid-steer rebuilt as the full operator course (title "Skid Steer Operator Training", 20:18, 20 chapters, version 2) to replace the paid Hard Hat Training course; the script follows every line of that course's outline (outline topics listed in content.py's header; v1 script kept as content_v1.py). Encoded 720p crf 30 + 56k mono audio to stay under 50 MB.
 - The LOTO video is built from `~/Developer/loto-training/build` (content.py = script, make_video.py; narration ElevenLabs). Source: RP's October 2026 Electrical Safety / LOTO presentation and the RP LOTO form.
 ---
 
