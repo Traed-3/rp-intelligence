@@ -22,7 +22,7 @@ type Usage = {
 }
 type Ranked = { v: Vendor; plantMi: number | null; uses: (Usage & { mi: number | null })[]; nearUseMi: number | null; score: number }
 
-const NEAR_MI = 50        // a plant or a past pour this close counts as "in the area"
+const NEAR_MI = 30        // a plant or a past pour this close counts as "in the area"
 const USED_NEAR_MI = 25   // "we have used them near here"
 const DUMP_MI = 40
 
