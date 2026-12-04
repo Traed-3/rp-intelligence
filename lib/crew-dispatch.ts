@@ -78,3 +78,15 @@ export function addressLine(a?: SiteAddress | null): string {
   if (!a) return ''
   return [a.address, [a.city, a.state].filter(Boolean).join(', ')].filter(Boolean).join(', ')
 }
+
+export function dispatchTitle(d: Dispatch): string {
+  return `Dispatch ${fmtDispatchDay(d.dispatch_date)}: ${d.site_number || 'Assignment'}${d.report_time ? ` at ${d.report_time}` : ''}`
+}
+
+export function dispatchSummary(d: Dispatch): string {
+  return [
+    d.report_time ? `Be at the shop at ${d.report_time}.` : '',
+    d.lead?.name ? `Lead: ${d.lead.name}.` : '',
+    d.instructions ?? '',
+  ].filter(Boolean).join(' ')
+}

@@ -2,7 +2,7 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { escapeHtml, sendAlertEmail, type SafeHtml } from '@/lib/email'
 import { sendPushNotification } from '@/lib/push'
-import { DISPATCH_COPY_TO, FOREMAN_REMINDER, MY_DISPATCH_LINK, addressLine, everyone, fmtDispatchDay, siteKey, type Dispatch, type SiteAddress } from '@/lib/crew-dispatch'
+import { DISPATCH_COPY_TO, FOREMAN_REMINDER, MY_DISPATCH_LINK, addressLine, dispatchSummary, dispatchTitle, everyone, fmtDispatchDay, siteKey, type Dispatch, type SiteAddress } from '@/lib/crew-dispatch'
 
 type Admin = ReturnType<typeof createAdminClient>
 
@@ -25,18 +25,6 @@ export async function loadSiteAddresses(admin: Admin, companyId: string, siteNum
 function row(label: string, value: string): string {
   if (!value) return ''
   return `<tr><td style="padding:6px 12px 6px 0;vertical-align:top;color:#6b7280;font-size:13px;white-space:nowrap">${escapeHtml(label)}</td><td style="padding:6px 0;font-size:15px;color:#111827">${escapeHtml(value)}</td></tr>`
-}
-
-export function dispatchTitle(d: Dispatch): string {
-  return `Dispatch ${fmtDispatchDay(d.dispatch_date)}: ${d.site_number || 'Assignment'}${d.report_time ? ` at ${d.report_time}` : ''}`
-}
-
-export function dispatchSummary(d: Dispatch): string {
-  return [
-    d.report_time ? `Be at the shop at ${d.report_time}.` : '',
-    d.lead?.name ? `Lead: ${d.lead.name}.` : '',
-    d.instructions ?? '',
-  ].filter(Boolean).join(' ')
 }
 
 export function dispatchEmailHtml(d: Dispatch, addr?: SiteAddress | null): SafeHtml {
