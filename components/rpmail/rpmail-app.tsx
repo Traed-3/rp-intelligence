@@ -1420,9 +1420,11 @@ function BoxView({ box, filter, setFilter, list, sel, msg, msgErr, peek, rowProp
   const labelNames = useMemo(() => new Map(labels.map(l => [l.id, l.name])), [labels])
   const narrowed = !!(filter.from || filter.after || filter.before)
   return (
-    // The list and the open message sit side by side whenever this box is wide enough (@2xl, about 670 px), whatever
-    // the size of the browser window (Trae, 12/4/26: "show up on the right on a single click"). Narrower, as on a
-    // phone, the message takes the place of the list until Back to the list.
+    // The list and the open message sit side by side whenever this box is 520 px wide or more, whatever the size of the
+    // browser window (Trae, 12/4/26: "show up on the right on a single click"). Narrower, as on a phone, the message
+    // takes the place of the list until Back to the list. The width is in pixels, not rem: RP Intelligence's text is
+    // 17 px, which made a rem width (42rem = 714 px) keep 1000 and 1200 px windows stacked. 520 px is the narrowest box
+    // the old window-wide rule (lg) ever split, so no window is worse off than before.
     <div className="@container rp-card overflow-hidden">
       <div className="rp-card-head rp-accent" data-tone="info">
         <div className="min-w-0">
@@ -1443,7 +1445,7 @@ function BoxView({ box, filter, setFilter, list, sel, msg, msgErr, peek, rowProp
         </div>
       )}
       {/* On a phone the filters step aside while a conversation is open, so reading starts at the top of the screen. */}
-      <div className={cn('flex flex-wrap items-center gap-1.5 px-3 py-2 border-b border-hairline', sel && 'hidden @2xl:flex')}>
+      <div className={cn('flex flex-wrap items-center gap-1.5 px-3 py-2 border-b border-hairline', sel && 'hidden @min-[520px]:flex')}>
         {views.map(([v, l]) => <button key={v} className="rp-chip" data-on={filter.view === v} onClick={() => setFilter({ ...filter, view: v })}>{l}{v === 'inbox' && box.unread ? ` (${box.unread})` : v === 'needs' && box.needs ? ` (${box.needs})` : ''}</button>)}
         <button className="rp-chip" data-on={filter.unread} onClick={() => setFilter({ ...filter, unread: !filter.unread })}>Unread only</button>
         <button className="rp-chip" data-on={filter.att} onClick={() => setFilter({ ...filter, att: !filter.att })}><Paperclip className="size-3" />Attachments</button>
@@ -1466,7 +1468,7 @@ function BoxView({ box, filter, setFilter, list, sel, msg, msgErr, peek, rowProp
         </form>
       </div>
       {searched && (
-        <div className={cn('flex flex-wrap items-center gap-2 px-3 py-1.5 border-b border-hairline bg-info-soft text-xs text-info', sel && 'hidden @2xl:flex')}>
+        <div className={cn('flex flex-wrap items-center gap-2 px-3 py-1.5 border-b border-hairline bg-info-soft text-xs text-info', sel && 'hidden @min-[520px]:flex')}>
           <span className="min-w-0 flex-1">
             {searched.by === 'gmail'
               ? <>{list ? list.length : '...'} conversation{list?.length === 1 ? '' : 's'} found for &ldquo;{searched.q}&rdquo; in {scopeName(filter, labelNames)}, searched the same way Gmail does{filter.unread || filter.att || filter.starred || narrowed ? ', narrowed by the filters above' : ''}.</>
@@ -1479,7 +1481,7 @@ function BoxView({ box, filter, setFilter, list, sel, msg, msgErr, peek, rowProp
         </div>
       )}
       {(more || narrowed) && (
-        <form className={cn('flex flex-wrap items-center gap-2 px-3 py-2 border-b border-hairline text-xs text-muted-foreground', sel && 'hidden @2xl:flex')} onSubmit={e => { e.preventDefault(); reload() }}>
+        <form className={cn('flex flex-wrap items-center gap-2 px-3 py-2 border-b border-hairline text-xs text-muted-foreground', sel && 'hidden @min-[520px]:flex')} onSubmit={e => { e.preventDefault(); reload() }}>
           <label className="inline-flex items-center gap-1.5">From <input className="rp-input !w-44" placeholder="name or address" value={filter.from ?? ''} onChange={e => setFilter({ ...filter, from: e.target.value })} /></label>
           <label className="inline-flex items-center gap-1.5">On or after <input type="date" className="rp-input !w-auto" value={filter.after ?? ''} onChange={e => setFilter({ ...filter, after: e.target.value })} /></label>
           <label className="inline-flex items-center gap-1.5">On or before <input type="date" className="rp-input !w-auto" value={filter.before ?? ''} onChange={e => setFilter({ ...filter, before: e.target.value })} /></label>
@@ -1490,7 +1492,7 @@ function BoxView({ box, filter, setFilter, list, sel, msg, msgErr, peek, rowProp
       )}
       {labels.length > 0 && (
         // In the mail window the folders are in the menu on the left, so this row only shows where that menu is not (phones).
-        <div className={cn('flex items-center gap-1.5 px-3 py-2 border-b border-hairline overflow-x-auto', sel && 'hidden @2xl:flex', win && 'md:!hidden')}>
+        <div className={cn('flex items-center gap-1.5 px-3 py-2 border-b border-hairline overflow-x-auto', sel && 'hidden @min-[520px]:flex', win && 'md:!hidden')}>
           <span className="shrink-0 text-xs text-muted-foreground">Labels</span>
           {labels.map(l => (
             <button key={l.id} className={cn('rp-chip shrink-0', over === l.id && 'ring-2 ring-primary')} data-on={filter.label === l.id} title="Click to see what carries this label. Drag a conversation onto it to move it there."
@@ -1502,8 +1504,8 @@ function BoxView({ box, filter, setFilter, list, sel, msg, msgErr, peek, rowProp
           ))}
         </div>
       )}
-      <div className="@2xl:grid @2xl:grid-cols-[minmax(260px,38%)_1fr] @2xl:min-h-[60vh]">
-        <div className={cn('@2xl:border-r border-hairline @2xl:max-h-[78vh] overflow-y-auto', sel && 'hidden @2xl:block')}>
+      <div className="@min-[520px]:grid @min-[520px]:grid-cols-[minmax(240px,36%)_1fr] @min-[520px]:min-h-[60vh]">
+        <div className={cn('@min-[520px]:border-r border-hairline @min-[520px]:max-h-[78vh] overflow-y-auto', sel && 'hidden @min-[520px]:block')}>
           {filter.view === 'scheduled' && <ScheduledList box={box} openDraft={openDraft} say={say} stamp={list} />}
           {list && list.length > 0 && filter.view !== 'needs' && filter.view !== 'drafts' && (
             <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1.5 px-3 py-1.5 border-b border-hairline bg-card text-xs">
@@ -1530,12 +1532,12 @@ function BoxView({ box, filter, setFilter, list, sel, msg, msgErr, peek, rowProp
           {list && !list.length && filter.view !== 'scheduled' && <Empty>{box.loading ? 'Your mail is still loading. This fills in as it arrives.' : filter.view === 'drafts' ? 'No drafts. A message saved with Save to Gmail Drafts (here or in Gmail) shows here, to open and finish.' : filter.view === 'snoozed' ? 'Nothing is snoozed. Snooze a message to take it off your lists until a time you pick.' : 'Nothing here.'}</Empty>}
           {list?.map(m => <Row key={m.id} m={m} selected={sel?.id === m.id} pick={filter.view !== 'needs' && filter.view !== 'drafts' ? { on: picked.has(m.id), toggle: () => toggle(m.id) } : undefined} labelNames={labelNames} drag={labels.length > 0 && filter.view !== 'drafts'} {...rowProps} />)}
         </div>
-        <div className={cn('@2xl:max-h-[78vh] overflow-y-auto', !sel && 'hidden @2xl:block')}>
+        <div className={cn('@min-[520px]:max-h-[78vh] overflow-y-auto', !sel && 'hidden @min-[520px]:block')}>
           {!sel && <Empty>Click a message to read it here. Double-click it to open it in its own box. Opening a message marks it read.</Empty>}
           {sel && !msg && (peek && !msgErr
             // While the message comes from Gmail, what the list already knows is shown, so the screen does not sit empty.
             ? <div className="px-4 py-3" aria-busy="true">
-                <button className={cn(btn('ghost', 'xs'), '@2xl:hidden mb-2')} onClick={close}><ArrowLeft />Back to the list</button>
+                <button className={cn(btn('ghost', 'xs'), '@min-[520px]:hidden mb-2')} onClick={close}><ArrowLeft />Back to the list</button>
                 <h3 className="text-base font-semibold text-foreground">{peek.subject || '(no subject)'}</h3>
                 <p className="mt-0.5 text-sm text-muted-foreground"><span className="font-medium text-foreground">{peek.from_name || peek.from_addr}</span> · {when(peek.date)}</p>
                 <p className="mt-3 text-sm text-muted-foreground">{peek.snippet}</p>
@@ -1635,7 +1637,7 @@ function Reader({ m, close, actions, labels, canEdit, makeLabel, makeRule, canSe
   return (
     <div>
       <div className="px-4 py-3 border-b border-hairline">
-        {!boxed && <button className={cn(btn('ghost', 'xs'), '@2xl:hidden mb-2')} onClick={close}><ArrowLeft />Back to the list</button>}
+        {!boxed && <button className={cn(btn('ghost', 'xs'), '@min-[520px]:hidden mb-2')} onClick={close}><ArrowLeft />Back to the list</button>}
         <h3 className={cn('text-base text-foreground', anyUnread ? 'font-bold' : 'font-semibold')}>{m.subject || '(no subject)'}</h3>
         {many && (
           <p className="mt-0.5 text-xs text-muted-foreground">{stack.length} messages in this conversation, oldest first ·{' '}
