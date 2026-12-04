@@ -1349,7 +1349,7 @@ the row to the lead, the team, econstruction and herself. "Create something in r
 
 Trae, 12/4/26: "put a site and address in or put a site number in or just put a city in and it will pull up our concrete
 vendor in that area", then "backfill the info from old tickets ... old receipts".
-- Page `/construction/concrete?q=` (menu Construction -> Concrete Vendors, hub tile, link on Vendors). One box. The server
+- Page `/construction/vendors/concrete?q=`. It LIVES IN VENDORS (Trae, 12/4/26: "I would prefer it live in the vendors instead of a separate thing"): the button at the top of Vendors opens it; no menu entry or hub tile of its own. The old /construction/concrete address redirects. Vendors itself has a search box and category chips (components/construction/vendor-list.tsx). One box. The server
   (`resolvePlace` in lib/vendor-lookup.ts) tries, in order: a site number on file (alone or at the front of what was typed;
   `siteKey` reads "SU -1800 (80015635)", "su 1800", "Wawa 680", "0662"), a street address, then a town (the state comes
   from our own sites in that town, so "Winchester" is VA). Address lookup = US Census geocoder, then OpenStreetMap leaning

@@ -1,12 +1,10 @@
 import Link from 'next/link'
-import { ClickableRow } from '@/components/clickable-row'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { requireConstruction } from '@/lib/construction-guard'
+import { VendorList, type VendorRow } from '@/components/construction/vendor-list'
 import { VendorForm } from '@/components/construction/vendor-form'
 import { saveVendor } from '../actions'
-import { Truck, Plus } from 'lucide-react'
-
-const th = 'text-left px-4 py-3 font-medium text-gray-500'
+import { Plus, MapPin } from 'lucide-react'
 
 export default async function VendorsPage() {
   const { company_id, canWrite } = await requireConstruction()
@@ -22,57 +20,25 @@ export default async function VendorsPage() {
           <h1 className="rp-title">
             Vendors
           </h1>
-          <p className="text-sm text-gray-500 mt-0.5">{list.length} vendor{list.length !== 1 ? 's' : ''}</p>
+          <p className="text-sm text-gray-500 mt-0.5">Search by name, what they supply, contact, phone or city.</p>
         </div>
         <div className="flex items-center gap-3">
-          <Link href="/construction/concrete" className="text-sm text-blue-600 hover:text-blue-800">Concrete vendors by area</Link>
-          <Link href="/construction/materials" className="text-sm text-gray-500 hover:text-gray-700">Materials</Link>
+                    <Link href="/construction/materials" className="text-sm text-gray-500 hover:text-gray-700">Materials</Link>
           <Link href="/construction" className="text-sm text-gray-500 hover:text-gray-700">← Construction</Link>
         </div>
       </div>
 
-      <div className="rp-card overflow-hidden mb-5">
-        {list.length === 0 ? (
-          <div className="p-12 text-center">
-            <Truck className="w-8 h-8 text-gray-300 mx-auto mb-3" />
-            <p className="text-gray-400 text-sm">No vendors yet.</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="rp-table w-full text-sm">
-              <thead>
-                <tr className="border-b border-gray-100 bg-gray-50">
-                  <th className={th}>Vendor</th>
-                  <th className={`${th} hidden sm:table-cell`}>Supplies</th>
-                  <th className={`${th} hidden md:table-cell`}>Contact</th>
-                  <th className={`${th} hidden md:table-cell`}>Phone</th>
-                  <th className={th}>Status</th>
-                  <th className="px-4 py-3" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-50">
-                {list.map(v => (
-                  <ClickableRow key={v.id} href={`/construction/vendors/${v.id}`}>
-                    <td className="px-4 py-3">
-                      <span className="font-medium text-gray-900">{v.name}</span>
-                      {v.account_number && <div className="text-xs text-gray-400">Acct {v.account_number}</div>}
-                    </td>
-                    <td className="px-4 py-3 text-gray-600 hidden sm:table-cell">{v.category ?? '—'}</td>
-                    <td className="px-4 py-3 text-gray-600 hidden md:table-cell">{v.contact_name ?? '—'}</td>
-                    <td className="px-4 py-3 text-gray-600 hidden md:table-cell">{v.phone ?? '—'}</td>
-                    <td className="px-4 py-3">
-                      {v.is_active
-                        ? <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700 border border-green-200">Active</span>
-                        : <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 border border-gray-200">Inactive</span>}
-                    </td>
-                    <td className="px-4 py-3 text-right"><span className="text-xs font-medium text-blue-600">Edit →</span></td>
-                  </ClickableRow>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      {/* Concrete vendors for a site, an address or a city (Trae, 12/4/26: lives here, not as its own menu entry). */}
+      <Link href="/construction/vendors/concrete" className="rp-card rp-card-link flex items-center gap-3 px-4 py-3 mb-4">
+        <MapPin className="w-5 h-5 text-gold shrink-0" />
+        <span className="min-w-0">
+          <span className="block font-semibold text-gray-900">Find a concrete vendor by area</span>
+          <span className="block text-sm text-gray-500">Type a site number, an address or a city: closest plants, who we used nearby, and the last price.</span>
+        </span>
+        <span className="ml-auto text-sm font-medium text-blue-600 shrink-0">Open →</span>
+      </Link>
+
+      <VendorList vendors={list as VendorRow[]} />
 
       {canWrite && (
         <details className="rp-card">
