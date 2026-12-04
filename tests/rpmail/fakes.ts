@@ -259,7 +259,11 @@ export class FakeGmail {
       const kind = code ? Object.entries(STAR_CODES).find(([, c]) => c === code)?.[0] ?? 'none' : /(?:^|\s)has:[a-z]+-[a-z]+/.test(q) ? 'none' : undefined
       const pool = (q.includes('-in:drafts') ? vis.filter(x => !x.labelIds.includes('DRAFT')) : vis)
         .filter(x => !kind || (x.labelIds.includes('STARRED') && (x.star ?? 'blue-star') === kind))   // Gmail's plain star is the blue one
-      const hit = q.includes('in:inbox') && !q.includes('-in:inbox') ? pool.filter(x => x.labelIds.includes('INBOX')) : !words.length ? pool : pool.filter(x => words.every(w => (x.subject + ' ' + x.body + ' ' + x.from).toLowerCase().includes(w)))
+      // Like Gmail: in:inbox / in:sent keep only that folder and -in:inbox / -in:sent leave it out, together with the words.
+      const has = (w: string) => new RegExp('(?:^|\\s)' + w + '(?:\\s|$)').test(q)
+      const where = (x: FakeMsg) => (!has('in:inbox') || x.labelIds.includes('INBOX')) && (!has('in:sent') || x.labelIds.includes('SENT'))
+        && (!has('-in:inbox') || !x.labelIds.includes('INBOX')) && (!has('-in:sent') || !x.labelIds.includes('SENT'))
+      const hit = pool.filter(where).filter(x => !words.length || words.every(w => (x.subject + ' ' + x.body + ' ' + x.from).toLowerCase().includes(w)))
       return ok({ messages: hit.map(x => ({ id: x.id })) })
     }
     if (path === 'history') {

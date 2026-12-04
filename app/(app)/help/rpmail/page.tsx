@@ -35,7 +35,7 @@ const PARTS: Part[] = [
   { id: 'search', title: 'Find an email', steps: [
     <>Type in <b>Search every mailbox</b> at the top and press Enter. Each mailbox is searched the same way Gmail searches it: the whole email, every folder, Sent and old mail too, so you get what Gmail would show you.</>,
     <>Each result says which mailbox it is in and where: <b>Inbox</b>, <b>Sent</b>, or its folder (for example <b>RPS / Claude Anthropic</b>). Press one to open it; <b>Back to the search</b> takes you back to the list.</>,
-    <>To search one mailbox, open it and use the search box beside the filters. It searches the whole mailbox like Gmail, whatever folder you are in; then press <b>Inbox</b>, <b>Sent</b> or another filter to narrow what it found, or <b>Clear search</b> to go back.</>,
+    <>To search one mailbox, open it and use the search box beside the filters. The box next to it says where to look: it starts on the folder you are in (Sent stays Sent), and you can pick <b>All folders</b>, <b>Inbox</b>, <b>Sent</b>, <b>Filed</b> or one of your folders instead. It searches the same way Gmail does. <b>Clear search</b> goes back.</>,
   ], note: <>The first search for something older can take a few seconds while RPMail brings those emails in; the list fills in as they arrive. Gmail&rsquo;s search words work too, for example <b>from:</b> or <b>has:attachment</b>.</> },
   { id: 'write', title: 'Write, reply and forward', steps: [
     <>Press <b>New message</b>, or <b>Reply</b>, <b>Reply all</b> or <b>Forward</b> on a message.</>,
