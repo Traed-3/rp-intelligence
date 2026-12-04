@@ -479,6 +479,44 @@ export async function deleteVendor(id: string): Promise<void> {
   redirect('/construction/vendors')
 }
 
+// ── Vendor sales reps (con_vendor_reps) ─────────────────────────
+export async function saveVendorRep(vendorId: string, repId: string | null, _state: ActionState, formData: FormData): Promise<ActionState> {
+  const profile = await getProfile()
+  if (!profile) return { error: 'Not authenticated.' }
+  if (!canWriteConstruction(profile)) return { error: 'You do not have permission to edit vendors.' }
+  const name = str(formData.get('name'))
+  if (!name) return { error: 'The rep needs a name.' }
+
+  const admin = createAdminClient()
+  const { data: vendor } = await admin.from('con_vendors').select('id').eq('id', vendorId).eq('company_id', profile.company_id).maybeSingle()
+  if (!vendor) return { error: 'Vendor not found.' }
+  const fields = {
+    name,
+    title:     str(formData.get('title')),
+    territory: str(formData.get('territory')),
+    phone:     str(formData.get('phone')),
+    email:     str(formData.get('email')),
+    note:      str(formData.get('note')),
+    sort:      formData.get('main') != null ? 0 : 5,   // "main rep for our area" lists first
+  }
+  const { error } = repId
+    ? await admin.from('con_vendor_reps').update(fields).eq('id', repId).eq('vendor_id', vendorId).eq('company_id', profile.company_id)
+    : await admin.from('con_vendor_reps').insert({ ...fields, vendor_id: vendorId, company_id: profile.company_id })
+  if (error) return { error: error.message }
+  revalidatePath(`/construction/vendors/${vendorId}`)
+  revalidatePath('/construction/vendors/concrete')
+  return null
+}
+
+export async function deleteVendorRep(vendorId: string, repId: string): Promise<void> {
+  const profile = await getProfile()
+  if (!profile || !canWriteConstruction(profile)) return
+  const admin = createAdminClient()
+  await admin.from('con_vendor_reps').delete().eq('id', repId).eq('vendor_id', vendorId).eq('company_id', profile.company_id)
+  revalidatePath(`/construction/vendors/${vendorId}`)
+  revalidatePath('/construction/vendors/concrete')
+}
+
 // ── Project Notification (brand pre-start notice) ───────────────
 function todayYmd(): string {
   const d = new Date()

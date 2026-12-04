@@ -17,6 +17,7 @@ export function VendorReps({ reps, heading = 'Sales reps' }: { reps: VendorRep[]
           <li key={r.id}>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
               <span className="font-semibold text-gray-900">{r.name}</span>
+              {r.sort === 0 && <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-green-100 text-green-700 border border-green-200">Main rep</span>}
               {r.phone && <a href={`tel:${r.phone.replace(/[^\d+]/g, '')}`} className="font-semibold text-blue-700 hover:text-blue-900 tabular-nums">{r.phone}</a>}
               {r.email && <a href={`mailto:${r.email}`} className="text-gray-700 hover:text-blue-700 break-all">{r.email}</a>}
             </div>
