@@ -25,6 +25,7 @@ export default async function VendorsPage() {
           <p className="text-sm text-gray-500 mt-0.5">{list.length} vendor{list.length !== 1 ? 's' : ''}</p>
         </div>
         <div className="flex items-center gap-3">
+          <Link href="/construction/concrete" className="text-sm text-blue-600 hover:text-blue-800">Concrete vendors by area</Link>
           <Link href="/construction/materials" className="text-sm text-gray-500 hover:text-gray-700">Materials</Link>
           <Link href="/construction" className="text-sm text-gray-500 hover:text-gray-700">← Construction</Link>
         </div>

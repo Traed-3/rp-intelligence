@@ -17,6 +17,12 @@ export type VendorRecord = {
   account_number: string | null
   notes: string | null
   is_active: boolean
+  subtype?: string | null
+  address?: string | null
+  city?: string | null
+  state?: string | null
+  zip?: string | null
+  service_area?: string | null
 }
 
 export function VendorForm({
@@ -59,6 +65,37 @@ export function VendorForm({
         <div>
           <label className={lbl}>Account #</label>
           <input name="account_number" className={inp} defaultValue={v?.account_number ?? ''} />
+        </div>
+      </div>
+
+      {/* Where the vendor is: the Concrete Vendors lookup measures from this address. */}
+      <div className="grid grid-cols-1 sm:grid-cols-6 gap-4">
+        <div className="sm:col-span-3">
+          <label className={lbl}>Type</label>
+          <input name="subtype" className={inp} list="vendor-subtypes" placeholder="Ready mix, concrete sub…" defaultValue={v?.subtype ?? ''} />
+          <datalist id="vendor-subtypes">
+            <option value="Ready mix" /><option value="Volumetric (mixed on site)" /><option value="Concrete sub (place & finish)" /><option value="Concrete recycling" />
+          </datalist>
+        </div>
+        <div className="sm:col-span-3">
+          <label className={lbl}>Area they cover</label>
+          <input name="service_area" className={inp} placeholder="Richmond VA area" defaultValue={v?.service_area ?? ''} />
+        </div>
+        <div className="sm:col-span-6">
+          <label className={lbl}>Plant / yard address</label>
+          <input name="address" className={inp} placeholder="910 Bickerstaff Rd" defaultValue={v?.address ?? ''} />
+        </div>
+        <div className="sm:col-span-3">
+          <label className={lbl}>City</label>
+          <input name="city" className={inp} defaultValue={v?.city ?? ''} />
+        </div>
+        <div className="sm:col-span-1">
+          <label className={lbl}>State</label>
+          <input name="state" className={inp} maxLength={2} defaultValue={v?.state ?? ''} />
+        </div>
+        <div className="sm:col-span-2">
+          <label className={lbl}>ZIP</label>
+          <input name="zip" className={inp} defaultValue={v?.zip ?? ''} />
         </div>
       </div>
 

@@ -1,4 +1,4 @@
-import { LayoutDashboard, Truck, Wrench, ClipboardList, Users, BarChart3, Settings, Receipt, FileText, Home, HardHat, CalendarDays, Fuel, Package, ListChecks, ClipboardCheck, ShieldCheck, Search, LifeBuoy, Mail, GraduationCap, ScrollText, Clock, CalendarClock, Contact, FileCheck2, CalendarCheck, ChartColumn, UserPlus, type AppIcon } from '@/components/icons/solar'
+import { MapPin, LayoutDashboard, Truck, Wrench, ClipboardList, Users, BarChart3, Settings, Receipt, FileText, Home, HardHat, CalendarDays, Fuel, Package, ListChecks, ClipboardCheck, ShieldCheck, Search, LifeBuoy, Mail, GraduationCap, ScrollText, Clock, CalendarClock, Contact, FileCheck2, CalendarCheck, ChartColumn, UserPlus, type AppIcon } from '@/components/icons/solar'
 import { canReadConstruction } from '@/lib/construction'
 import { canUseFieldSurveys, isSurveyOnly } from '@/lib/field-surveys'
 import { BILLING_READ_ROLES } from '@/lib/billing'
@@ -62,6 +62,8 @@ const navItems: NavItem[] = [
     // Construction's own pages, one click from the menu (Trae, 12/1/26). Same pages as the tiles on the Construction hub.
     item({ href: '/construction/permits', label: 'Permits', icon: FileCheck2, construction: true, module: 'construction' }),
     item({ href: '/construction/vendors', label: 'Vendors', icon: Truck, construction: true, module: 'construction' }),
+    // Concrete vendors for a site, an address or a city (Trae, 12/4/26).
+    item({ href: '/construction/concrete', label: 'Concrete Vendors', short: 'Concrete', icon: MapPin, construction: true, module: 'construction' }),
     item({ href: '/construction/schedule', label: 'Schedule', icon: CalendarCheck, construction: true, module: 'construction' }),
     // Who goes where each day; takes the place of the Smartsheet dispatcher (Trae, 12/4/26).
     item({ href: '/construction/dispatch', label: 'Crew Dispatch', short: 'Dispatch', icon: Users, construction: true, module: 'construction' }),
