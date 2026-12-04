@@ -27,6 +27,28 @@ export function shownOf(stack: StackItem[], open: Set<string>, all: boolean, kee
   return { shown, hidden: stack.length - shown.length }
 }
 
+// Opening a conversation marks it read (Trae, 12/4/26: "when I select or double click on an email in my inbox it never
+// marks it read"), the way Gmail does. It covers the whole conversation, like the Mark read button.
+
+/** Does anything in this conversation still show as unread? */
+export const hasUnread = (m: { unread: boolean; thread: { unread: boolean }[] }) => m.unread || m.thread.some(t => t.unread)
+
+/** The same conversation, every message in it read. */
+export const asRead = <T extends { unread: boolean; thread: { unread: boolean }[] }>(m: T): T =>
+  ({ ...m, unread: false, thread: m.thread.map(t => t.unread ? { ...t, unread: false } : t) })
+
+/** A message in its own small box (double-click): where box number `n` opens. Each new box sits a little lower and to
+ *  the right of the one before, so none hides another, and every box fits the screen. On a phone a box is the whole
+ *  screen. */
+export function popSpot(n: number, screenW: number, screenH: number): { x: number; y: number; w: number; h: number; full: boolean } {
+  if (screenW < 640) return { x: 0, y: 0, w: screenW, h: screenH, full: true }
+  const w = Math.min(760, screenW - 32), h = Math.min(680, screenH - 32)
+  const step = (n % 6) * 28
+  const x = Math.max(16, Math.min(Math.round((screenW - w) / 2) + step, screenW - w - 16))
+  const y = Math.max(16, Math.min(48 + step, screenH - h - 16))
+  return { x, y, w, h, full: false }
+}
+
 /** A forward carries the other message as its whole point, so nothing in it is folded away. */
 export const isForward = (subject: string, text: string) =>
   /^\s*(fwd?|fw)\s*:/i.test(subject) || /-{3,}\s*Forwarded message\s*-{3,}|Begin forwarded message:/i.test(text.slice(0, 4000))

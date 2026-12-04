@@ -213,7 +213,8 @@ async function liveMessage(box: Mailbox, id: string): Promise<GMessage> {
   return m
 }
 
-/** Open one message: read live from Gmail. Opening never marks it read. Nothing of the body is stored. */
+/** Open one message: read live from Gmail. This never marks it read by itself: the RPMail page asks for that separately
+ *  when a person opens a message (12/4/26), and RP Assist reading an email leaves it as it was. Nothing of the body is stored. */
 export async function readMessage(who: Me, p: Record<string, string>) {
   const box = await mailboxFor(who, p.mailbox)
   const id = gid(p.id)

@@ -13,7 +13,7 @@ import type { Label } from '@/lib/rpmail/organize'
 import type { Found } from '@/lib/rpmail/search'
 import type { Rule } from '@/lib/rpmail/arrival'
 import { makeZip } from '@/lib/rpmail/zip'
-import { buildStack, startOpen, shownOf, isForward, htmlHasQuote, splitPlainQuote, shownText, ownPictures, wantsRemotePictures, frameHeight, messageDoc } from '@/lib/rpmail/thread-view'
+import { buildStack, startOpen, shownOf, isForward, htmlHasQuote, splitPlainQuote, shownText, ownPictures, wantsRemotePictures, frameHeight, messageDoc, hasUnread, asRead, popSpot } from '@/lib/rpmail/thread-view'
 import { PushToggle } from '@/app/(app)/settings/alerts/push-toggle'
 import { Compose, clearDraft, whenText, type ComposeStart, type Outgoing } from './compose'
 import { useAsk } from './ask'
@@ -23,7 +23,8 @@ import { OwnRpmailLink } from './own-link'
 import { setMailOpen, readOpenParam, MAIL_EVENT, type MailAsk } from '@/lib/assistant/mail-context'
 
 // The built-in RPMail page: Dashboard (a tile per mailbox, My Plate, Your jobs, Needs you, Daily summary) and one
-// inbox per mailbox. Unread mail is bold everywhere. Opening a message never marks it read.
+// inbox per mailbox. Unread mail is bold everywhere. Opening a message marks its conversation read, as Gmail does
+// (Trae, 12/4/26). One click shows it on the right of the list; a double-click opens it in its own small box as well.
 
 export type Notify = { on: boolean; what: 'needs' | 'people' | 'all'; quiet_from: string; quiet_to: string; off: string[] }
 export type Group = { name: string; addrs: string[] }
@@ -43,6 +44,11 @@ type Full = Item & { cc_addrs: string; to_full: string; cc_full: string; text: s
   attachments: { i: number; name: string; type: string; size: number; inline: boolean }[]
   thread: ThreadItem[] }
 type Toast = { text: string; undo?: () => void } | null
+/** A message opened in its own small box (double-click). `peek` is its list line, shown until the message arrives; `n`
+ *  places it on the screen and `z` says which box is on top (the highest). */
+type Pop = { key: string; mailbox: string; id: string; n: number; z: number; peek: Item | null; msg: Full | null; err: string }
+/** At most this many boxes open at once; opening one more closes the oldest. */
+const MAX_POPS = 6
 type Filter = { view: 'inbox' | 'needs' | 'sent' | 'filed' | 'all' | 'snoozed' | 'drafts' | 'scheduled'; q: string; unread: boolean; att: boolean; starred?: boolean; label?: string; from?: string; after?: string; before?: string }
 type LabelSet = { box: string; labels: Label[]; can_edit: boolean }
 type BulkAction = 'Archive' | 'Trash' | 'read' | 'unread' | 'done' | 'label'
@@ -119,12 +125,17 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
   const [msg, setMsg] = useState<Full | null>(null)
   const [msgErr, setMsgErr] = useState('')
   const [peek, setPeek] = useState<Item | null>(null)   // the list line of the message being opened, shown until the message arrives
+  const [pops, setPops] = useState<Pop[]>([])            // messages open in their own boxes; the last is on top
+  const popSeq = useRef(0)
   // Search every mailbox: what was asked, what came back (null while looking), and whether the mailboxes themselves were asked too.
   const [found, setFound] = useState<{ q: string; items: Found[] | null; left?: number; missed?: string[]; paused?: boolean } | null>(null)
   const searchRun = useRef('')   // the search every mailbox now running; a new search or Close stops the old one
   const [allQ, setAllQ] = useState('')
   const selNow = useRef(sel)                       // what is open right now, for work that finishes later (a send)
-  useEffect(() => { selNow.current = sel })
+  const msgNow = useRef(msg)
+  const popsNow = useRef(pops)
+  useEffect(() => { selNow.current = sel; msgNow.current = msg; popsNow.current = pops })
+  const lastOpen = useRef<{ item: Item; at: number; moved: boolean }>({ item: {} as Item, at: 0, moved: false })
   const [toast, setToast] = useState<Toast>(connected ? { text: 'Connected. Your mail is loading.' } : null)
   const [busy, setBusy] = useState(false)
   const [compose, setCompose] = useState<ComposeStart | null>(null)
@@ -173,13 +184,17 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
       .finally(() => { if (searching.current === tag) searching.current = '' })
   }, [])
 
-  const refresh = useCallback(async () => {
+  // The dashboard and the counts on every mailbox; `refresh` also reloads the list on screen.
+  const loadOverview = useCallback(async () => {
     try {
       const o = await api<Overview>('overview')
       setOv(o); setSt(s => s ? { ...s, boxes: o.boxes, prefs: o.prefs ?? s.prefs } : s); setErr('')
     } catch (e) { setErr((e as Error).message) }
+  }, [])
+  const refresh = useCallback(async () => {
+    await loadOverview()
     await loadList()
-  }, [loadList])
+  }, [loadOverview, loadList])
 
   // Bring every connected mailbox up to date, then redraw. A first load comes in chunks, so keep asking until done.
   const syncing = useRef(false)
@@ -256,20 +271,95 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
   const boxReady = !!st?.boxes.find(b => b.id === boxOnScreen)?.connected
   useEffect(() => { if (boxOnScreen && boxReady) void loadLabels(boxOnScreen) }, [boxOnScreen, boxReady, loadLabels])
 
-  const openMsg = useCallback(async (mailbox: string, id: string) => {
-    setSel({ mailbox, id }); setMsg(null); setMsgErr('')
-    try { setMsg(await api<Full>('message', undefined, { mailbox, id })) } catch (e) { setMsgErr((e as Error).message) }
+  // One fetch of a message at a time: the click that shows it on the right and the double-click that opens its own box
+  // share the same answer from Gmail.
+  const fetching = useRef(new Map<string, Promise<Full>>())
+  const fetchFull = useCallback((mailbox: string, id: string): Promise<Full> => {
+    const k = mailbox + '|' + id
+    let p = fetching.current.get(k)
+    if (!p) { p = api<Full>('message', undefined, { mailbox, id }).finally(() => fetching.current.delete(k)); fetching.current.set(k, p) }
+    return p
   }, [])
+
+  // A change to an open conversation shows wherever it is open: on the right of the list and in its own box.
+  const patchFull = useCallback((match: (m: Full) => boolean, fn: (m: Full) => Full) => {
+    setMsg(m => m && match(m) ? fn(m) : m)
+    setPops(ps => ps.some(p => p.msg && match(p.msg)) ? ps.map(p => p.msg && match(p.msg) ? { ...p, msg: fn(p.msg) } : p) : ps)
+  }, [])
+  const byId = (id: string) => (m: Full) => m.id === id
+  // Mail that left (archived, deleted, snoozed, moved to a label, blocked) closes wherever it was open.
+  const drop = useCallback((ids: string[]) => {
+    if (selNow.current && ids.includes(selNow.current.id)) { setSel(null); setMsg(null) }
+    setPops(ps => ps.some(p => ids.includes(p.id)) ? ps.filter(p => !ids.includes(p.id)) : ps)
+  }, [])
+
+  // Opening a conversation marks it read, the way Gmail does (Trae, 12/4/26). The list stops showing it bold at once;
+  // the open message shows as read once Gmail (or Proton, through the Mac Studio) has said so. One request per
+  // conversation, however many places it was opened from.
+  const reading = useRef(new Map<string, Promise<void>>())
+  const autoRead = useCallback((f: Full) => {
+    if (!hasUnread(f)) return
+    const same = (x: { mailbox_id: string; id: string; thread_id?: string }) => x.mailbox_id === f.mailbox_id && (x.id === f.id || (!!f.thread_id && x.thread_id === f.thread_id))
+    const plain = <T extends { mailbox_id: string; id: string; thread_id?: string; unread?: boolean }>(x: T): T => same(x) && x.unread ? { ...x, unread: false } : x
+    setList(l => l ? { ...l, items: l.items.map(plain) } : l)
+    setOv(o => o ? { ...o, needs: o.needs.map(plain), foryou: o.foryou.map(plain) } : o)
+    setFound(fd => fd?.items ? { ...fd, items: fd.items.map(plain) } : fd)
+    const key = f.mailbox_id + '|' + (f.thread_id || f.id)
+    let p = reading.current.get(key)
+    if (!p) {
+      p = api('mark', { mailbox: f.mailbox_id, id: f.id, unread: false }).then(() => { void loadOverview() }).finally(() => reading.current.delete(key))
+      reading.current.set(key, p)
+    }
+    p.then(() => patchFull(same, asRead), e => { say('Could not mark it read: ' + (e as Error).message); void loadList() })
+  }, [loadOverview, loadList, patchFull, say])
+
+  const openMsg = useCallback(async (mailbox: string, id: string) => {
+    // Already open or on its way (the second click of a double-click): nothing to do.
+    const now = selNow.current
+    if (now && now.mailbox === mailbox && now.id === id && (fetching.current.has(mailbox + '|' + id) || msgNow.current?.id === id)) return
+    const s = { mailbox, id }
+    selNow.current = s
+    setSel(s); setMsg(null); setMsgErr('')
+    try {
+      const f = await fetchFull(mailbox, id)
+      if (selNow.current !== s) return                 // another message was picked meanwhile
+      setMsg(f); autoRead(f)
+    } catch (e) { if (selNow.current === s) setMsgErr((e as Error).message) }
+  }, [fetchFull, autoRead])
+
+  // Double-click: the message in its own small box, on top of everything. Opening one that is already open brings it to
+  // the front. It is also marked read.
+  const openPop = useCallback((it: Item) => {
+    const key = it.mailbox_id + '|' + it.id
+    // The boxes stay in the order they were opened (moving a box in the page would reload the message in it); `z` says
+    // which is on top.
+    const front = (ps: Pop[]) => { const top = Math.max(0, ...ps.map(p => p.z)); return ps.map(p => p.key === key && p.z !== top ? { ...p, z: ++popSeq.current } : p) }
+    if (popsNow.current.some(p => p.key === key)) { setPops(front); return }
+    const have = msgNow.current && msgNow.current.id === it.id && msgNow.current.mailbox_id === it.mailbox_id ? msgNow.current : null
+    const n = popsNow.current.length ? Math.max(...popsNow.current.map(p => p.n)) + 1 : 0
+    const pop: Pop = { key, mailbox: it.mailbox_id, id: it.id, n, z: ++popSeq.current, peek: it, msg: have, err: '' }
+    setPops(ps => ps.some(p => p.key === key) ? front(ps) : [...ps, pop].sort((a, b) => a.z - b.z).slice(-MAX_POPS).sort((a, b) => a.n - b.n))
+    if (have) return
+    fetchFull(it.mailbox_id, it.id).then(f => {
+      setPops(ps => ps.map(p => p.key === key ? { ...p, msg: p.msg ?? f, err: '' } : p))
+      autoRead(f)
+    }, e => setPops(ps => ps.map(p => p.key === key && !p.msg ? { ...p, err: (e as Error).message } : p)))
+  }, [fetchFull, autoRead])
+  const closePop = useCallback((key: string) => setPops(ps => ps.filter(p => p.key !== key)), [])
+  const popToFront = useCallback((key: string) => setPops(ps => {
+    const top = Math.max(0, ...ps.map(p => p.z))
+    return ps.some(p => p.key === key && p.z !== top) ? ps.map(p => p.key === key ? { ...p, z: ++popSeq.current } : p) : ps
+  }), [])
 
   const act = useCallback(async (fn: () => Promise<void>) => { try { await fn() } catch (e) { say((e as Error).message) } }, [say])
 
   const markDone = useCallback((it: { mailbox_id: string; id: string }, on = true) => act(async () => {
     await api('done', { mailbox: it.mailbox_id, id: it.id, on })
     await refresh()
-    if (sel?.id === it.id) setMsg(m => m ? { ...m, done: on } : m)
-    if (on) say('Done. Off your lists.', () => void act(async () => { await api('done', { mailbox: it.mailbox_id, id: it.id, on: false }); await refresh(); say('Back on your lists.') }))
+    patchFull(byId(it.id), m => ({ ...m, done: on }))
+    if (on) say('Done. Off your lists.', () => void act(async () => { await api('done', { mailbox: it.mailbox_id, id: it.id, on: false }); await refresh(); patchFull(byId(it.id), m => ({ ...m, done: false })); say('Back on your lists.') }))
     else say('Back on your lists.')
-  }), [act, refresh, say, sel])
+  }), [act, refresh, say, patchFull])
 
   // Mail moved away (Delete, Archive, Spam, or moved to a label) leaves the screen the moment the button is pressed. A
   // Proton mailbox answers through the Mac Studio and takes several seconds, and waiting for it made the button look
@@ -285,24 +375,25 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
   const fileTo = useCallback((it: { mailbox_id: string; id: string; thread_id?: string }, dest: 'Archive' | 'Inbox' | 'Spam' | 'Trash') => act(async () => {
     if (dest !== 'Inbox') {
       hideNow(it.mailbox_id, [it.id], it.thread_id ? [it.thread_id] : [])
-      if (sel?.id === it.id) { setSel(null); setMsg(null) }
+      drop([it.id])
     }
     say(dest === 'Trash' ? 'Moving to Trash...' : 'Moving...')
     let r: { move_id: number | null }
     try { r = await api<{ move_id: number | null }>('file', { mailbox: it.mailbox_id, id: it.id, dest }) }
     catch (e) { void refresh(); throw e }                      // it did not move: the lists show it again
-    if (sel?.id === it.id) { setSel(null); setMsg(null) }
+    if (dest !== 'Inbox') drop([it.id])
+    else patchFull(byId(it.id), m => ({ ...m, in_inbox: true }))
     void refresh()
     const undo = r.move_id ? () => void act(async () => { say('Putting it back...'); const u = await api<{ back_to: string }>('undo', { move: r.move_id }); await refresh(); say('Back in ' + u.back_to + '.') }) : undefined
     say(dest === 'Trash' ? 'Moved to Trash (it is kept there 30 days).' : dest === 'Inbox' ? 'Moved to the inbox.' : 'Moved to ' + dest + '.', undo)
-  }), [act, hideNow, refresh, say, sel])
+  }), [act, hideNow, refresh, say, drop, patchFull])
 
   const markRead = useCallback((it: { mailbox_id: string; id: string }, unread: boolean) => act(async () => {
     await api('mark', { mailbox: it.mailbox_id, id: it.id, unread })
     // Marking read covers the whole conversation; marking unread only the message that was picked.
-    setMsg(m => m && m.id === it.id ? { ...m, unread, thread: unread ? m.thread : m.thread.map(t => ({ ...t, unread: false })) } : m)
+    patchFull(byId(it.id), m => unread ? { ...m, unread } : asRead(m))
     await refresh()
-  }), [act, refresh])
+  }), [act, refresh, patchFull])
 
   const plateAdd = useCallback((it: { mailbox_id: string; id: string }) => act(async () => {
     const r = await api<{ added: boolean; title: string }>('plate_add', { mailbox: it.mailbox_id, id: it.id })
@@ -322,36 +413,36 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
     if (!on && it.star && !await ask({ text: `Take off the ${starName({ starred: true, star: it.star }).toLowerCase()}? RPMail can only put a plain star back; the ${starName({ starred: true, star: it.star }).toLowerCase()} is set in Gmail.`, yes: 'Take it off' })) return
     await act(async () => {
       await api('star', { mailbox: it.mailbox_id, id: it.id, on })
-      setMsg(m => m && m.id === it.id ? { ...m, starred: on, star: undefined } : m)
+      patchFull(byId(it.id), m => ({ ...m, starred: on, star: undefined }))
       setList(l => l ? { ...l, items: l.items.map(x => x.id === it.id ? { ...x, starred: on, star: undefined } : x) } : l)
       if (filterRef.current.starred) await loadList()
     })
-  }, [act, ask, loadList])
+  }, [act, ask, loadList, patchFull])
 
   const undoMoveNow = useCallback((move: number) => void act(async () => { const u = await api<{ back_to: string }>('undo', { move }); await refresh(); say('Back in ' + u.back_to + '.') }), [act, refresh, say])
 
   // Put a label on a conversation or take it off. With `move` it also leaves the inbox.
   const applyLabel = useCallback((it: { mailbox_id: string; id: string }, label: string, on: boolean, move = false) => act(async () => {
     const r = await api<{ move_id: number | null; name: string }>('label_apply', { mailbox: it.mailbox_id, id: it.id, label, on, move })
-    if (move && sel?.id === it.id) { setSel(null); setMsg(null) }
-    else setMsg(m => m && m.id === it.id ? { ...m, labels: on ? [...new Set([...m.labels, label])] : m.labels.filter(l => l !== label) } : m)
+    if (move) drop([it.id])
+    else patchFull(byId(it.id), m => ({ ...m, labels: on ? [...new Set([...m.labels, label])] : m.labels.filter(l => l !== label) }))
     await refresh()
     const back = move && r.move_id ? () => undoMoveNow(r.move_id as number)
-      : on ? () => void act(async () => { await api('label_apply', { mailbox: it.mailbox_id, id: it.id, label, on: false }); setMsg(m => m && m.id === it.id ? { ...m, labels: m.labels.filter(l => l !== label) } : m); await refresh(); say('Label taken off.') }) : undefined
+      : on ? () => void act(async () => { await api('label_apply', { mailbox: it.mailbox_id, id: it.id, label, on: false }); patchFull(byId(it.id), m => ({ ...m, labels: m.labels.filter(l => l !== label) })); await refresh(); say('Label taken off.') }) : undefined
     say(move ? `Moved to ${r.name || 'the label'}.` : on ? `Labelled ${r.name || ''}.` : 'Label taken off.', back)
-  }), [act, refresh, say, sel, undoMoveNow])
+  }), [act, refresh, say, drop, patchFull, undoMoveNow])
 
   // Snooze (off my lists until a time) or remind me (tell me at a time if nobody has replied). `until: null` cancels.
   const snooze = useCallback((it: { mailbox_id: string; id: string }, until: number | null, kind: 'snooze' | 'remind' = 'snooze') => act(async () => {
-    const cancel = async () => { await api('snooze', { mailbox: it.mailbox_id, id: it.id, on: false }); setMsg(m => m && m.id === it.id ? { ...m, snooze: undefined } : m); await refresh() }
+    const cancel = async () => { await api('snooze', { mailbox: it.mailbox_id, id: it.id, on: false }); patchFull(byId(it.id), m => ({ ...m, snooze: undefined })); await refresh() }
     if (until === null) { await cancel(); say(kind === 'remind' ? 'Reminder cancelled.' : 'Back on your lists.'); return }
     await api('snooze', { mailbox: it.mailbox_id, id: it.id, until, kind })
-    if (kind === 'snooze' && sel?.id === it.id) { setSel(null); setMsg(null) }
-    else setMsg(m => m && m.id === it.id ? { ...m, snooze: { kind, until, woke: false } } : m)
+    if (kind === 'snooze') drop([it.id])
+    else patchFull(byId(it.id), m => ({ ...m, snooze: { kind, until, woke: false } }))
     await refresh()
     const at = new Date(until).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
     say(kind === 'remind' ? `You will be reminded ${at} if nobody has replied.` : `Snoozed until ${at}. It is off your lists until then.`, () => void act(async () => { await cancel(); say('Cancelled.') }))
-  }), [act, refresh, say, sel])
+  }), [act, refresh, say, drop, patchFull])
 
   const makeLabel = useCallback(async (mailbox: string, name: string): Promise<Label | null> => {
     try {
@@ -364,28 +455,29 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
   // Block the sender of a message: that conversation goes to Trash, and so does anything new from them.
   const blockFrom = useCallback((it: { mailbox_id: string; id: string }) => act(async () => {
     const r = await api<{ addr: string; move_id: number | null }>('block', { mailbox: it.mailbox_id, id: it.id })
-    if (sel?.id === it.id) { setSel(null); setMsg(null) }
+    drop([it.id])
     await refresh()
     say(`Blocked ${r.addr}. New mail from them goes straight to Trash.`, () => void act(async () => {
       await api('block', { mailbox: it.mailbox_id, addr: r.addr, on: false })
       if (r.move_id) await api('undo', { move: r.move_id })
       await refresh(); say('Unblocked, and the conversation is back.')
     }))
-  }), [act, refresh, say, sel])
+  }), [act, refresh, say, drop])
 
   const bulk = useCallback((mailbox: string, ids: string[], action: BulkAction, extra?: { label: string; move: boolean }) => act(async () => {
     const away = action === 'Archive' || action === 'Trash' || (action === 'label' && !!extra?.move)
-    if (away) { hideNow(mailbox, ids); if (sel && ids.includes(sel.id)) { setSel(null); setMsg(null) } }   // off the screen at once, as for one
+    if (away) { hideNow(mailbox, ids); drop(ids) }   // off the screen at once, as for one
     say(`Working on ${ids.length}...`)
     let r: { n: number; failed: number; moves: number[] }
     try { r = await api<{ n: number; failed: number; moves: number[] }>('bulk', { mailbox, ids, action, ...(extra ?? {}) }) }
     catch (e) { void refresh(); throw e }
-    if (sel && ids.includes(sel.id) && away) { setSel(null); setMsg(null) }
+    if (away) drop(ids)
+    if (action === 'read' || action === 'unread') patchFull(m => m.mailbox_id === mailbox && ids.includes(m.id), m => action === 'read' ? asRead(m) : { ...m, unread: true })
     await refresh()
     const what = action === 'Archive' ? 'archived' : action === 'Trash' ? 'moved to Trash' : action === 'done' ? 'marked Done' : action === 'label' ? (extra?.move ? 'moved to the label' : 'labelled') : 'marked ' + action
     const undo = r.moves.length ? () => void act(async () => { say('Putting them back...'); for (const m of r.moves) await api('undo', { move: m }); await refresh(); say(`${r.moves.length} put back.`) }) : undefined
     say(`${r.n} ${what}.` + (r.failed ? ` ${r.failed} could not be changed.` : ''), undo)
-  }), [act, hideNow, refresh, say, sel])
+  }), [act, hideNow, refresh, say, drop, patchFull])
 
   // Send, after the person pressed Send and confirmed. It waits a few seconds first so it can be undone.
   const doSend = useCallback(async (out: Outgoing) => {
@@ -397,15 +489,19 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
       clearDraft(out.start)
       say(`Sent to ${r.to} from ${r.from}.`)
       void refresh()
-      // A reply shows in the open conversation straight away, without opening it again.
-      const s = selNow.current
-      if (s && out.start.mode === 'reply' && out.start.mailbox === s.mailbox) api<Full>('message', undefined, { mailbox: s.mailbox, id: s.id }).then(f => setMsg(cur => cur && cur.id === f.id ? f : cur)).catch(() => null)
+      // A reply shows in the open conversation straight away (on the right and in its own box), without opening it again.
+      const st0 = out.start
+      if (st0.mode === 'reply') {
+        const open = [msgNow.current, ...popsNow.current.map(p => p.msg)].filter((m): m is Full => !!m && m.mailbox_id === st0.mailbox && (m.id === st0.id || m.thread.some(t => t.id === st0.id)))
+        for (const m of new Map(open.map(m => [m.id, m])).values())
+          api<Full>('message', undefined, { mailbox: m.mailbox_id, id: m.id }).then(f => patchFull(x => x.mailbox_id === f.mailbox_id && x.id === f.id, () => f)).catch(() => null)
+      }
     } catch (e) {
       setToast(null)
       setErr('Not sent: ' + (e as Error).message + ' Your message is open again so you can fix it.')
       setCompose(out.start)
     }
-  }, [refresh, say])
+  }, [refresh, say, patchFull])
   const queueSend = useCallback((out: Outgoing, secs: number) => {
     setCompose(null); setErr('')
     if (!secs) { say('Sending...'); void doSend(out); return }
@@ -487,13 +583,18 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
   }
 
   // Keyboard shortcuts (press ? for the list). Off while typing in a box or writing a message.
-  const keyState = useRef({ list: null as Item[] | null, sel, msg, compose: false, view, boxes, def: '' })
-  useEffect(() => { keyState.current = { list, sel, msg, compose: !!compose, view, boxes, def: st?.prefs?.default_from ?? '' } })
+  const keyState = useRef({ list: null as Item[] | null, sel, msg, compose: false, view, boxes, def: '', menus: false, pops: 0 })
+  useEffect(() => { keyState.current = { list, sel, msg, compose: !!compose, view, boxes, def: st?.prefs?.default_from ?? '', menus: !!(menu || boxMenu || help || notifyOpen || organize), pops: pops.length } })
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null
       if (e.metaKey || e.ctrlKey || e.altKey) return
-      if (e.key === 'Escape') { setMenu(null); setBoxMenu(null); setHelp(false); setNotifyOpen(false); setOrganize(null); return }
+      if (e.key === 'Escape') {
+        const k = keyState.current
+        // Esc closes a menu first; with none open, it closes the message box on top (never behind a message being written).
+        if (!k.menus && k.pops && !k.compose && !document.querySelector('[role=alertdialog]')) setPops(ps => { const top = Math.max(...ps.map(p => p.z)); return ps.filter(p => p.z !== top) })
+        setMenu(null); setBoxMenu(null); setHelp(false); setNotifyOpen(false); setOrganize(null); return
+      }
       if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return
       if (document.querySelector('[role=alertdialog]')) return   // an "are you sure?" box is open: no shortcut acts behind it
       const k = keyState.current
@@ -542,8 +643,19 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
   const goBox = (id: string) => { setFilter({ view: 'inbox', q: '', unread: false, att: false }); setView({ kind: 'box', id }); setSel(null); setMsg(null); setFound(null) }
   const signOut = (b: BoxInfo) => void ask({ text: `Sign ${b.address} out of RPMail? Nothing in Gmail is touched. ${b.kind === 'shared' ? 'Everyone who has this shared mailbox loses it here until someone signs it in again.' : 'You can sign in again any time.'}`, yes: 'Sign out' }).then(ok => { if (ok) void act(async () => { await api('disconnect', { mailbox: b.id }); await boot(); say('Signed out.') }) })
   const canSignOut = (b: BoxInfo) => b.connected && (b.kind === 'personal' || st.role === 'owner')
-  const rowProps = { onStar: (it: Item) => void toggleStar(it, !it.starred), onOpen: (it: Item) => { setPeek(it); if (view.kind !== 'box' || view.id !== it.mailbox_id) { setFilter({ view: 'all', q: '', unread: false, att: false }); setView({ kind: 'box', id: it.mailbox_id }) } void openMsg(it.mailbox_id, it.id) },
+  // A click on a line from the Dashboard or the search across every mailbox goes to that mailbox, so the screen changes
+  // under the mouse. The second click of a double-click then lands on another line: it is taken as part of the first.
+  const quick = (it: Item) => { const l = lastOpen.current; return l.moved && Date.now() - l.at < 700 && (l.item.mailbox_id !== it.mailbox_id || l.item.id !== it.id) ? l.item : null }
+  const rowProps = { onStar: (it: Item) => void toggleStar(it, !it.starred),
+    onOpen: (it: Item) => {
+      if (quick(it)) return
+      const moved = view.kind !== 'box' || view.id !== it.mailbox_id
+      lastOpen.current = { item: it, at: Date.now(), moved }
+      setPeek(it); if (moved) { setFilter({ view: 'all', q: '', unread: false, att: false }); setView({ kind: 'box', id: it.mailbox_id }) } void openMsg(it.mailbox_id, it.id)
+    },
+    onPop: (it: Item) => openPop(quick(it) ?? it),
     onMenu: (e: React.MouseEvent, it: Item) => { e.preventDefault(); setBoxMenu(null); setMenu({ x: e.clientX, y: e.clientY, item: it }) } }
+  const actions: Actions = { fileTo, markRead, markDone, plateAdd, star: toggleStar, label: applyLabel, block: blockFrom, snooze, reply: (m, all, fwd) => setCompose({ mode: fwd ? 'forward' : 'reply', mailbox: m.mailbox_id, id: m.id, all }) }
   // In the Drafts list a line opens the draft to finish it; there is no menu or star (a draft is not a received message).
   const draftRows = { onOpen: (it: Item) => setCompose({ mode: 'draft', mailbox: it.mailbox_id, draft: it.id }), onMenu: (e: React.MouseEvent) => e.preventDefault() }
 
@@ -647,7 +759,7 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
               labels={labelSet?.box === cur.id ? labelSet.labels : []} canEdit={labelSet?.box === cur.id && labelSet.can_edit} openOrganize={from => setOrganize({ from })} makeLabel={name => makeLabel(cur.id, name)} canSend={boxes.some(b => b.connected && b.can_send)}
               close={() => { setSel(null); setMsg(null) }}
               searched={listState && listState.key === keyOf(view, filter) && listState.q ? { q: listState.q, left: listState.left ?? 0, by: listState.searched ?? 'gmail', paused: !!listState.paused } : null}
-              actions={{ fileTo, markRead, markDone, plateAdd, star: toggleStar, label: applyLabel, block: blockFrom, snooze, reply: (m, all, fwd) => setCompose({ mode: fwd ? 'forward' : 'reply', mailbox: m.mailbox_id, id: m.id, all }) }}
+              actions={actions}
               editSig={() => setCompose({ mode: 'signature', mailbox: cur.id })}
               openDraft={draft => setCompose({ mode: 'draft', mailbox: cur.id, draft })} say={say}
               disconnect={canSignOut(cur) ? () => signOut(cur) : undefined} />
@@ -658,6 +770,7 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
       {menu && (
         <div className="fixed z-50 rp-card py-1 text-sm shadow-lg" style={{ left: Math.min(menu.x, window.innerWidth - 190), top: Math.min(menu.y, window.innerHeight - 400) }}>
           <MenuBtn onClick={() => rowProps.onOpen(menu.item)}>Open</MenuBtn>
+          <MenuBtn onClick={() => openPop(menu.item)}>Open in its own box</MenuBtn>
           <MenuBtn onClick={() => setCompose({ mode: 'reply', mailbox: menu.item.mailbox_id, id: menu.item.id })}>Reply</MenuBtn>
           <MenuBtn onClick={() => setCompose({ mode: 'forward', mailbox: menu.item.mailbox_id, id: menu.item.id })}>Forward</MenuBtn>
           <MenuBtn onClick={() => void markDone(menu.item)}>Done (off my lists)</MenuBtn>
@@ -688,6 +801,26 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
           <MenuBtn onClick={() => setHidden(b.id, !hidden.has(b.id))}>{hidden.has(b.id) ? 'Put back on the dashboard' : 'Hide from the dashboard'}</MenuBtn>
         </div>
       ) })()}
+      {pops.map(p => {
+        const b = boxes.find(x => x.id === p.mailbox)
+        const here = !!cur && cur.id === p.mailbox && labelSet?.box === p.mailbox
+        const layer = pops.filter(x => x.z < p.z).length
+        return (
+          <PopBox key={p.key} pop={p} layer={layer} boxName={b?.name ?? ''} close={() => closePop(p.key)} toFront={() => popToFront(p.key)}>
+            {p.msg
+              ? <Reader key={p.msg.id} m={p.msg} boxed close={() => closePop(p.key)} actions={actions} labels={here ? labelSet!.labels : []} canEdit={here && labelSet!.can_edit}
+                  makeLabel={name => makeLabel(p.mailbox, name)} makeRule={from => setOrganize({ from })} canSend={canWrite} canDelete={b?.can_delete !== false} />
+              : <div className="px-4 py-3" aria-busy={!p.err}>
+                  <h3 className="text-base font-semibold text-foreground">{p.peek?.subject || '(no subject)'}</h3>
+                  {p.peek && <p className="mt-0.5 text-sm text-muted-foreground"><span className="font-medium text-foreground">{p.peek.from_name || p.peek.from_addr}</span> · {when(p.peek.date)}</p>}
+                  {p.err ? <p className="mt-3 text-sm text-danger">{p.err}</p> : <>
+                    {p.peek && <p className="mt-3 text-sm text-muted-foreground">{p.peek.snippet}</p>}
+                    <p className="mt-3 text-xs text-muted-foreground" role="status">Opening the whole conversation...</p>
+                  </>}
+                </div>}
+          </PopBox>
+        )
+      })}
       {help && <HelpSheet close={() => setHelp(false)} />}
       {organize && cur && <OrganizeSheet box={cur} labels={labelSet?.box === cur.id ? labelSet.labels : []} canEdit={labelSet?.box === cur.id && labelSet.can_edit} ruleFrom={organize.from}
         reload={async () => { await loadLabels(cur.id); await refresh() }} close={() => setOrganize(null)} say={say} />}
@@ -944,13 +1077,17 @@ const nextMonday = () => atMorning(((8 - new Date().getDay()) % 7) || 7)
 /** What a dragged conversation carries, so a label can tell it is mail being dropped on it. */
 const DRAG = 'text/x-rpmail-id'
 
-type RowProps = { onOpen: (it: Item) => void; onMenu: (e: React.MouseEvent, it: Item) => void; onStar?: (it: Item) => void }
+/** `onOpen` = one click (the message shows on the right); `onPop` = double-click (it opens in its own small box too). */
+type RowProps = { onOpen: (it: Item) => void; onMenu: (e: React.MouseEvent, it: Item) => void; onStar?: (it: Item) => void; onPop?: (it: Item) => void }
 
-function Row({ m, selected, boxLabel, onDone, onOpen, onMenu, onStar, pick, labelNames, drag }: { m: Item; selected?: boolean; boxLabel?: string; onDone?: () => void; pick?: { on: boolean; toggle: () => void }; labelNames?: Map<string, string>; drag?: boolean } & RowProps) {
+function Row({ m, selected, boxLabel, onDone, onOpen, onMenu, onStar, onPop, pick, labelNames, drag }: { m: Item; selected?: boolean; boxLabel?: string; onDone?: () => void; pick?: { on: boolean; toggle: () => void }; labelNames?: Map<string, string>; drag?: boolean } & RowProps) {
   const bold = m.unread || m.waiting
   const compact = useContext(Compact)
   return (
     <div onClick={() => onOpen(m)} onContextMenu={e => onMenu(e, m)} role="button" tabIndex={0} onKeyDown={e => e.key === 'Enter' && onOpen(m)}
+      onDoubleClick={onPop ? () => onPop(m) : undefined}
+      // A double-click would otherwise also select a word of the line.
+      onMouseDown={onPop ? e => { if (e.detail > 1) e.preventDefault() } : undefined}
       draggable={drag || undefined} onDragStart={drag ? e => { e.dataTransfer.setData(DRAG, m.id); e.dataTransfer.effectAllowed = 'move' } : undefined}
       className={cn('flex gap-2 px-3 border-b border-hairline cursor-pointer hover:bg-raised', compact ? 'py-1' : 'py-2', selected && 'bg-primary/10', m.unread && 'shadow-[inset_3px_0_0_var(--info)]', bold ? 'text-foreground' : 'text-muted-foreground')}>
       {pick && <input type="checkbox" className="mt-1 size-4 shrink-0" aria-label="Select this conversation" checked={pick.on} onClick={e => e.stopPropagation()} onChange={pick.toggle} />}
@@ -1283,7 +1420,10 @@ function BoxView({ box, filter, setFilter, list, sel, msg, msgErr, peek, rowProp
   const labelNames = useMemo(() => new Map(labels.map(l => [l.id, l.name])), [labels])
   const narrowed = !!(filter.from || filter.after || filter.before)
   return (
-    <div className="rp-card overflow-hidden">
+    // The list and the open message sit side by side whenever this box is wide enough (@2xl, about 670 px), whatever
+    // the size of the browser window (Trae, 12/4/26: "show up on the right on a single click"). Narrower, as on a
+    // phone, the message takes the place of the list until Back to the list.
+    <div className="@container rp-card overflow-hidden">
       <div className="rp-card-head rp-accent" data-tone="info">
         <div className="min-w-0">
           <h2 className="rp-card-title truncate">{box.name}</h2>
@@ -1303,7 +1443,7 @@ function BoxView({ box, filter, setFilter, list, sel, msg, msgErr, peek, rowProp
         </div>
       )}
       {/* On a phone the filters step aside while a conversation is open, so reading starts at the top of the screen. */}
-      <div className={cn('flex flex-wrap items-center gap-1.5 px-3 py-2 border-b border-hairline', sel && 'hidden lg:flex')}>
+      <div className={cn('flex flex-wrap items-center gap-1.5 px-3 py-2 border-b border-hairline', sel && 'hidden @2xl:flex')}>
         {views.map(([v, l]) => <button key={v} className="rp-chip" data-on={filter.view === v} onClick={() => setFilter({ ...filter, view: v })}>{l}{v === 'inbox' && box.unread ? ` (${box.unread})` : v === 'needs' && box.needs ? ` (${box.needs})` : ''}</button>)}
         <button className="rp-chip" data-on={filter.unread} onClick={() => setFilter({ ...filter, unread: !filter.unread })}>Unread only</button>
         <button className="rp-chip" data-on={filter.att} onClick={() => setFilter({ ...filter, att: !filter.att })}><Paperclip className="size-3" />Attachments</button>
@@ -1326,7 +1466,7 @@ function BoxView({ box, filter, setFilter, list, sel, msg, msgErr, peek, rowProp
         </form>
       </div>
       {searched && (
-        <div className={cn('flex flex-wrap items-center gap-2 px-3 py-1.5 border-b border-hairline bg-info-soft text-xs text-info', sel && 'hidden lg:flex')}>
+        <div className={cn('flex flex-wrap items-center gap-2 px-3 py-1.5 border-b border-hairline bg-info-soft text-xs text-info', sel && 'hidden @2xl:flex')}>
           <span className="min-w-0 flex-1">
             {searched.by === 'gmail'
               ? <>{list ? list.length : '...'} conversation{list?.length === 1 ? '' : 's'} found for &ldquo;{searched.q}&rdquo; in {scopeName(filter, labelNames)}, searched the same way Gmail does{filter.unread || filter.att || filter.starred || narrowed ? ', narrowed by the filters above' : ''}.</>
@@ -1339,7 +1479,7 @@ function BoxView({ box, filter, setFilter, list, sel, msg, msgErr, peek, rowProp
         </div>
       )}
       {(more || narrowed) && (
-        <form className={cn('flex flex-wrap items-center gap-2 px-3 py-2 border-b border-hairline text-xs text-muted-foreground', sel && 'hidden lg:flex')} onSubmit={e => { e.preventDefault(); reload() }}>
+        <form className={cn('flex flex-wrap items-center gap-2 px-3 py-2 border-b border-hairline text-xs text-muted-foreground', sel && 'hidden @2xl:flex')} onSubmit={e => { e.preventDefault(); reload() }}>
           <label className="inline-flex items-center gap-1.5">From <input className="rp-input !w-44" placeholder="name or address" value={filter.from ?? ''} onChange={e => setFilter({ ...filter, from: e.target.value })} /></label>
           <label className="inline-flex items-center gap-1.5">On or after <input type="date" className="rp-input !w-auto" value={filter.after ?? ''} onChange={e => setFilter({ ...filter, after: e.target.value })} /></label>
           <label className="inline-flex items-center gap-1.5">On or before <input type="date" className="rp-input !w-auto" value={filter.before ?? ''} onChange={e => setFilter({ ...filter, before: e.target.value })} /></label>
@@ -1350,7 +1490,7 @@ function BoxView({ box, filter, setFilter, list, sel, msg, msgErr, peek, rowProp
       )}
       {labels.length > 0 && (
         // In the mail window the folders are in the menu on the left, so this row only shows where that menu is not (phones).
-        <div className={cn('flex items-center gap-1.5 px-3 py-2 border-b border-hairline overflow-x-auto', sel && 'hidden lg:flex', win && 'md:!hidden')}>
+        <div className={cn('flex items-center gap-1.5 px-3 py-2 border-b border-hairline overflow-x-auto', sel && 'hidden @2xl:flex', win && 'md:!hidden')}>
           <span className="shrink-0 text-xs text-muted-foreground">Labels</span>
           {labels.map(l => (
             <button key={l.id} className={cn('rp-chip shrink-0', over === l.id && 'ring-2 ring-primary')} data-on={filter.label === l.id} title="Click to see what carries this label. Drag a conversation onto it to move it there."
@@ -1362,8 +1502,8 @@ function BoxView({ box, filter, setFilter, list, sel, msg, msgErr, peek, rowProp
           ))}
         </div>
       )}
-      <div className="lg:grid lg:grid-cols-[minmax(280px,38%)_1fr] lg:min-h-[60vh]">
-        <div className={cn('lg:border-r border-hairline lg:max-h-[78vh] overflow-y-auto', sel && 'hidden lg:block')}>
+      <div className="@2xl:grid @2xl:grid-cols-[minmax(260px,38%)_1fr] @2xl:min-h-[60vh]">
+        <div className={cn('@2xl:border-r border-hairline @2xl:max-h-[78vh] overflow-y-auto', sel && 'hidden @2xl:block')}>
           {filter.view === 'scheduled' && <ScheduledList box={box} openDraft={openDraft} say={say} stamp={list} />}
           {list && list.length > 0 && filter.view !== 'needs' && filter.view !== 'drafts' && (
             <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1.5 px-3 py-1.5 border-b border-hairline bg-card text-xs">
@@ -1390,12 +1530,12 @@ function BoxView({ box, filter, setFilter, list, sel, msg, msgErr, peek, rowProp
           {list && !list.length && filter.view !== 'scheduled' && <Empty>{box.loading ? 'Your mail is still loading. This fills in as it arrives.' : filter.view === 'drafts' ? 'No drafts. A message saved with Save to Gmail Drafts (here or in Gmail) shows here, to open and finish.' : filter.view === 'snoozed' ? 'Nothing is snoozed. Snooze a message to take it off your lists until a time you pick.' : 'Nothing here.'}</Empty>}
           {list?.map(m => <Row key={m.id} m={m} selected={sel?.id === m.id} pick={filter.view !== 'needs' && filter.view !== 'drafts' ? { on: picked.has(m.id), toggle: () => toggle(m.id) } : undefined} labelNames={labelNames} drag={labels.length > 0 && filter.view !== 'drafts'} {...rowProps} />)}
         </div>
-        <div className={cn('lg:max-h-[78vh] overflow-y-auto', !sel && 'hidden lg:block')}>
-          {!sel && <Empty>Pick a message to read it. Opening a message does not mark it read.</Empty>}
+        <div className={cn('@2xl:max-h-[78vh] overflow-y-auto', !sel && 'hidden @2xl:block')}>
+          {!sel && <Empty>Click a message to read it here. Double-click it to open it in its own box. Opening a message marks it read.</Empty>}
           {sel && !msg && (peek && !msgErr
             // While the message comes from Gmail, what the list already knows is shown, so the screen does not sit empty.
             ? <div className="px-4 py-3" aria-busy="true">
-                <button className={cn(btn('ghost', 'xs'), 'lg:hidden mb-2')} onClick={close}><ArrowLeft />Back to the list</button>
+                <button className={cn(btn('ghost', 'xs'), '@2xl:hidden mb-2')} onClick={close}><ArrowLeft />Back to the list</button>
                 <h3 className="text-base font-semibold text-foreground">{peek.subject || '(no subject)'}</h3>
                 <p className="mt-0.5 text-sm text-muted-foreground"><span className="font-medium text-foreground">{peek.from_name || peek.from_addr}</span> · {when(peek.date)}</p>
                 <p className="mt-3 text-sm text-muted-foreground">{peek.snippet}</p>
@@ -1410,13 +1550,64 @@ function BoxView({ box, filter, setFilter, list, sel, msg, msgErr, peek, rowProp
 }
 
 /**
+ * A message in its own small box (Trae, 12/4/26: "I would really prefer an email to open in its own small box when it's
+ * double clicked"). It floats over the page: drag it by its top bar, pull its bottom-right corner to size it. Several
+ * can be open; the one pressed last is on top, and Esc closes that one. On a phone it fills the screen.
+ */
+function PopBox({ pop, layer, boxName, close, toFront, children }: { pop: Pop; layer: number; boxName: string; close: () => void; toFront: () => void; children: React.ReactNode }) {
+  const [spot, setSpot] = useState(() => popSpot(pop.n, window.innerWidth, window.innerHeight))
+  const grab = useRef<{ dx: number; dy: number } | null>(null)
+  // The window was made smaller (or bigger): the box comes back onto the screen, and fills it on a phone-sized window.
+  useEffect(() => {
+    const fit = () => setSpot(s => {
+      const vw = window.innerWidth, vh = window.innerHeight
+      if (vw < 640 || s.full) return popSpot(pop.n, vw, vh)
+      const w = Math.min(s.w, vw - 32), h = Math.min(s.h, vh - 32)
+      return { ...s, w, h, x: Math.max(16, Math.min(s.x, vw - w - 16)), y: Math.max(16, Math.min(s.y, vh - h - 16)) }
+    })
+    window.addEventListener('resize', fit)
+    return () => window.removeEventListener('resize', fit)
+  }, [pop.n])
+  const title = pop.msg?.subject || pop.peek?.subject || '(no subject)'
+  const down = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (spot.full || e.button !== 0 || (e.target as HTMLElement).closest('button')) return
+    grab.current = { dx: e.clientX - spot.x, dy: e.clientY - spot.y }
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+  const move = (e: React.PointerEvent) => {
+    const g = grab.current
+    if (!g) return
+    // Some of the top bar always stays on the screen, so the box can be grabbed again.
+    setSpot(s => ({ ...s, x: Math.max(120 - s.w, Math.min(e.clientX - g.dx, window.innerWidth - 120)), y: Math.max(0, Math.min(e.clientY - g.dy, window.innerHeight - 40)) }))
+  }
+  const up = () => { grab.current = null }
+  return (
+    // Only the position is redrawn while dragging; the size is set once, so a size the person pulled to stays.
+    <div role="dialog" aria-label={'Message: ' + title} onPointerDown={toFront}
+      className={cn('fixed flex flex-col overflow-hidden bg-background text-foreground shadow-2xl', spot.full ? 'inset-0' : 'resize rounded-lg border border-border min-h-[240px] min-w-[360px]')}
+      style={spot.full ? { zIndex: 30 + layer } : { left: spot.x, top: spot.y, width: spot.w, height: spot.h, zIndex: 30 + layer }}>
+      <div className={cn('flex shrink-0 items-center gap-2 border-b border-hairline bg-raised px-3 py-1.5 select-none', !spot.full && 'cursor-move touch-none')}
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+        <Mail className="size-4 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</span>
+        {boxName && <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">{boxName}</span>}
+        <button className={btn('ghost', 'xs')} onClick={close} aria-label="Close this message" title="Close (Esc)"><X /></button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+    </div>
+  )
+}
+
+/**
  * One conversation: every message in it stacked, oldest first. The message that was picked is open; the others are one
  * line each until pressed, and their text is only fetched from Gmail then. The buttons at the top act on the whole
  * conversation; Reply, Reply all, Forward and Print sit on each message.
  */
-function Reader({ m, close, actions, labels, canEdit, makeLabel, makeRule, canSend, canDelete }: { m: Full; close: () => void; actions: Actions; labels: Label[]; canEdit: boolean; makeLabel: (name: string) => Promise<Label | null>; makeRule: (from: string) => void
+function Reader({ m, close, actions, labels, canEdit, makeLabel, makeRule, canSend, canDelete, boxed = false }: { m: Full; close: () => void; actions: Actions; labels: Label[]; canEdit: boolean; makeLabel: (name: string) => Promise<Label | null>; makeRule: (from: string) => void
   /** May this person send from any of their mailboxes, and may they delete in this one? An owner can switch either off for a shared mailbox. */
-  canSend: boolean; canDelete: boolean }) {
+  canSend: boolean; canDelete: boolean
+  /** Drawn in its own box (double-click): the box has its own close button, so there is no "Back to the list". */
+  boxed?: boolean }) {
   const [whenFor, setWhenFor] = useState<'snooze' | 'remind' | null>(null)
   const [picker, setPicker] = useState(false)
   const stack = useMemo(() => buildStack(m, m.thread), [m])
@@ -1444,7 +1635,7 @@ function Reader({ m, close, actions, labels, canEdit, makeLabel, makeRule, canSe
   return (
     <div>
       <div className="px-4 py-3 border-b border-hairline">
-        <button className={cn(btn('ghost', 'xs'), 'lg:hidden mb-2')} onClick={close}><ArrowLeft />Back to the list</button>
+        {!boxed && <button className={cn(btn('ghost', 'xs'), '@2xl:hidden mb-2')} onClick={close}><ArrowLeft />Back to the list</button>}
         <h3 className={cn('text-base text-foreground', anyUnread ? 'font-bold' : 'font-semibold')}>{m.subject || '(no subject)'}</h3>
         {many && (
           <p className="mt-0.5 text-xs text-muted-foreground">{stack.length} messages in this conversation, oldest first ·{' '}
