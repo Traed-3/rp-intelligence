@@ -22,8 +22,9 @@ const PARTS: Part[] = [
   ] },
   { id: 'read', title: 'Read mail', steps: [
     <>Press a mailbox name on the left. The tabs across the top are <b>Inbox</b>, <b>Needs you</b>, <b>Sent</b>, <b>Drafts</b>, <b>Filed</b>, <b>Snoozed</b> and <b>All</b>.</>,
-    <>Press a message to open the whole conversation, oldest at the top. The newest messages are open; the rest are one line each. Press a line to open it.</>,
-    <>Opening a message does <b>not</b> mark it read. Press <b>Mark read</b> when you are done with it.</>,
+    <>Click a message and the whole conversation shows on the right of the list, oldest at the top. The newest messages are open; the rest are one line each. Press a line to open it. (On a phone, or a narrow window, it takes the place of the list; <b>Back to the list</b> goes back.)</>,
+    <>Double-click a message to open it in its own box over the page as well. Drag the box by its top bar, pull its bottom-right corner to make it bigger, and press <b>X</b> or Esc to close it. Several can be open at once.</>,
+    <>Opening a message marks the whole conversation read, as in Gmail. Press <b>Mark unread</b> to keep it bold. In a shared mailbox, read or unread shows the same for everyone.</>,
     <>Pictures from the internet are hidden until you press <b>Show pictures</b>. Under a reply, the mail it answered is folded away: press <b>Show the quoted mail</b> to see it.</>,
   ] },
   { id: 'window', title: 'RPMail in its own window', steps: [

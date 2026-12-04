@@ -4,7 +4,7 @@ import { requireMe, mailboxFor, type Me } from '@/lib/rpmail/access'
 import { syncMailbox } from '@/lib/rpmail/sync'
 import { readMessage } from '@/lib/rpmail/mail-ops'
 import { replyQuoteHtml } from '@/lib/rpmail/rich'
-import { buildStack, startOpen, shownOf, isForward, htmlHasQuote, splitPlainQuote, shownText, ownPictures, frameHeight, messageDoc, QUOTE_CSS, type StackItem } from '@/lib/rpmail/thread-view'
+import { buildStack, startOpen, shownOf, isForward, htmlHasQuote, splitPlainQuote, shownText, ownPictures, frameHeight, messageDoc, QUOTE_CSS, hasUnread, asRead, popSpot, type StackItem } from '@/lib/rpmail/thread-view'
 
 // The conversation view: every message of a conversation stacked in the reader. Opening one message brings back who and
 // when for all the others (from Gmail, live), but the text of the others is only fetched when each is pressed.
@@ -91,6 +91,35 @@ describe('laying out a conversation', () => {
     expect(locked).not.toContain(QUOTE_CSS)
     expect(messageDoc('<p>hi</p>', { pictures: true, hideQuoted: false })).toContain('img-src data: https: http:;')
     expect(messageDoc('<p>hi</p>', { pictures: false, hideQuoted: true })).toContain(QUOTE_CSS)
+  })
+})
+
+describe('opening marks it read, and a double-click opens its own box (Trae, 12/4/26)', () => {
+  it('sees an unread message anywhere in the conversation, and reads the whole conversation', () => {
+    const conv = { id: 'b', unread: false, thread: [item('a', 1, { unread: true }), item('c', 3)] }
+    expect(hasUnread(conv)).toBe(true)
+    expect(hasUnread({ ...conv, unread: true, thread: [] })).toBe(true)
+    const read = asRead({ ...conv, unread: true })
+    expect(read.unread).toBe(false)
+    expect(read.thread.every(t => !t.unread)).toBe(true)
+    expect(hasUnread(read)).toBe(false)
+    expect(read.id).toBe('b')
+    expect(conv.thread[0].unread).toBe(true)   // the conversation it was given is left as it was
+  })
+
+  it('opens each new box a step lower and to the right, always on the screen; on a phone it fills the screen', () => {
+    const a = popSpot(0, 1500, 950), b = popSpot(1, 1500, 950)
+    expect(b.x - a.x).toBe(28)
+    expect(b.y - a.y).toBe(28)
+    expect(a.full).toBe(false)
+    for (let n = 0; n < 12; n++) for (const [w, h] of [[1500, 950], [800, 600], [700, 500]]) {
+      const s = popSpot(n, w, h)
+      expect(s.x).toBeGreaterThanOrEqual(0)
+      expect(s.y).toBeGreaterThanOrEqual(0)
+      expect(s.x + s.w).toBeLessThanOrEqual(w)
+      expect(s.y + s.h).toBeLessThanOrEqual(h)
+    }
+    expect(popSpot(3, 390, 800)).toEqual({ x: 0, y: 0, w: 390, h: 800, full: true })
   })
 })
 
