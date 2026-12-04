@@ -1327,7 +1327,9 @@ the row to the lead, the team, econstruction and herself. "Create something in r
   day (has a crew / no crew yet), and New hire (a person with no login: name + email).
 - Telling the crew (`sendDispatch` in lib/crew-dispatch-send.ts): bell row (type `crew_dispatch`) + phone push to everyone
   with a login, and an email (Resend) to each person, to `DISPATCH_COPY_TO` (the Construction Department mailbox) and to
-  whoever pressed it. The same people the Smartsheet workflow emailed. A card shows Dispatched / Changed since it was sent
+  whoever pressed it. ONE EMAIL A DAY TO THE CONSTRUCTION DEPARTMENT MAILBOX (Trae, 12/4/26): `sendDayCopy` sends it one
+  email per dispatch day listing every crew card of that day, with the first dispatch of the day; later cards and re-sends
+  that day do not email it again (claim row in `con_dispatch_day_copies`, migration construction_dispatch_day_copy.sql). A card shows Dispatched / Changed since it was sent
   (`isCurrent`: `updated_at` is set by the app, there is NO updated_at trigger on this table; keep it that way).
 - Crew side: `/my/dispatch` (under My Plate, so every role can open it) lists the person's dispatched cards from today on;
   the phone home shows a "Today's dispatch" strip when there is one. A draft never shows to the crew.
@@ -1336,6 +1338,7 @@ the row to the lead, the team, econstruction and herself. "Create something in r
   supabase/migrations/construction_crew_dispatch.sql, APPLIED 2026-12-04 via Supabase MCP. The lists were seeded from the
   Smartsheet's drop-downs; the two crews of 12/4/26 were loaded so the first Copy has something to copy.
 - lib/crew-dispatch.ts is rules only (the client card imports it): do not import server code there.
-- Not done: the Smartsheet workflow is still on (turn it off once Peggy has moved over); no history import (2,310 old rows);
+- 9/8 - 12/3/26 (77 cards) were loaded from the Smartsheet on 12/4/26 as already dispatched; older rows were not.
+- Not done: the Smartsheet workflow is still on (turn it off once Peggy has moved over);
   no link from a job page to its dispatches (`job_id` is filled when the site has exactly one open job); time off is only
   shown as a note from the schedule.

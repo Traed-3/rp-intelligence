@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { canWriteConstruction } from '@/lib/construction'
 import { REPORT_TIMES, isCurrent, siteKey, type Dispatch, type DispatchPerson } from '@/lib/crew-dispatch'
-import { sendDispatch } from '@/lib/crew-dispatch-send'
+import { sendDayCopy, sendDispatch } from '@/lib/crew-dispatch-send'
 
 export type DispatchState = { error?: string; ok?: string } | null
 
@@ -106,6 +106,7 @@ export async function saveDispatch(id: string | null, _state: DispatchState, for
     if (!d) return { error: 'That crew was not found.' }
     const r = await sendDispatch(admin, d, who)
     if (r.error) return { error: r.error }
+    await sendDayCopy(admin, who.company_id, dispatch_date)
     ok = `Dispatched to ${r.told} ${r.told === 1 ? 'person' : 'people'}.`
   }
   revalidatePath(PAGE)
@@ -154,6 +155,7 @@ export async function sendDay(date: string): Promise<DispatchState> {
     if (r.error) problems.push(`${d.site_number}: ${r.error}`)
     else sent++
   }
+  if (sent) await sendDayCopy(admin, who.company_id, date)
   revalidatePath(PAGE)
   if (problems.length) return { error: `${sent} dispatched. Not sent: ${problems.join(' ')}` }
   return { ok: `${sent} ${sent === 1 ? 'crew' : 'crews'} dispatched.` }
