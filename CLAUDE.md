@@ -1354,7 +1354,7 @@ vendor in that area", then "backfill the info from old tickets ... old receipts"
   `siteKey` reads "SU -1800 (80015635)", "su 1800", "Wawa 680", "0662"), a street address, then a town (the state comes
   from our own sites in that town, so "Winchester" is VA). Address lookup = US Census geocoder, then OpenStreetMap leaning
   toward VA / MD / WV; no API key. A site's point is saved on `con_sites.lat/lng` the first time it is looked up.
-- "In the area" = the vendor's plant OR a past pour with them within 50 miles, closest first; a vendor used within 25 miles
+- "In the area" = the vendor's plant OR a past pour with them within 30 miles, closest first; a vendor used within 25 miles
   gets a green "Used N mi from here" tag. Sections: ready mix & mobile mix, concrete subs (always all of them: they travel),
   concrete dump / recycling within 40 miles (vendors with category `disposal`). Miles are straight-line. No text typed =
   every concrete vendor.
