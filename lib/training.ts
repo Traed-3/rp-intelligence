@@ -160,6 +160,7 @@ export type TrainingRecord = {
   id: string; company_id: string; profile_id: string | null; person_name: string | null; slug: string; version: number
   furthest_seconds: number; started_at: string; watched_at: string | null
   signed_name: string | null; signature: string | null; statement: string | null; signed_at: string | null; updated_at: string
+  checkpoints_passed: number
   quiz_score: number | null; quiz_total: number | null; quiz_attempts: number; quiz_passed_at: string | null
   practical_at: string | null; practical_by: string | null; practical_by_name: string | null; practical_signature: string | null
   practical_machine: string | null; practical_notes: string | null; practical_items: string[] | null

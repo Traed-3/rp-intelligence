@@ -7,7 +7,7 @@ import { roleMayVisit } from '@/lib/role-access'
 import { canUseFieldSurveys } from '@/lib/field-surveys'
 import { TRAINING_BUCKET, type TrainingRecord, trainingVideosFor, trainingStatement, trainingDate } from '@/lib/training'
 import { TrainingPlayer } from '@/components/training/training-player'
-import { quizForClient } from '@/lib/training-quiz'
+import { quizForClient, checkpointsForClient } from '@/lib/training-quiz'
 import { TitleIcon } from '@/components/ui/title-icon'
 
 export const dynamic = 'force-dynamic'
@@ -55,6 +55,7 @@ export default async function TrainingVideoPage({ params }: { params: Promise<{ 
       {videoUrl ? (
         <TrainingPlayer slug={item.slug} src={videoUrl} poster={posterUrl ?? undefined} chapters={item.chapters} duration={item.video.seconds}
           startFurthest={Number(record?.furthest_seconds ?? 0)} startWatched={!!record?.watched_at} statement={trainingStatement(item)} signerName={me}
+          stops={record?.watched_at ? [] : checkpointsForClient(item)} startPassed={record?.checkpoints_passed ?? 0}
           quiz={item.hasQuiz && !record?.quiz_passed_at ? quizForClient(item.slug) : null}
           quizScore={record?.quiz_passed_at && record.quiz_total ? `${record.quiz_score} of ${record.quiz_total}` : null}
           practical={item.hasPractical ? { done: record?.practical_at ? { by: record.practical_by_name ?? 'the office', date: trainingDate(record.practical_at), machine: record.practical_machine } : null } : null}
