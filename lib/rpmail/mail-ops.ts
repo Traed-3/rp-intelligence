@@ -6,7 +6,7 @@ import { contentRules, contentGuard } from './company'
 import { getPrefs, dayStartIn, DEFAULT_TZ } from './prefs'
 import { knownSites, loadMessages, toRow, walkParts, bodyText, gmailFind, FIND_MAX, PLAIN_STAR, type IndexRow } from './sync'
 import { buildRaw, cleanRecipients, pricingGuard, type OutFile } from './mime'
-import { parseAddrs, decodeWords, splitAddrList, dropBlocks } from './parse'
+import { parseAddrs, decodeWords, splitAddrList, dropBlocks, senderConfirmed } from './parse'
 import { takeAttachments, takePictures, dropAttachments, MAX_ATTACH } from './compose-ops'
 import { randomBytes } from 'crypto'
 import { draftCarry, draftId, getDraft } from './drafts'
@@ -249,6 +249,8 @@ export async function readMessage(who: Me, p: Record<string, string>) {
     attachments: files.map((f, i) => ({ i, name: f.name, type: f.type, size: f.size, inline: f.inline })).filter(f => !f.inline || !safe),
     thread,
     done: !!done, hidden: isHidden(m.labelIds), ...(snooze ? { snooze } : {}),
+    // The receiving server confirmed the sender's domain: only then may "Always show pictures from" act (12/4/26).
+    sender_ok: senderConfirmed(h['authentication-results'], row.from_addr),
   }
 }
 

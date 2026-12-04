@@ -195,7 +195,7 @@ function PicsFrom({ list, save }: { list: string[]; save: (next: string[], msg: 
   const run = async (next: string[], msg: string) => { setBusy(true); await save(next, msg); setBusy(false) }
   const typed = add.trim().toLowerCase()
   return (
-    <Card title="Pictures in mail" hint="Pictures from the internet (logos, newsletter pictures) stay hidden until you press Show pictures under a message, so a sender cannot tell when or where you opened their mail. Pictures attached to a message always show. Pictures from the senders below always show too.">
+    <Card title="Pictures in mail" hint="Pictures from the internet (logos, newsletter pictures) stay hidden until you press Show pictures under a message, so a sender cannot tell when or where you opened their mail. Pictures attached to a message always show. Pictures from the senders below always show too, on mail the receiving server confirmed as really from them (a fake using their address stays hidden).">
       {!list.length && <p className="text-muted-foreground">No senders yet. Under a message with hidden pictures, press <strong className="text-foreground">Always show pictures from</strong> that sender.</p>}
       {list.length > 0 && (
         <ul className="divide-y divide-hairline rounded-md border border-border">

@@ -44,6 +44,8 @@ type Summary = { day: string; created: number; data: { since: number; boxes: { i
 type Move = { id: number; mailbox_id: string; subject: string; from_place: string; to_place: string; undone: boolean; created_at: number }
 type Overview = { prefs?: Prefs; boxes: BoxInfo[]; needs: Item[]; foryou: Item[]; plate: { items: PlateItem[]; error: string | null }; summary: Summary | null; moves: Move[]; now: number }
 type Full = Item & { cc_addrs: string; to_full: string; cc_full: string; text: string; html: string | null; done: boolean; hidden: boolean
+  /** The receiving mail server confirmed it really comes from the sender's domain (only then may "Always show pictures" act). */
+  sender_ok?: boolean
   attachments: { i: number; name: string; type: string; size: number; inline: boolean }[]
   thread: ThreadItem[] }
 type Toast = { text: string; undo?: () => void } | null
@@ -1729,7 +1731,10 @@ function Reader({ m, close, actions, labels, canEdit, makeLabel, makeRule, canSe
 function MessageCard({ f, many, fold, canSend, actions }: { f: Full; many: boolean; fold: () => void; canSend: boolean; actions: Actions }) {
   const [shown, setImgs] = useState(false)      // pictures from the internet stay hidden until asked for, per message
   const pics = useContext(Pics)
-  const always = pics.on(f.from_addr)           // ...unless this person chose to always see this sender's pictures
+  // ...unless this person chose to always see this sender's pictures. Anyone can type any From address, so that only acts
+  // on mail the receiving server confirmed as really coming from the sender's domain (security review, 12/4/26).
+  const listed = pics.on(f.from_addr)
+  const always = listed && !!f.sender_ok
   const imgs = shown || always
   const [quoted, setQuoted] = useState(false)   // the mail a reply was answering stays folded: it is already in the stack above
   const [tall, setTall] = useState(false)
@@ -1798,10 +1803,16 @@ function MessageCard({ f, many, fold, canSend, actions }: { f: Full; many: boole
           <ImageIcon className="size-3.5" />
           {always
             ? <>Pictures from {f.from_addr} always show. <button className="underline" onClick={() => pics.set(f.from_addr, false)}>Stop showing them</button></>
-            : <>
-                {!imgs && <>Pictures from the internet are hidden. <button className="underline" onClick={() => setImgs(true)}>Show pictures</button></>}
-                {f.from_addr && <button className="underline" onClick={() => pics.set(f.from_addr, true)} title="Their pictures show by themselves from now on. Settings lists the senders you picked.">Always show pictures from {f.from_addr}</button>}
-              </>}
+            : listed
+              // On the list, but this message could not be confirmed as theirs: it may be a fake using their address.
+              ? <>
+                  {!imgs && <>Pictures are hidden: this message could not be confirmed as really coming from {f.from_addr}. <button className="underline" onClick={() => setImgs(true)}>Show pictures</button></>}
+                  <button className="underline" onClick={() => pics.set(f.from_addr, false)}>Stop always showing their pictures</button>
+                </>
+              : <>
+                  {!imgs && <>Pictures from the internet are hidden. <button className="underline" onClick={() => setImgs(true)}>Show pictures</button></>}
+                  {f.from_addr && f.sender_ok && <button className="underline" onClick={() => pics.set(f.from_addr, true)} title="Their pictures show by themselves from now on, on mail confirmed as really from them. Settings lists the senders you picked.">Always show pictures from {f.from_addr}</button>}
+                </>}
         </div>
       )}
       {f.html

@@ -26,7 +26,7 @@ const PARTS: Part[] = [
     <>Double-click a message to open it in its own box over the page as well. Drag the box by its top bar, pull its bottom-right corner to make it bigger, and press <b>X</b> or Esc to close it. Several can be open at once.</>,
     <>Opening a message marks the whole conversation read, as in Gmail. Press <b>Mark unread</b> to keep it bold. In a shared mailbox, read or unread shows the same for everyone.</>,
     <>Pictures from the internet (logos, newsletter pictures) are hidden until you press <b>Show pictures</b>, so a sender cannot tell when or where you opened their mail. Pictures attached to a message always show.</>,
-    <>To always see one sender&rsquo;s pictures, press <b>Always show pictures from</b> that sender under their message. Their pictures show by themselves from then on, for you only. <b>Stop showing them</b> (under the message) or <b>Remove</b> in Settings, <b>Pictures in mail</b>, hides them again.</>,
+    <>To always see one sender&rsquo;s pictures, press <b>Always show pictures from</b> that sender under their message. Their pictures show by themselves from then on, for you only, on mail Gmail (or Proton) confirmed as really from them; a fake using their address stays hidden. <b>Stop showing them</b> (under the message) or <b>Remove</b> in Settings, <b>Pictures in mail</b>, hides them again.</>,
     <>Under a reply, the mail it answered is folded away: press <b>Show the quoted mail</b> to see it.</>,
   ] },
   { id: 'window', title: 'RPMail in its own window', steps: [

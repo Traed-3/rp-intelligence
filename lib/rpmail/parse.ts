@@ -148,3 +148,34 @@ export function isBulk(headers: Record<string, string>, fromAddr: string): boole
 }
 
 export const splitAddrList = (s: string | null | undefined) => (s || '').split(/[,;]/).map(a => a.trim()).filter(Boolean)
+
+/**
+ * Did the mail server that received this message confirm it really comes from the domain in its From address? Anyone can
+ * type any From address, so "Always show pictures from <sender>" (12/4/26) only acts on mail that passed this check; a
+ * forged message from a trusted address keeps its pictures hidden.
+ *
+ * `results` is the TOPMOST Authentication-Results header only: Gmail (or Proton) adds it on arrival above everything the
+ * sender wrote, so a fake one further down is never read. Yes when DMARC passed for the From domain, or DKIM or SPF passed
+ * for that domain (or a domain inside it, or the domain it is inside). Everything else, including no header, is no.
+ */
+export function senderConfirmed(results: string | null | undefined, fromAddr: string): boolean {
+  const from = (fromAddr.split('@').pop() ?? '').trim().toLowerCase().replace(/>$/, '')
+  if (!results || !from || !fromAddr.includes('@')) return false
+  const aligned = (d: string) => {
+    const dom = d.replace(/^[^@]*@/, '').replace(/[>;,]+$/, '').toLowerCase()
+    return !!dom && (dom === from || from.endsWith('.' + dom) || dom.endsWith('.' + from))
+  }
+  // The first part names the server that checked; then one part per check, e.g. "dkim=pass header.i=@vendor.com".
+  // Notes in brackets are the server's own remarks and are dropped. Long headers are cut short before reading.
+  const parts = results.slice(0, 6000).replace(/\([^()]*\)/g, ' ').split(';').slice(1)
+  for (const part of parts) {
+    const words = part.trim().split(/\s+/)
+    const [method, result] = (words[0] ?? '').toLowerCase().split('=')
+    if (result !== 'pass') continue
+    const prop = (k: string) => words.slice(1).find(w => w.toLowerCase().startsWith(k + '='))?.slice(k.length + 1) ?? ''
+    if (method === 'dmarc' && aligned(prop('header.from') || from)) return true
+    if (method === 'dkim' && (aligned(prop('header.d')) || aligned(prop('header.i')))) return true
+    if (method === 'spf' && aligned(prop('smtp.mailfrom') || prop('smtp.helo'))) return true
+  }
+  return false
+}
