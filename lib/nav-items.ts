@@ -63,6 +63,8 @@ const navItems: NavItem[] = [
     item({ href: '/construction/permits', label: 'Permits', icon: FileCheck2, construction: true, module: 'construction' }),
     item({ href: '/construction/vendors', label: 'Vendors', icon: Truck, construction: true, module: 'construction' }),
     item({ href: '/construction/schedule', label: 'Schedule', icon: CalendarCheck, construction: true, module: 'construction' }),
+    // Who goes where each day; takes the place of the Smartsheet dispatcher (Trae, 12/4/26).
+    item({ href: '/construction/dispatch', label: 'Crew Dispatch', short: 'Dispatch', icon: Users, construction: true, module: 'construction' }),
     item({ href: '/construction/jobs', label: 'Jobs', icon: ClipboardList, construction: true, module: 'construction' }),
     item({ href: '/construction/reports', label: 'Reports', icon: ChartColumn, construction: true, module: 'construction' }),
   ] }),
