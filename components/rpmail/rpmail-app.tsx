@@ -1260,6 +1260,13 @@ function ScheduledList({ box, openDraft, say, stamp }: { box: BoxInfo; openDraft
   )
 }
 
+/** Folders a search can look in. The others (Needs you, Drafts, Scheduled, Snoozed) are lists, not folders, and a search from one looks in All. */
+const SEARCHABLE: Filter['view'][] = ['inbox', 'sent', 'filed', 'all']
+/** What the "Search in" picker shows: the label on screen, else the folder on screen, else All folders. */
+const scopeOf = (f: Filter) => f.label ? 'label:' + f.label : SEARCHABLE.includes(f.view) ? f.view : 'all'
+const SCOPE_NAMES: Record<string, string> = { all: 'all folders', inbox: 'Inbox', sent: 'Sent', filed: 'Filed' }
+const scopeName = (f: Filter, labels: Map<string, string>) => f.label ? (labels.get(f.label) ?? 'this label').replace(/\//g, ' / ') : SCOPE_NAMES[scopeOf(f)]
+
 function BoxView({ box, filter, setFilter, list, sel, msg, msgErr, peek, rowProps, reload, bulk, close, searched, actions, editSig, disconnect, labels, canEdit, openOrganize, makeLabel, canSend, openDraft, say }: {
   box: BoxInfo; filter: Filter; setFilter: (f: Filter) => void; list: Item[] | null; sel: { mailbox: string; id: string } | null; msg: Full | null; msgErr: string; peek: Item | null
   rowProps: RowProps; reload: () => void; bulk: (ids: string[], action: BulkAction, extra?: { label: string; move: boolean }) => void; close: () => void; searched: { q: string; left: number; by: 'gmail' | 'saved'; paused: boolean } | null; actions: Actions; editSig: () => void; disconnect?: () => void
@@ -1302,18 +1309,27 @@ function BoxView({ box, filter, setFilter, list, sel, msg, msgErr, peek, rowProp
         <button className="rp-chip" data-on={filter.att} onClick={() => setFilter({ ...filter, att: !filter.att })}><Paperclip className="size-3" />Attachments</button>
         <button className="rp-chip" data-on={!!filter.starred} onClick={() => setFilter({ ...filter, starred: !filter.starred })}><Star className="size-3" />Starred</button>
         <button className="rp-chip" data-on={more || narrowed} onClick={() => setMore(!more)}><SlidersHorizontal className="size-3" />More filters</button>
-        {/* Like Gmail's search box: it searches the whole mailbox, every folder and every date, whatever folder is on screen.
-            So a search starts on All; Inbox, Sent and the other filters then narrow what was found. */}
-        <form className="ml-auto flex items-center gap-1.5" onSubmit={e => { e.preventDefault(); if (filter.q.trim().length > 1 && (filter.view !== 'all' || filter.label)) setFilter({ ...filter, view: 'all', label: undefined }); else reload() }}>
+        {/* The search looks in the folder picked beside it, which starts as the folder on screen (Trae, 12/4/26: "when I
+            search in Sent it keeps moving to All - I want to be able to select the folder to search from"). Needs you,
+            Drafts, Scheduled and Snoozed are not searched, so a search from one of those looks in All folders. */}
+        <form className="ml-auto flex flex-wrap items-center gap-1.5" onSubmit={e => { e.preventDefault(); if (filter.q.trim().length > 1 && !filter.label && !SEARCHABLE.includes(filter.view)) setFilter({ ...filter, view: 'all' }); else reload() }}>
           <input id="rp-search" className="rp-input !w-44 sm:!w-56" placeholder="Search this mailbox" value={filter.q} onChange={e => setFilter({ ...filter, q: e.target.value })} />
-          <button className={btn('outline', 'sm')} type="submit" title="Search all of this mailbox, the same way Gmail does"><Search /></button>
+          <select className="rp-input !w-auto max-w-44" aria-label="Search in" title="Which folder to search" value={scopeOf(filter)}
+            onChange={e => { const v = e.target.value; setFilter(v.startsWith('label:') ? { ...filter, view: 'all', label: v.slice(6) } : { ...filter, view: v as Filter['view'], label: undefined }) }}>
+            <option value="all">All folders</option>
+            <option value="inbox">Inbox</option>
+            <option value="sent">Sent</option>
+            <option value="filed">Filed</option>
+            {labels.length > 0 && <optgroup label="Folders and labels">{labels.map(l => <option key={l.id} value={'label:' + l.id}>{l.name.replace(/\//g, ' / ')}</option>)}</optgroup>}
+          </select>
+          <button className={btn('outline', 'sm')} type="submit" title="Search the folder picked, the same way Gmail does"><Search /></button>
         </form>
       </div>
       {searched && (
         <div className={cn('flex flex-wrap items-center gap-2 px-3 py-1.5 border-b border-hairline bg-info-soft text-xs text-info', sel && 'hidden lg:flex')}>
           <span className="min-w-0 flex-1">
             {searched.by === 'gmail'
-              ? <>{list ? list.length : '...'} conversation{list?.length === 1 ? '' : 's'} found for &ldquo;{searched.q}&rdquo;, searched the same way Gmail does{filter.view !== 'all' || filter.unread || filter.att || filter.starred || filter.label || narrowed ? ', narrowed by the filters above' : ''}.</>
+              ? <>{list ? list.length : '...'} conversation{list?.length === 1 ? '' : 's'} found for &ldquo;{searched.q}&rdquo; in {scopeName(filter, labelNames)}, searched the same way Gmail does{filter.unread || filter.att || filter.starred || narrowed ? ', narrowed by the filters above' : ''}.</>
               : <>Gmail did not answer, so this searched only what RPMail has saved for &ldquo;{searched.q}&rdquo; (the inbox, folders and the last 90 days).</>}
             {searched.left > 0 && (searched.paused
               ? <> {searched.left} more that Gmail found could not be brought in yet: Gmail asked RPMail to slow down. Search again in a few minutes to get the rest.</>

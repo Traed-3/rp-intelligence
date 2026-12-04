@@ -129,11 +129,14 @@ export async function listMessages(who: Me, p: Record<string, string>) {
     return q
   }
   const shown = (rows: Row[], max = 200) => tag(groupThreads(rows.filter(r => view !== 'inbox' || !asleep.has(r.thread_id)), max))
-  // Something typed in the search box: Gmail's own search of the whole mailbox, so the answer is the one Gmail gives
-  // (Trae, 11/30/26). The folder and filters on screen then narrow what Gmail found.
+  // Something typed in the search box: Gmail's own search, so the answer is the one Gmail gives (Trae, 11/30/26). It looks
+  // in the folder picked for the search (Trae, 12/4/26: a search in Sent has to stay in Sent); Inbox, Sent and Filed are
+  // handed to Gmail too, so it looks only there. The Mac helper for Proton reads in:inbox and passes over the others, and
+  // the folder and filters on screen narrow what came back either way.
   const text = (p.q ?? '').trim().slice(0, 200)
   if (text.length > 1) {
-    const hit = await gmailFind(box, text, Date.now() + 25_000)
+    const scope = view === 'inbox' ? ' in:inbox' : view === 'sent' ? ' in:sent' : view === 'filed' ? ' -in:inbox -in:sent' : ''
+    const hit = await gmailFind(box, text + scope, Date.now() + 25_000)
     if (hit) {
       const rows: Row[] = []
       for (let i = 0; i < hit.ids.length; i += 150) {

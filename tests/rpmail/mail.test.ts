@@ -70,6 +70,16 @@ describe('loading and reading', () => {
     expect((await listMessages(me, { mailbox: box, view: 'inbox', q: 'vendor parts' })).messages.map(m => m.id)).toEqual([m1])
   })
 
+  it('searches only the folder picked: a search in Sent stays in Sent (Trae, 12/4/26)', async () => {
+    const out = world.gmail.add('ann@gmail.com', { from: 'Ann Owner <ann@gmail.com>', to: 'pat@vendor.com', subject: 'Order placed for 34006', body: 'Ordered.', labelIds: ['SENT'] }).id
+    const filed = world.gmail.add('ann@gmail.com', { from: 'pat@vendor.com', subject: 'Invoice 34006', body: 'Paid.', labelIds: [] }).id
+    const ids = async (view: string) => (await listMessages(me, { mailbox: box, view, q: '34006' })).messages.map(m => m.id).sort()
+    expect(await ids('sent')).toEqual([out])
+    expect(await ids('inbox')).toEqual([m1])
+    expect(await ids('filed')).toEqual([filed])
+    expect(await ids('all')).toEqual([m1, out, filed].sort())
+  })
+
   it('says the sign-in has ended when Google has revoked it', async () => {
     const b = addBox(A, 'gone@gmail.com', 'shared', [ann])
     world.gmail.revoked.add('gone@gmail.com')
