@@ -52,6 +52,7 @@ describe('training sign-off', () => {
     expect(canEvaluateTraining(null)).toBe(false)
   })
   it('every in-video question lands on a real chapter, in order, and the phone never gets the answers', () => {
+    for (const v of TRAINING_VIDEOS) expect(TRAINING_CHECKPOINTS[v.slug]?.length, v.slug).toBeGreaterThan(0)   // every training video has them
     for (const [slug, list] of Object.entries(TRAINING_CHECKPOINTS)) {
       const v = TRAINING_VIDEOS.find(x => x.slug === slug)!
       expect(v).toBeTruthy()

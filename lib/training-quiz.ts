@@ -60,6 +60,43 @@ export const TRAINING_CHECKPOINTS: Record<string, TrainingCheckpoint[]> = {
     { after: 'Tank Replacements', questions: [{ q: 'How far back from the edge of an excavation do spoil and material stay?', options: ['At the edge is fine', '6 inches', 'At least 2 feet'], answer: 2 }] },
     { after: 'Fuel, Problems and Parking', questions: [{ q: 'When you park the machine for the night:', options: ['Lift arms up, to keep the attachment clean', 'Attachment down, brake on, engine off, key out and with you', 'Leave the key in it for the morning crew'], answer: 1 }] },
   ],
+  'lockout-tagout': [
+    { after: 'What lockout / tagout is', questions: [{ q: 'You switch the breaker off and tell the cashier. Is that a lockout?', options: ['Yes', 'Yes, if you put tape on the breaker', 'No. Only a lock holding it off is a lockout'], answer: 2 }] },
+    { after: 'Energy at a fuel site', questions: [{ q: 'After the pump shuts off, the product line:', options: ['Stays pressurized until you bleed it', 'Is empty', 'Is safe to open right away'], answer: 0 }] },
+    { after: 'The emergency stop is not a lockout', questions: [{ q: 'Why is the emergency stop not a lockout?', options: ['It only shuts off the lights', 'Anyone in the store can reset it while you are in a dispenser', 'It takes too long to reset'], answer: 1 }] },
+    { after: 'Your lockout kit', questions: [{ q: 'You get to the job and you have no lockout device. You:', options: ['Turn the breaker off and tape it', 'Have a helper stand at the panel', 'Do not do the work. Call the office and get one'], answer: 2 }] },
+    { after: 'Step 1: Notify', questions: [{ q: 'Before you shut anything down, you tell the store manager or site contact:', options: ['What is going off and for how long', 'Nothing, they will see the cones', 'Only that you are on site'], answer: 0 }] },
+    { after: 'Step 3: Isolate', questions: [{ q: 'The panel directory says which breaker feeds the dispenser. You:', options: ['Trust it. It is the official label', 'Read it, but do not trust it alone', 'Skip it and turn off the main'], answer: 1 }] },
+    { after: 'Step 4: Lock and tag', questions: [
+      { q: 'Three people are working on the same equipment. How many locks go on?', options: ['One, the foreman\'s', 'Two', 'Three, one for each person, on a hasp'], answer: 2 },
+      { q: 'When do you send the picture of the locked panel?', options: ['Before you start the work', 'At the end of the day', 'Only if the office asks'], answer: 0 },
+    ] },
+    { after: 'Step 5: Verify', questions: [{ q: 'How do you meter the equipment?', options: ['Test the equipment once', 'Check the meter on a live circuit, test the equipment, then check the meter on the live circuit again', 'Look at the breaker handle'], answer: 1 }] },
+    { after: 'Step 6: Restore', questions: [{ q: 'Who takes a lock off?', options: ['Only the person who put it on', 'Anyone on the crew', 'The store manager'], answer: 0 }] },
+    { after: 'If the lock\'s owner is gone', questions: [{ q: 'A lock is still on and the person who put it on has left. You:', options: ['Cut it off', 'Call your supervisor', 'Work around it'], answer: 1 }] },
+    { after: 'Closures: disconnected, not locked', questions: [{ q: 'A system is shut down for good (tank removal or site closure). The circuit is:', options: ['Left locked out', 'Left with the breaker off', 'Disconnected: tested dead, wires capped, breaker marked spare'], answer: 2 }] },
+  ],
+  'pre-trip-inspection': [
+    { after: 'Before you start', questions: [{ q: 'Which RP trucks are commercial motor vehicles under the federal rules?', options: ['Only trucks that need a CDL', 'Any truck rated 10,001 pounds or more, by itself or with a trailer', 'Only trucks pulling a trailer'], answer: 1 }] },
+    { after: 'Step 1: Approach', questions: [{ q: 'The truck rating plus the trailer rating adds up to 26,001 pounds or more. You:', options: ['Stop and call the office before you hook up', 'Hook up and drive slower', 'Take some weight off the truck'], answer: 0 }] },
+    { after: 'Step 2: Engine compartment', questions: [{ q: 'The brake fluid is low. That means:', options: ['Nothing, top it off', 'It is normal in cold weather', 'There is a leak or the pads are worn. Write it up'], answer: 2 }] },
+    { after: 'Step 3: Cab and start-up', questions: [{ q: 'The steering wheel has more than about 2 inches of free play. You:', options: ['Drive it carefully to the job', 'Write it up and do not drive it', 'Tell the shop at the end of the week'], answer: 1 }] },
+    { after: 'Step 4: Lights', questions: [{ q: 'You have no helper to check the lights. You:', options: ['Back up to a wall and watch the reflection', 'Skip the rear lights', 'Assume they work if the dash is clear'], answer: 0 }] },
+    { after: 'Step 5: Walkaround', questions: [
+      { q: 'How much tread do the front tires need?', options: ['2/32 inch', 'Any tread you can see', 'At least 4/32 inch'], answer: 2 },
+      { q: 'A rust streak running from a lug nut means:', options: ['The lug nut is loose', 'The wheel was just washed', 'Nothing'], answer: 0 },
+    ] },
+    { after: 'Step 6: Trailer and coupling', questions: [
+      { q: 'The red hitch is:', options: ['The 2-5/16 inch ball, for double-axle trailers', 'The 2 inch ball, for single-axle trailers', 'For any trailer'], answer: 1 },
+      { q: 'The safety chains go:', options: ['Straight back, hooked to the ball', 'One chain is enough', 'Crossed under the tongue, hooked to the truck'], answer: 2 },
+    ] },
+    { after: 'Step 7: Load securement', questions: [
+      { q: 'How does RP tie down a Bobcat or an excavator?', options: ['At four points, one near each corner', 'Two chains, front and back', 'The bucket on the deck holds it'], answer: 0 },
+      { q: 'After you leave, you check the load again:', options: ['Only if you hear something', 'Within the first 50 miles', 'When you get to the job'], answer: 1 },
+    ] },
+    { after: 'Step 8: Emergency equipment', questions: [{ q: 'You break down. How soon do the triangles go out?', options: ['Within an hour', 'Only at night', 'Within 10 minutes'], answer: 2 }] },
+    { after: 'Step 9: Brake check', questions: [{ q: 'You find a brake problem. You:', options: ['Drive it to the job and call from there', 'Do not drive it, not even to the job', 'Drive it if the parking brake holds'], answer: 1 }] },
+  ],
 }
 
 /** A video's stops with the second each one happens at (the start of the chapter after `after`). Answers included: server only. */
