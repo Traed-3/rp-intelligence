@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { TRAINING_VIDEOS, trainingVideosFor, nextFurthest, isWatchedThrough, trainingStatus, canEvaluateTraining, PROGRESS_SLACK, PROGRESS_RATE, END_SLACK } from '@/lib/training'
-import { TRAINING_QUIZZES, TRAINING_PRACTICALS, gradeQuiz } from '@/lib/training-quiz'
+import { TRAINING_QUIZZES, TRAINING_PRACTICALS, TRAINING_CHECKPOINTS, gradeQuiz, checkpointsFor, checkpointsForClient } from '@/lib/training-quiz'
 
 describe('training sign-off', () => {
   const D = 453, t0 = 1_000_000_000_000
@@ -50,6 +50,20 @@ describe('training sign-off', () => {
     expect(canEvaluateTraining({ role: 'construction_tech', training_evaluator: false })).toBe(false)
     expect(canEvaluateTraining({ role: 'construction_tech' })).toBe(false)
     expect(canEvaluateTraining(null)).toBe(false)
+  })
+  it('every in-video question lands on a real chapter, in order, and the phone never gets the answers', () => {
+    for (const [slug, list] of Object.entries(TRAINING_CHECKPOINTS)) {
+      const v = TRAINING_VIDEOS.find(x => x.slug === slug)!
+      expect(v).toBeTruthy()
+      const stops = checkpointsFor(v)
+      expect(stops.length).toBe(list.length)                       // every `after` matched a chapter that has one after it
+      stops.forEach((s, i) => {
+        expect(s.at).toBeGreaterThan(s.from); expect(s.at).toBeLessThan(v.video.seconds)
+        if (i) expect(s.at).toBeGreaterThan(stops[i - 1].at)
+        for (const q of s.questions) { expect(q.answer).toBeGreaterThanOrEqual(0); expect(q.answer).toBeLessThan(q.options.length) }
+      })
+      expect(JSON.stringify(checkpointsForClient(v))).not.toContain('"answer"')
+    }
   })
   it('a video with a quiz and a hands-on evaluation needs both', () => {
     const v = { hasQuiz: true, hasPractical: true }

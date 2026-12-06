@@ -6,10 +6,13 @@ import { clock, END_SLACK } from '@/lib/training'
 import { saveTrainingProgress, signTraining } from '@/app/(app)/training/actions'
 import { SignaturePad } from '@/components/svc/signature-pad'
 import { TrainingQuiz } from '@/components/training/training-quiz'
+import { TrainingCheckpoint } from '@/components/training/training-checkpoint'
 
 type Signed = { name: string; date: string; signature: string | null; statement: string }
 /** `quiz` is set while the quiz still has to be passed. `practical` is set when the video has a hands-on evaluation. */
 type Quiz = { pass: number; questions: { q: string; options: string[] }[] }
+/** A stop inside the video: it pauses at `at` until the questions are answered right (`from` is where that part starts). */
+type Stop = { at: number; from: number; after: string; questions: { q: string; options: string[] }[] }
 type Practical = { done: { by: string; date: string; machine: string | null } | null }
 
 /**
@@ -18,10 +21,11 @@ type Practical = { done: { by: string; date: string; machine: string | null } | 
  * point watched) or sped up, and the signature stays shut. The server keeps its own count (saveTrainingProgress),
  * so this is the friendly half of the rule, not the only half. Once watched, the video plays freely.
  */
-export function TrainingPlayer({ slug, src, poster, chapters, duration, startFurthest, startWatched, signed, statement, signerName, quiz, quizScore, practical }: {
+export function TrainingPlayer({ slug, src, poster, chapters, duration, startFurthest, startWatched, signed, statement, signerName, quiz, quizScore, practical, stops = [], startPassed = 0 }: {
   slug: string; src: string; poster?: string; chapters: { at: number; label: string }[]
   duration: number; startFurthest: number; startWatched: boolean; signed: Signed | null; statement: string; signerName: string
   quiz?: Quiz | null; quizScore?: string | null; practical?: Practical | null
+  stops?: Stop[]; startPassed?: number
 }) {
   const router = useRouter()
   const video = useRef<HTMLVideoElement>(null)
@@ -32,7 +36,6 @@ export function TrainingPlayer({ slug, src, poster, chapters, duration, startFur
   const [watched, setWatched] = useState(startWatched)
   const [note, setNote] = useState<string | null>(null)
   const free = watched
-
   const send = useCallback(async (force = false) => {
     if (watched || busy.current) return
     if (!force && furthest.current - lastSent.current < 1) return
@@ -53,6 +56,22 @@ export function TrainingPlayer({ slug, src, poster, chapters, duration, startFur
     } finally { busy.current = false }
   }, [slug, watched, router, duration])
 
+  // Questions inside the video: `passed` is how many stops are behind this person, `asking` is the one on screen.
+  const passed = useRef(startPassed)
+  const [asking, setAsking] = useState<number | null>(null)
+  const askingRef = useRef<number | null>(null)
+  const ask = (i: number | null) => { askingRef.current = i; setAsking(i) }
+  const stopHere = () => {
+    const v = video.current; const s = stops[passed.current]
+    if (!v || free || !s || v.currentTime < s.at - 0.25) return false
+    v.pause()
+    if (v.currentTime > s.at) v.currentTime = s.at
+    furthest.current = Math.min(Math.max(furthest.current, s.at), s.at)
+    try { if (document.fullscreenElement) void document.exitFullscreen(); (v as HTMLVideoElement & { webkitExitFullscreen?: () => void }).webkitExitFullscreen?.() } catch { /* not in full screen */ }
+    if (askingRef.current !== passed.current) { ask(passed.current); void send(true) }
+    return true
+  }
+
   // Report every 10 seconds while it plays, and when the page is hidden.
   useEffect(() => {
     if (watched) return
@@ -65,6 +84,7 @@ export function TrainingPlayer({ slug, src, poster, chapters, duration, startFur
   const onTime = () => {
     const v = video.current; if (!v || free) return
     if (v.playbackRate > 1) v.playbackRate = 1
+    if (stopHere()) return
     if (v.currentTime > furthest.current + 1.5) { v.currentTime = furthest.current; return }
     if (v.currentTime > furthest.current) { furthest.current = v.currentTime; if (v.currentTime - shown > 1) setShown(v.currentTime) }
   }
@@ -91,6 +111,15 @@ export function TrainingPlayer({ slug, src, poster, chapters, duration, startFur
     void v.play().catch(() => {})
     v.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   }
+  const onPlay = () => { if (askingRef.current !== null) stopHere() }
+  const onPassed = (n: number) => {
+    passed.current = n; ask(null); setNote(null)
+    const v = video.current; if (v) { v.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); void v.play().catch(() => {}) }
+  }
+  const onRewatch = () => {
+    const s = stops[passed.current]; const v = video.current; if (!s || !v) return
+    ask(null); v.currentTime = s.from; v.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); void v.play().catch(() => {})
+  }
   const pct = Math.min(100, Math.round(((watched ? duration : shown) / Math.max(1, duration)) * 100))
 
   return (
@@ -98,19 +127,23 @@ export function TrainingPlayer({ slug, src, poster, chapters, duration, startFur
       <div className="rp-card p-3 sm:p-4 mb-4">
         <video ref={video} controls playsInline preload="metadata" poster={poster} src={src}
           controlsList="noplaybackrate nodownload" disablePictureInPicture
-          onTimeUpdate={onTime} onSeeking={onSeeking} onRateChange={onRate} onPause={() => void send()} onEnded={onEnded}
+          onTimeUpdate={onTime} onSeeking={onSeeking} onRateChange={onRate} onPlay={onPlay} onPause={() => void send()} onEnded={onEnded}
           className="w-full rounded-lg bg-black" style={{ aspectRatio: '16 / 9' }} />
         <p className="text-xs text-gray-500 text-center mt-2">Turn the sound on. On a phone, turn it sideways or tap full screen.</p>
         {!signed && (
           <div className="mt-3" data-training-progress>
             <div className="h-2 rounded-full bg-gray-200 overflow-hidden"><div className={`h-full ${watched ? 'bg-green-600' : 'bg-blue-600'}`} style={{ width: `${pct}%` }} /></div>
             <p className="text-xs text-gray-600 mt-1.5">
-              {watched ? (quiz ? 'You watched the whole video. Pass the quiz below, then sign.' : 'You watched the whole video. Sign below to finish.') : `Watched ${clock(shown)} of ${clock(duration)}. Watch it all the way through${quiz ? ', pass the quiz,' : ''} then sign. It cannot be skipped ahead.`}
+              {watched ? (quiz ? 'You watched the whole video. Pass the quiz below, then sign.' : 'You watched the whole video. Sign below to finish.') : `Watched ${clock(shown)} of ${clock(duration)}. Watch it all the way through${quiz ? ', pass the quiz,' : ''} then sign. It cannot be skipped ahead.${stops.length ? ` It stops ${stops.length} times to ask a question.` : ''}`}
             </p>
             {note && <p className="text-xs text-amber-700 mt-1">{note}</p>}
           </div>
         )}
       </div>
+
+      {asking !== null && stops[asking] && !watched && (
+        <TrainingCheckpoint key={asking} slug={slug} index={asking} total={stops.length} section={stops[asking].after} questions={stops[asking].questions} onPassed={onPassed} onRewatch={onRewatch} />
+      )}
 
       {signed ? (
         <div className="rounded-2xl border border-green-200 bg-green-50 p-4 mb-4" data-training-signed>

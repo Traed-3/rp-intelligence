@@ -9,6 +9,8 @@
 
 export type QuizQuestion = { q: string; options: string[]; answer: number }
 export type TrainingQuiz = { pass: number; questions: QuizQuestion[] }
+/** A stop inside the video: when the chapter named `after` ends, the video pauses until these are answered right. */
+export type TrainingCheckpoint = { after: string; questions: QuizQuestion[] }
 export type TrainingPractical = { title: string; intro: string; items: string[] }
 
 export const TRAINING_QUIZZES: Record<string, TrainingQuiz> = {
@@ -38,6 +40,38 @@ export const TRAINING_QUIZZES: Record<string, TrainingQuiz> = {
     ],
   },
 }
+
+export const TRAINING_CHECKPOINTS: Record<string, TrainingCheckpoint[]> = {
+  'skid-steer': [
+    { after: 'Standards and Why We Train', questions: [{ q: 'The operator\'s manual and the decals on the machine are:', options: ['Suggestions', 'The rules for that machine', 'Only for the mechanics'], answer: 1 }] },
+    { after: 'Safe Operation Begins With You', questions: [{ q: 'Your phone rings while you are operating. You:', options: ['Answer it and keep moving slowly', 'Stop, lower the attachment, then answer', 'Put in an ear bud so your hands are free'], answer: 1 }] },
+    { after: 'Inside the Cab', questions: [{ q: 'The backup alarm does not work. You:', options: ['Run it with a spotter', 'Only drive forward', 'Do not run the machine until it is fixed'], answer: 2 }] },
+    { after: 'Walk-Around Inspection', questions: [{ q: 'How do you look for a hydraulic leak?', options: ['Run your hand along the hose', 'Look for it. Never feel for it by hand', 'Rev the engine and listen'], answer: 1 }] },
+    { after: 'Lift Arms and Attachments', questions: [{ q: 'Can you chain a load to the bucket or the teeth to lift it?', options: ['Yes, if it is light', 'Yes, with a spotter', 'No, never'], answer: 2 }] },
+    { after: 'Capacity', questions: [
+      { q: 'A bucket of broken concrete looks only half full. What matters?', options: ['How full it looks', 'The weight', 'The size of the bucket'], answer: 1 },
+      { q: 'The back wheels start to get light. You:', options: ['Speed up', 'Raise the load higher', 'Set the load down and take less'], answer: 2 },
+    ] },
+    { after: 'Ground, Slopes and Weather', questions: [{ q: 'At a gas station, you may drive over a sump lid or a manhole cover:', options: ['Any time', 'Only if you know it is rated for the machine', 'If you cross it fast'], answer: 1 }] },
+    { after: 'Traveling and Handling Loads', questions: [{ q: 'The load blocks your view ahead. You:', options: ['Raise it so you can see under it', 'Travel in reverse or use a spotter', 'Lean out of the cab to see around it'], answer: 1 }] },
+    { after: 'People and Communication', questions: [{ q: 'Whose stop signal do you have to obey?', options: ['Only the spotter\'s', 'Only the foreman\'s', 'Anyone\'s'], answer: 2 }] },
+    { after: 'The Fuel Site', questions: [{ q: 'How far do raised lift arms stay from power lines?', options: ['3 feet', 'At least 10 feet', 'Anything, as long as they do not touch'], answer: 1 }] },
+    { after: 'Pulling Dispensers', questions: [{ q: 'Where does the spotter walk while you carry a dispenser?', options: ['In front of the load', 'Beside you, never in front of the load', 'Right behind the machine'], answer: 1 }] },
+    { after: 'Tank Replacements', questions: [{ q: 'How far back from the edge of an excavation do spoil and material stay?', options: ['At the edge is fine', '6 inches', 'At least 2 feet'], answer: 2 }] },
+    { after: 'Fuel, Problems and Parking', questions: [{ q: 'When you park the machine for the night:', options: ['Lift arms up, to keep the attachment clean', 'Attachment down, brake on, engine off, key out and with you', 'Leave the key in it for the morning crew'], answer: 1 }] },
+  ],
+}
+
+/** A video's stops with the second each one happens at (the start of the chapter after `after`). Answers included: server only. */
+export function checkpointsFor(v: { slug: string; chapters: { at: number; label: string }[] }): (TrainingCheckpoint & { at: number; from: number })[] {
+  return (TRAINING_CHECKPOINTS[v.slug] ?? []).flatMap(c => {
+    const i = v.chapters.findIndex(ch => ch.label === c.after)
+    return i >= 0 && v.chapters[i + 1] ? [{ ...c, at: v.chapters[i + 1].at, from: v.chapters[i].at }] : []
+  }).sort((a, b) => a.at - b.at)
+}
+/** The stops without the answers, for the phone. */
+export const checkpointsForClient = (v: { slug: string; chapters: { at: number; label: string }[] }) =>
+  checkpointsFor(v).map(c => ({ at: c.at, from: c.from, after: c.after, questions: c.questions.map(x => ({ q: x.q, options: x.options })) }))
 
 export const TRAINING_PRACTICALS: Record<string, TrainingPractical> = {
   'skid-steer': {

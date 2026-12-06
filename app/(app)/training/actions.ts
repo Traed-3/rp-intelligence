@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { type TrainingRecord, TRAINING_VIDEOS, trainingVideosFor, isTrainingOffice, canEvaluateTraining, nextFurthest, isWatchedThrough, trainingStatement } from '@/lib/training'
-import { TRAINING_QUIZZES, TRAINING_PRACTICALS, gradeQuiz } from '@/lib/training-quiz'
+import { TRAINING_QUIZZES, TRAINING_PRACTICALS, gradeQuiz, checkpointsFor } from '@/lib/training-quiz'
 
 const TABLE = 'training_records'
 
@@ -40,7 +40,9 @@ export async function saveTrainingProgress(slug: string, seconds: number): Promi
     }
     if (row.watched_at) return { ok: true, furthest: Number(row.furthest_seconds), watched: true }
     const prev = row.updated_at ? { furthest: Number(row.furthest_seconds), atMs: new Date(row.updated_at).getTime() } : null
-    const furthest = nextFurthest(prev, Number(seconds), now.getTime(), video.video.seconds)
+    // A question the person has not answered yet stops the count: nothing past it is watched until it is passed.
+    const stop = checkpointsFor(video)[row.checkpoints_passed ?? 0]
+    const furthest = Math.max(Number(row.furthest_seconds), Math.min(nextFurthest(prev, Number(seconds), now.getTime(), video.video.seconds), stop ? stop.at + 1 : Infinity))
     const watched = isWatchedThrough(furthest, video.video.seconds)
     const { error } = await admin.from(TABLE).update({ furthest_seconds: furthest, watched_at: watched ? now.toISOString() : null, updated_at: now.toISOString() }).eq('id', row.id)
     if (error) return { ok: false, furthest: Number(row.furthest_seconds), watched: false, error: error.message }
@@ -144,5 +146,35 @@ export async function setTrainingEvaluator(profileId: string, on: boolean): Prom
     return {}
   } catch (e) {
     return { error: e instanceof Error ? e.message : 'Could not save' }
+  }
+}
+
+export type CheckpointResult = { error?: string; correct?: boolean; wrong?: number[]; passed?: number }
+
+/**
+ * Answer the question(s) at a stop inside the video. They are taken in order, and only once the person has watched
+ * up to the stop. Every answer has to be right; a miss can be tried again.
+ */
+export async function answerTrainingCheckpoint(slug: string, index: number, answers: number[]): Promise<CheckpointResult> {
+  try {
+    const { admin, p, video } = await me(slug)
+    const stops = checkpointsFor(video)
+    const row = await load(admin, p.id, slug, video.version)
+    if (!row) return { error: 'Start the video first.' }
+    const passed = row.checkpoints_passed ?? 0
+    if (!Number.isInteger(index) || index < 0 || index >= stops.length) return { error: 'That question was not found.' }
+    if (index < passed) return { correct: true, wrong: [], passed }
+    if (index > passed) return { error: 'Answer the earlier question first.' }
+    const stop = stops[index]
+    if (Number(row.furthest_seconds) < stop.at - 20) return { error: 'Watch up to this point first.' }
+    const g = gradeQuiz({ pass: stop.questions.length, questions: stop.questions }, answers)
+    if (!g.passed) return { correct: false, wrong: g.wrong, passed }
+    const now = new Date().toISOString()
+    // updated_at is the clock the watch count runs on: restart it here so time spent on the question is not counted as watching.
+    const { error } = await admin.from(TABLE).update({ checkpoints_passed: index + 1, updated_at: now }).eq('id', row.id).eq('checkpoints_passed', passed)
+    if (error) return { error: error.message }
+    return { correct: true, wrong: [], passed: index + 1 }
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : 'Could not check the answer' }
   }
 }
