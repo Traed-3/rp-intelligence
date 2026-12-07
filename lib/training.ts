@@ -132,7 +132,7 @@ export const TRAINING_VIDEOS: TrainingVideo[] = [
     title: 'Scissor Lift Operator Training',
     summary: 'The scissor lift operator course for fuel site work, built around our JLG 260MRT: the controls and emergency lowering, the daily inspection and function test, fall protection, capacity and the extension deck, ground and slopes, crush points under the canopy, power lines, wind, fuel drops and vents, and hauling it on the trailer.',
     audience: 'Everyone who runs or rides the scissor lift',
-    video: { path: 'training-scissor-lift/video.mp4', poster: 'training-scissor-lift/poster.jpg', length: '12:57', seconds: 777.01 },
+    video: { path: 'training-scissor-lift/video.mp4', poster: 'training-scissor-lift/poster.jpg', length: '12:59', seconds: 779.25 },
     chapters: [
       { at: 0, label: 'Introduction' },
       { at: 34, label: 'Standards and Why We Train' },
@@ -152,7 +152,7 @@ export const TRAINING_VIDEOS: TrainingVideo[] = [
       { at: 622, label: 'Emergencies' },
       { at: 661, label: 'Loading and Hauling' },
       { at: 699, label: 'Fuel, Problems and Parking' },
-      { at: 742, label: 'Your Responsibility' },
+      { at: 745, label: 'Your Responsibility' },
     ],
     version: 1,
     hasQuiz: true,
