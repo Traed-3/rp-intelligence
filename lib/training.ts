@@ -126,7 +126,6 @@ export const TRAINING_VIDEOS: TrainingVideo[] = [
     version: 1,
     hasQuiz: true,
     hasPractical: true,
-    review: true,
   },
   {
     slug: 'pre-trip-inspection',
