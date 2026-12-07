@@ -39,6 +39,31 @@ export const TRAINING_QUIZZES: Record<string, TrainingQuiz> = {
       { q: 'Something is wrong with the machine at the walk-around. You:', options: ['Run it and report it at the end of the day', 'Do not run it, and email eshoptasks@gmail.com', 'Fix it yourself with whatever is on the truck', 'Swap attachments'], answer: 1 },
     ],
   },
+  'scissor-lift': {
+    pass: 16,
+    questions: [
+      { q: 'How many people can be on our scissor lift at once?', options: ['Two', 'Three', 'Four', 'As many as fit'], answer: 0 },
+      { q: 'The 1,250 lb limit on our lift counts:', options: ['Only the people', 'People, tools and material together', 'Only the material', 'Everything except the people'], answer: 1 },
+      { q: 'How much can the slide-out extension deck hold?', options: ['1,250 lb', 'As much as the main deck', '300 lb', '500 lb'], answer: 2 },
+      { q: 'The ground controls on our lift:', options: ['Only start the engine', 'Only work when the platform is down', 'Are for driving', 'Override the platform controls and are for the daily check and emergencies'], answer: 3 },
+      { q: 'At the walk-around you find a hydraulic leak. You:', options: ['Do not use it, tag it, and email eshoptasks@gmail.com', 'Wipe it off and go up', 'Use it and watch it', 'Tell someone at the end of the week'], answer: 0 },
+      { q: 'During the function test, what has to happen when the platform is up about 8 feet?', options: ['The engine shuts off', 'The fast drive speed cuts out', 'The tilt alarm sounds', 'Nothing'], answer: 1 },
+      { q: 'When do you get on or off the platform?', options: ['Any height, if you are careful', 'From the canopy roof', 'Only when it is all the way down, through the gate', 'By climbing the scissor arms'], answer: 2 },
+      { q: 'Your harness lanyard clips to:', options: ['The canopy', 'A light pole', 'Any guardrail', 'The marked anchor point on the platform, one lanyard per anchor'], answer: 3 },
+      { q: 'You cannot quite reach the work. You:', options: ['Lower it, reposition the lift, and go back up', 'Stand on the middle rail', 'Put a bucket on the platform and stand on it', 'Step out onto the canopy'], answer: 0 },
+      { q: 'Outdoors, why should you not carry a big fascia panel on the platform?', options: ['It scratches the rails', 'It catches the wind like a sail', 'It is too heavy to lift', 'It blocks the controls'], answer: 1 },
+      { q: 'At a gas station, you set a wheel on a manway cover or a sump lid:', options: ['Any time', 'Only to raise it a little', 'Never', 'If you drive across it fast'], answer: 2 },
+      { q: 'How far does the chassis stay from holes, curbs, open tank pits and open sumps?', options: ['Right at the edge is fine', '6 inches', '1 foot', 'At least 2 feet'], answer: 3 },
+      { q: 'The tilt alarm sounds with the platform up. You:', options: ['Lower it all the way, move to level ground, and start again', 'Keep working, it is only a warning', 'Raise it higher', 'Drive slowly to level ground with it up'], answer: 0 },
+      { q: 'While the lift drives, people on the ground stay:', options: ['Right beside it to guide it', 'At least 6 feet away', 'In front of it', 'Under the platform'], answer: 1 },
+      { q: 'What is the biggest crush danger above you at a gas station?', options: ['Birds', 'The fuel dispensers', 'The underside of the canopy', 'The store sign'], answer: 2 },
+      { q: 'How close can the lift, you, or your tools come to a power line?', options: ['Anything, the lift is insulated', '3 feet', '6 feet', 'No closer than 10 feet'], answer: 3 },
+      { q: 'What is the wind limit for our lift?', options: ['28 mph', '40 mph', '15 mph', 'There is no limit'], answer: 0 },
+      { q: 'The fuel truck pulls in to drop. You:', options: ['Keep working at the vents', 'Lower the platform, shut the engine off, and stay clear', 'Speed up to finish', 'Move the lift next to the fills'], answer: 1 },
+      { q: 'The person on the platform cannot run the lift and there is no power. You:', options: ['Climb up the scissor arms', 'Wait for the shop', 'Pull the manual descent ring on the front of the frame', 'Push the lift over'], answer: 2 },
+      { q: 'Hauling the lift on the trailer:', options: ['One person may ride on the platform', 'Leave the extension deck out', 'Chain it at two points', 'Platform down, deck in and pinned, nothing on it, chained at the four red loops'], answer: 3 },
+    ],
+  },
   'mini-excavator': {
     pass: 16,
     questions: [
@@ -67,6 +92,28 @@ export const TRAINING_QUIZZES: Record<string, TrainingQuiz> = {
 }
 
 export const TRAINING_CHECKPOINTS: Record<string, TrainingCheckpoint[]> = {
+  'scissor-lift': [
+    { after: 'Standards and Why We Train', questions: [{ q: 'At a gas station, what overhead thing pins people against the guardrail?', options: ['The underside of the canopy', 'The fuel dispensers', 'The store doors'], answer: 0 }] },
+    { after: 'Safe Operation Begins With You', questions: [{ q: 'The lift or the job does not look safe. You:', options: ['Finish quickly', 'Shut it down. You always have that authority', 'Wait until the foreman leaves'], answer: 1 }] },
+    { after: 'Know Our Lift', questions: [{ q: 'Our lift holds at most:', options: ['Four people and 2,000 lb', 'Three people and 1,500 lb', 'Two people and 1,250 lb total'], answer: 2 }] },
+    { after: 'Pre-Start Inspection', questions: [{ q: 'The gate does not latch by itself. You:', options: ['Do not use it, and email eshoptasks@gmail.com', 'Tie it shut with a rope', 'Use it and stay away from the gate'], answer: 0 }] },
+    { after: 'Function Test', questions: [{ q: 'Where do you start the function test?', options: ['At the platform controls, raised all the way', 'At the ground controls, platform empty', 'Driving around the lot'], answer: 1 }] },
+    { after: 'Getting On and Fall Protection', questions: [{ q: 'The platform is raised next to the canopy roof. Can you step onto the roof?', options: ['Yes, if you are clipped in', 'Yes, for a minute', 'No. Come down first'], answer: 2 }] },
+    { after: 'Capacity and the Extension Deck', questions: [{ q: 'Before you lower the platform, the extension deck:', options: ['Is pulled all the way in and pinned', 'Can stay out', 'Is unpinned so it slides'], answer: 0 }] },
+    { after: 'Checking the Ground', questions: [{ q: 'How far does the chassis stay from an open sump or a curb?', options: ['Up against it', 'At least 2 feet', '6 inches'], answer: 1 }] },
+    { after: 'Raising and Driving', questions: [{ q: 'You drive with the platform up only on:', options: ['Gravel, if it is packed', 'Any slope under the alarm', 'A smooth, firm, level surface with no holes or curbs'], answer: 2 }] },
+    { after: 'Overhead: Crush Points', questions: [{ q: 'The platform gets caught on the canopy. You:', options: ['Stop and call your foreman. Do not force it', 'Drive it free', 'Lift harder to push past it'], answer: 0 }] },
+    { after: 'Power Lines', questions: [{ q: 'How close can the lift come to a power line?', options: ['3 feet, it is insulated', 'No closer than 10 feet', 'Anything, if you go slow'], answer: 1 }] },
+    { after: 'Wind and Weather', questions: [{ q: 'Large branches are moving and the wires whistle. You:', options: ['Hold on tighter', 'Raise it higher to finish', 'Lower it and wait'], answer: 2 }] },
+    { after: 'The Fuel Site', questions: [
+      { q: 'The fuel truck arrives to drop. You:', options: ['Lower it, shut the engine off, and stay clear until it is done', 'Keep working on the vents', 'Move closer to watch'], answer: 0 },
+      { q: 'Before you raise over a fuel island, the pumps under you are:', options: ['Left open for customers', 'Closed and the nozzles bagged', 'Turned to slow flow'], answer: 1 },
+    ] },
+    { after: 'People on the Ground', questions: [{ q: 'Who may stand under the raised platform?', options: ['The spotter', 'Anyone in a hard hat', 'Nobody'], answer: 2 }] },
+    { after: 'Emergencies', questions: [{ q: 'There is no power and the platform is up. You:', options: ['Pull the manual descent ring on the front of the frame', 'Climb down the scissor arms', 'Jump'], answer: 0 }] },
+    { after: 'Loading and Hauling', questions: [{ q: 'Where do the chains go on the trailer?', options: ['Two chains across the platform', 'All four corners, through the loops painted red', 'Around the tires'], answer: 1 }] },
+    { after: 'Fuel, Problems and Parking', questions: [{ q: 'When you park the lift:', options: ['Leave it raised so it dries', 'Leave the key in for the morning', 'Platform down, E-stop in, key out, two wheels chocked'], answer: 2 }] },
+  ],
   'mini-excavator': [
     { after: 'Standards and Why We Train', questions: [{ q: 'At a fuel site, what extra way can you get hurt with the mini ex?', options: ['Sunburn', 'Running out of fuel', 'Hitting a product line or a live wire with the bucket'], answer: 2 }] },
     { after: 'Inside the Cab', questions: [{ q: 'You stop to talk to your foreman. You:', options: ['Lock the hydraulics', 'Leave the engine racing', 'Keep a hand on the joystick'], answer: 0 }] },
@@ -156,6 +203,26 @@ export const checkpointsForClient = (v: { slug: string; chapters: { at: number; 
   checkpointsFor(v).map(c => ({ at: c.at, from: c.from, after: c.after, questions: c.questions.map(x => ({ q: x.q, options: x.options })) }))
 
 export const TRAINING_PRACTICALS: Record<string, TrainingPractical> = {
+  'scissor-lift': {
+    title: 'Scissor lift hands-on evaluation',
+    intro: 'Watch the operator do each of these on our JLG 260MRT. Check a line only if it was done right without being told. Every line has to be checked to pass.',
+    items: [
+      'Did the walk-around: manual and decals, leaks, welds, tires and wheel nuts, arms and pins, engine oil, hydraulic oil, fuel',
+      'Checked the guardrails were pinned and the gate closed and latched by itself',
+      'Ran the function test from the ground controls first (up, down, emergency stop), then from the platform',
+      'Showed where the manual descent ring is and how the ground controls lower the platform',
+      'Got on only with the platform all the way down, facing the machine with three points of contact',
+      'Put on a harness and clipped the lanyard to the marked anchor point on the platform',
+      'Checked the ground before raising: firm and level, off lids and covers, at least 2 feet from holes and curbs',
+      'Looked up for the canopy, beams, lights and power lines before raising, and stayed 10 feet from lines',
+      'Raised in short moves near the canopy and stopped with room to work',
+      'Drove in low speed in tight spots with people at least 6 feet away and used a spotter where it could not see',
+      'Kept the load inside the rails and within 1,250 lb, and the extension deck within 300 lb',
+      'Set up the work zone at the station: cones, pumps under the lift closed and bagged, nobody under the platform',
+      'Loaded it on the trailer: platform down, deck in and pinned, straight up the ramps, chained at the four red loops',
+      'Parked it: platform down, emergency stop in, key out, two wheels chocked',
+    ],
+  },
   'mini-excavator': {
     title: 'Mini excavator hands-on evaluation',
     intro: 'Watch the operator do each of these on the machine. Check a line only if it was done right without being told. Every line has to be checked to pass.',
