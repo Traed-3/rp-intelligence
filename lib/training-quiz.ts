@@ -112,7 +112,7 @@ export const TRAINING_CHECKPOINTS: Record<string, TrainingCheckpoint[]> = {
     { after: 'People on the Ground', questions: [{ q: 'Who may stand under the raised platform?', options: ['The spotter', 'Anyone in a hard hat', 'Nobody'], answer: 2 }] },
     { after: 'Emergencies', questions: [{ q: 'There is no power and the platform is up. You:', options: ['Pull the manual descent ring on the front of the frame', 'Climb down the scissor arms', 'Jump'], answer: 0 }] },
     { after: 'Loading and Hauling', questions: [{ q: 'Where do the chains go on the trailer?', options: ['Two chains across the platform', 'All four corners, through the loops painted red', 'Around the tires'], answer: 1 }] },
-    { after: 'Fuel, Problems and Parking', questions: [{ q: 'When you park the lift:', options: ['Leave it raised so it dries', 'Leave the key in for the morning', 'Platform down, E-stop in, key out, two wheels chocked'], answer: 2 }] },
+    { after: 'Fuel, Problems and Parking', questions: [{ q: 'What fuel goes in our scissor lift?', options: ['Diesel only, with the engine off', 'Gasoline from the store pumps', 'Whatever is in the truck'], answer: 0 }, { q: 'When you park the lift:', options: ['Leave it raised so it dries', 'Leave the key in for the morning', 'Platform down, E-stop in, key out, two wheels chocked'], answer: 2 }] },
   ],
   'mini-excavator': [
     { after: 'Standards and Why We Train', questions: [{ q: 'At a fuel site, what extra way can you get hurt with the mini ex?', options: ['Sunburn', 'Running out of fuel', 'Hitting a product line or a live wire with the bucket'], answer: 2 }] },
