@@ -39,9 +39,54 @@ export const TRAINING_QUIZZES: Record<string, TrainingQuiz> = {
       { q: 'Something is wrong with the machine at the walk-around. You:', options: ['Run it and report it at the end of the day', 'Do not run it, and email eshoptasks@gmail.com', 'Fix it yourself with whatever is on the truck', 'Swap attachments'], answer: 1 },
     ],
   },
+  'mini-excavator': {
+    pass: 16,
+    questions: [
+      { q: 'What is the most common way people get hurt around a mini excavator?', options: ['Struck or pinned by the house or boom when it swings', 'Falling out of the seat', 'Hydraulic oil burns', 'Engine fires'], answer: 0 },
+      { q: 'On our Bobcat, raising the left control console:', options: ['Turns on the work lights', 'Locks out the hydraulics so nothing moves', 'Switches the control pattern', 'Starts the engine'], answer: 1 },
+      { q: 'When do you lock the hydraulics?', options: ['Never, it slows you down', 'Only at the end of the day', 'To start the engine, any time you stop to talk, and every time you leave the seat', 'Only when someone is in the trench'], answer: 2 },
+      { q: 'With the blade behind you, the travel levers:', options: ['Do not work', 'Only work in low speed', 'Work the same', 'Work backward'], answer: 3 },
+      { q: 'How do you check for a hydraulic leak?', options: ['Hold up cardboard or wood', 'Wait for the warning light', 'Smell for it', 'Run your hand along the hose'], answer: 0 },
+      { q: 'After you change a bucket on the quick coupler, you:', options: ['Start digging', 'Put the locking pin in, get out and look, then test it against the ground', 'Ask the spotter if it looks right', 'Shake the bucket in the air'], answer: 1 },
+      { q: 'The mini ex is least stable when you work:', options: ['With the bucket low', 'Over the front with the blade down', 'Over the side, across the tracks', 'Close in to the machine'], answer: 2 },
+      { q: 'On a slope, you never:', options: ['Swing a load downhill', 'Go slow', 'Travel straight up and down', 'Carry the bucket low'], answer: 0 },
+      { q: 'If the machine starts to tip, you:', options: ['Stay in the seat with your belt on and lower the bucket', 'Raise the boom', 'Unbuckle and brace', 'Jump clear'], answer: 0 },
+      { q: 'The numbers on the lift chart are figured:', options: ['With the bucket on', 'Without the bucket, on firm level ground', 'For any ground', 'Over the side only'], answer: 1 },
+      { q: 'You rig a load from:', options: ['The blade', 'The bucket teeth', 'The lifting eye, with rated rigging', 'Any part of the bucket'], answer: 2 },
+      { q: 'Someone needs to walk into the swing radius. What has to happen first?', options: ['They wear a hard hat', 'They stay behind the machine', 'The operator slows the swing', 'The bucket is on the ground, the hydraulics are locked, and the operator gives a nod'], answer: 3 },
+      { q: 'In Virginia, the tolerance zone on each side of a utility mark is:', options: ['12 inches', '2 feet', '10 feet', '6 inches'], answer: 1 },
+      { q: 'Inside the tolerance zone, you:', options: ['Dig carefully with the bucket', 'Hand dig or vacuum until the line is exposed', 'Dig faster to get past it', 'Use the hammer'], answer: 1 },
+      { q: 'At a gas station, does 811 mark the product lines, vent lines and dispenser conduit?', options: ['Only if you ask twice', 'Yes, always', 'No. They belong to the station and need a private locate or the site drawings', 'Only the vent lines'], answer: 2 },
+      { q: 'You hit a product line. You:', options: ['Cover it with dirt', 'Call at the end of the day', 'Keep digging to find the leak', 'Stop, engine off, hit the emergency stop, get everyone back, and call'], answer: 3 },
+      { q: 'A trench is 5 feet deep. Before anyone goes in:', options: ['There has to be a trench box, shoring, or sloped sides', 'Only a ladder is needed', 'The machine has to be shut off', 'Nothing, it is shallow'], answer: 0 },
+      { q: 'How far back from the edge do spoil and the machine stay?', options: ['At the edge is fine', '1 foot', 'At least 2 feet', 'It depends on the operator'], answer: 2 },
+      { q: 'How close can the boom come to a power line?', options: ['Anything, if the line is insulated', '3 feet', '6 feet', 'No closer than 10 feet'], answer: 3 },
+      { q: 'Loading a truck with broken concrete, you:', options: ['Have the driver stand by the bed', 'Fill it as high as you can', 'Swing over the cab to save time', 'Never swing over the cab or a person'], answer: 3 },
+    ],
+  },
 }
 
 export const TRAINING_CHECKPOINTS: Record<string, TrainingCheckpoint[]> = {
+  'mini-excavator': [
+    { after: 'Standards and Why We Train', questions: [{ q: 'At a fuel site, what extra way can you get hurt with the mini ex?', options: ['Sunburn', 'Running out of fuel', 'Hitting a product line or a live wire with the bucket'], answer: 2 }] },
+    { after: 'Inside the Cab', questions: [{ q: 'You stop to talk to your foreman. You:', options: ['Lock the hydraulics', 'Leave the engine racing', 'Keep a hand on the joystick'], answer: 0 }] },
+    { after: 'Walk-Around Inspection', questions: [{ q: 'You find a hydraulic leak at the walk-around. You:', options: ['Do not run it, and send it to eshoptasks@gmail.com', 'Wipe it off and go', 'Run it and watch it'], answer: 0 }] },
+    { after: 'Tracks, Blade and Coupler', questions: [{ q: 'You just changed the bucket. Before you dig:', options: ['Wave the bucket in the air', 'Nothing, the coupler locks itself', 'Locking pin in, get out and look, then test it against the ground'], answer: 2 }] },
+    { after: 'How It Stays Upright', questions: [{ q: 'Where is the mini ex least stable?', options: ['Over the side, across the tracks', 'Close in, bucket low', 'Over the front with the blade down'], answer: 0 }] },
+    { after: 'Lifting With the Excavator', questions: [{ q: 'Who may stand under a load on the mini ex?', options: ['Nobody, ever', 'Anyone in a hard hat', 'The rigger, for a second'], answer: 0 }] },
+    { after: 'Ground, Slopes and Weather', questions: [{ q: 'On a slope you travel:', options: ['Straight up and down, slow, bucket low', 'Fast, to get it over with', 'Across it'], answer: 0 }] },
+    { after: 'The Swing Radius', questions: [{ q: 'Who can be inside the swing radius while the machine moves?', options: ['The foreman', 'Nobody', 'The spotter'], answer: 1 }] },
+    { after: 'Digging Near Utilities', questions: [
+      { q: 'Inside the tolerance zone of a mark, you:', options: ['Hand dig or vacuum until the line is exposed', 'Skip that spot', 'Dig slowly with the bucket'], answer: 0 },
+      { q: 'Who marks the product lines and dispenser conduit at a gas station?', options: ['Nobody, unless we get a private locate or the site drawings', 'The power company', '811 marks them'], answer: 0 },
+    ] },
+    { after: 'The Fuel Site', questions: [{ q: 'You hit a product line. First:', options: ['Keep digging to see how bad it is', 'Cover it up', 'Stop, engine off, emergency stop, everyone back, call'], answer: 2 }] },
+    { after: 'Trenches and Excavations', questions: [{ q: 'A trench is 5 feet deep. Before anyone goes in, there has to be:', options: ['A second person watching', 'Nothing more', 'A trench box, shoring, or sloped sides'], answer: 2 }] },
+    { after: 'Breaking and Loading Concrete', questions: [{ q: 'Loading a dump truck, the bucket never swings over:', options: ['The cab or a person', 'The tailgate', 'The bed'], answer: 0 }] },
+    { after: 'Power Lines', questions: [{ q: 'How close can the boom come to a power line?', options: ['3 feet', 'Any distance if it is insulated', 'No closer than 10 feet'], answer: 2 }] },
+    { after: 'Loading and Hauling', questions: [{ q: 'On the loading ramps, you:', options: ['Go straight and slow, no turning or swinging', 'Push it up with the boom', 'Turn to line up'], answer: 0 }] },
+    { after: 'Fuel, Problems and Parking', questions: [{ q: 'When you park the mini ex:', options: ['Bucket and blade on the ground, hydraulics locked, key with you', 'Leave the key in for the morning', 'Bucket up, so it stays clean'], answer: 0 }] },
+  ],
   'skid-steer': [
     { after: 'Standards and Why We Train', questions: [{ q: 'The operator\'s manual and the decals on the machine are:', options: ['Suggestions', 'The rules for that machine', 'Only for the mechanics'], answer: 1 }] },
     { after: 'Safe Operation Begins With You', questions: [{ q: 'Your phone rings while you are operating. You:', options: ['Answer it and keep moving slowly', 'Stop, lower the attachment, then answer', 'Put in an ear bud so your hands are free'], answer: 1 }] },
@@ -111,6 +156,26 @@ export const checkpointsForClient = (v: { slug: string; chapters: { at: number; 
   checkpointsFor(v).map(c => ({ at: c.at, from: c.from, after: c.after, questions: c.questions.map(x => ({ q: x.q, options: x.options })) }))
 
 export const TRAINING_PRACTICALS: Record<string, TrainingPractical> = {
+  'mini-excavator': {
+    title: 'Mini excavator hands-on evaluation',
+    intro: 'Watch the operator do each of these on the machine. Check a line only if it was done right without being told. Every line has to be checked to pass.',
+    items: [
+      'Did the walk-around: fluids, leaks checked with cardboard, hoses, pins and keepers, tracks',
+      'Checked the quick coupler: locking pin in, got out and looked, tested the bucket against the ground',
+      'Got on with three points of contact, belt on, hydraulics locked before starting',
+      'Checked which control pattern was set and tried every function slowly',
+      'Marked off the swing radius and kept everyone out of it while moving',
+      'Looked all the way around and sounded the horn before traveling or swinging',
+      'Dug with the blade down and the work over the front',
+      'Knew where the marked and unmarked lines were and hand dug inside the tolerance zone',
+      'Kept the machine and spoil at least 2 feet back from the edge, and did not undercut the tracks',
+      'Kept the bucket low, swung slow, and never swung a load downhill',
+      'Loaded a truck from the side without swinging over the cab or anyone',
+      'Worked with a spotter and stopped right away on the stop signal',
+      'Loaded the machine on the trailer: straight, no turning on the ramps, chained at four points',
+      'Shut down: bucket and blade on the ground, hydraulics locked, engine off, key out',
+    ],
+  },
   'skid-steer': {
     title: 'Skid steer hands-on evaluation',
     intro: 'Watch the operator do each of these on the machine. Check a line only if it was done right without being told. Every line has to be checked to pass.',
