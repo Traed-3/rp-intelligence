@@ -9,6 +9,7 @@
  */
 import Anthropic from '@anthropic-ai/sdk'
 import { type PlanElement, type PlanShape, type ShapeType, type SurveyData, BOARD, newShape, planInventory, tanksInPad } from '@/lib/site-survey'
+import { CREDIT_USER_MESSAGE, isOutOfCredit, noteOutOfCredit } from '@/lib/anthropic-credit'
 
 export const AERIAL_SPANS = [60, 90, 130, 180]   // meters of ground across the picture
 export const AERIAL_PX = 1024
@@ -113,8 +114,13 @@ export async function scanAerial(jpeg: Buffer, spanM: number, data: SurveyData |
   ]
   const call = (model: string) => client.messages.create({ model, max_tokens: 3000, system: [{ type: 'text', text: SCAN_SYSTEM, cache_control: { type: 'ephemeral' } }], tools: [SCAN_TOOL], tool_choice: { type: 'tool', name: 'record_site' }, messages: [{ role: 'user', content }] })
   let res: Anthropic.Message
-  try { res = await call(MODEL) }
-  catch (e) { if (/not_found|model/i.test((e as Error).message) && MODEL !== FALLBACK_MODEL) res = await call(FALLBACK_MODEL); else throw e }
+  try {
+    try { res = await call(MODEL) }
+    catch (e) { if (/not_found|model/i.test((e as Error).message) && MODEL !== FALLBACK_MODEL) res = await call(FALLBACK_MODEL); else throw e }
+  } catch (e) {
+    if (isOutOfCredit(e)) { await noteOutOfCredit('site picture scan'); throw new Error(CREDIT_USER_MESSAGE) }
+    throw e
+  }
   const block = res.content.find(b => b.type === 'tool_use') as Anthropic.ToolUseBlock | undefined
   const input = (block?.input ?? {}) as { found?: Found[]; note?: string }
   return buildFromScan(Array.isArray(input.found) ? input.found : [], String(input.note ?? ''), data)

@@ -4,6 +4,7 @@
 import type { createAdminClient } from '@/lib/supabase/admin'
 import { type TankChartRow, TANK_CHART_BUCKET, TANK_CHART_TABLE, MAX_CHART_FILE } from '@/lib/tank-charts'
 import { readTankChart, ChartReadError } from '@/lib/tank-chart-read'
+import { clearOutOfCredit } from '@/lib/anthropic-credit'
 
 type Admin = ReturnType<typeof createAdminClient>
 export type ReadOutcome = { ok: true; charts: number } | { ok: false; error: string; status: number }
@@ -41,8 +42,14 @@ export async function readChartRow(admin: Admin, row: TankChartRow, actorId: str
       const fresh = rest.filter(c => !have.has(`${Number(c.capacity_gallons)}|${Number(c.diameter_in)}`))
       if (fresh.length) await admin.from(TANK_CHART_TABLE).insert(fresh.map(c => ({ ...fields(c), company_id, created_by: actorId ?? row.created_by, file_path: row.file_path, file_name: row.file_name, notes: row.notes })))
     }
+    await clearOutOfCredit()
     return { ok: true, charts: charts.length }
   } catch (e) {
+    if (e instanceof ChartReadError && e.outOfCredit) {
+      // Back to unread so the background reader takes it once credit is added (lib/anthropic-credit.ts).
+      await admin.from(TANK_CHART_TABLE).update({ read_status: 'unread', read_note: e.message.slice(0, 400), updated_at: new Date().toISOString() }).eq('id', id).eq('company_id', company_id)
+      return { ok: false, error: e.message, status: 503 }
+    }
     if (e instanceof ChartReadError) return await fail(e.message)
     console.error('tank chart read failed', e instanceof Error ? e.message.slice(0, 300) : 'error')
     return await fail('The chart could not be read. Try again, or fill it in by hand.', 500)

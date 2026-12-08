@@ -25,6 +25,7 @@ const TYPE_ICON: Record<string, string> = {
   ticket_assigned:     '🎫',
   repeat_purchase:     '🔁',
   invoicing_no_attachment: '📎',
+  anthropic_credit:    '💳',
   default:             '🔔',
 }
 

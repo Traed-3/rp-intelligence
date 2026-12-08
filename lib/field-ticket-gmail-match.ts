@@ -21,6 +21,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { listMessages, getMessage, getAttachment, listAttachments, header, extractText } from '@/lib/billing-gmail-client'
 import { fileFieldTicketDraft, type FieldTicketDraftInput } from '@/lib/field-ticket-backfill'
+import { isOutOfCredit, noteOutOfCredit } from '@/lib/anthropic-credit'
 
 const EXTRACT_MODEL = process.env.BILLING_EXTRACT_MODEL ?? 'claude-sonnet-5'
 const FALLBACK_MODEL = 'claude-sonnet-4-6'
@@ -229,7 +230,8 @@ async function ocrTicket(bytes: Buffer, mimeType: string, subject: string): Prom
       if (/not_found|model/i.test((e as Error).message)) response = await call(FALLBACK_MODEL)
       else throw e
     }
-  } catch {
+  } catch (e) {
+    if (isOutOfCredit(e)) await noteOutOfCredit('field ticket reader')
     return null
   }
   const tool = response.content.find(b => b.type === 'tool_use') as Anthropic.ToolUseBlock | undefined
