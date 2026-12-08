@@ -84,6 +84,7 @@ export default async function TimeEntriesPage({
             </Link>
           )}
           {isManager && fixCount === 0 && pendingCount === 0 && <Link href="/time/approvals" className={buttonVariants({ variant: 'outline' })}>Fix &amp; Approve</Link>}
+          {isManager && <Link href="/time/board" className={buttonVariants({ variant: 'outline' })}>On the Clock</Link>}
           {seesPayroll && <Link href="/reports/payroll" className={buttonVariants({ variant: 'outline' })}>Payroll report</Link>}
         </>}
       />

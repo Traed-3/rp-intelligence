@@ -1,0 +1,71 @@
+/**
+ * On the Clock board (/time/board): who is clocked in right now, where, and the last thing they logged.
+ * Pure rules only; the page (app/(app)/time/board) reads the rows.
+ *
+ * Until the crews clock in on the app themselves, the open shifts come from their truck logs: ~/rps-timeclock/live.py on
+ * the Mac Studio opens a shift from the day's first log line, keeps `notes` as "Truck log live | <newest line> (2:58 PM)",
+ * and closes it with the typed times when the end-of-day line arrives (Trae, 12/8/26). A shift clocked in on the app has
+ * no such note and simply shows without a "doing" line.
+ */
+import { nyDay } from '@/lib/time-clock'
+
+export type BoardEntry = {
+  id: string; profile_id: string; name: string; clock_in: string; clock_out: string | null; total_minutes: number | null
+  notes: string | null; store_number: string | null; job_site: string | null; job_id: string | null; needs_review: boolean
+}
+export type Doing = { text: string; at: string | null }
+
+const LIVE = /^Truck log live \| (.*?)(?: \((\d{1,2}:\d\d [AP]M)\))?$/
+
+/** The newest log line kept on a live shift, and the time it was sent. Null for any other note. */
+export function doingOf(notes: string | null | undefined): Doing | null {
+  const m = LIVE.exec((notes ?? '').trim())
+  if (!m || !m[1].trim()) return null
+  return { text: m[1].trim(), at: m[2] ?? null }
+}
+
+export const ROAD = 'On the road', NO_SITE = 'No site logged'
+const SHOP = /(?:^|[\s@])(?:the\s+)?shop\b/i
+/** Where the person is, for grouping: on the road, the job's site, the site named in the log, "Shop", or no site logged. */
+export function placeOf(e: Pick<BoardEntry, 'job_site' | 'store_number' | 'notes'>): string {
+  const d = doingOf(e.notes)
+  if (d && /^(?:@|at|arrived at|now at)\s*(?:the\s+)?shop\b/i.test(d.text)) return 'Shop'
+  if (isMoving(e.notes)) return ROAD                       // "L 10654 to shop": they have left, wherever they are headed
+  const site = (e.job_site ?? e.store_number ?? '').trim()
+  if (site) return site
+  return d && SHOP.test(d.text) ? 'Shop' : NO_SITE
+}
+
+/** "On the way" when the newest line is a leaving line ("L shop to 46623", "Leaving 46623 heading to 22095"). */
+export function isMoving(notes: string | null | undefined): boolean {
+  const d = doingOf(notes)
+  if (!d || /^(?:@|at\b|now at\b|arrived\b)/i.test(d.text)) return false
+  return /(?:^|\s)(?:(?:L|LT|leaving|left)\s+\S|L(?=\d))/i.test(d.text)
+}
+
+export type Board = {
+  on: { place: string; people: BoardEntry[] }[]
+  out: BoardEntry[]
+  absent: { profile_id: string; name: string }[]
+}
+
+/**
+ * Today's board. `entries`: every shift that started today (Eastern) or is still open. `regulars`: the people who have
+ * had time lately, so someone with nothing today shows as "not in". One line per person: an open shift wins over a closed one.
+ */
+export function buildBoard(entries: BoardEntry[], regulars: { profile_id: string; name: string }[], now: Date = new Date()): Board {
+  const today = nyDay(now)
+  const mine = entries.filter(e => !e.clock_out || nyDay(e.clock_in) === today)
+  const open = new Map<string, BoardEntry>(), closed = new Map<string, BoardEntry>()
+  for (const e of [...mine].sort((a, b) => a.clock_in.localeCompare(b.clock_in))) (e.clock_out ? closed : open).set(e.profile_id, e)
+  const groups = new Map<string, BoardEntry[]>()
+  for (const e of open.values()) groups.set(placeOf(e), [...(groups.get(placeOf(e)) ?? []), e])
+  const rank = (p: string) => p === ROAD ? 1 : p === 'Shop' ? 2 : p === NO_SITE ? 3 : 0
+  const on = [...groups.entries()]
+    .map(([place, people]) => ({ place, people: people.sort((a, b) => a.name.localeCompare(b.name)) }))
+    .sort((a, b) => rank(a.place) - rank(b.place) || b.people.length - a.people.length || a.place.localeCompare(b.place, undefined, { numeric: true }))
+  const out = [...closed.values()].filter(e => !open.has(e.profile_id)).sort((a, b) => a.name.localeCompare(b.name))
+  const seen = new Set([...open.keys(), ...closed.keys()])
+  const absent = regulars.filter(r => !seen.has(r.profile_id)).sort((a, b) => a.name.localeCompare(b.name))
+  return { on, out, absent }
+}

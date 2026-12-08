@@ -85,7 +85,7 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
         title="Fix & Approve Time"
         description="Catch a missed clock-out, correct a shift, add a missed day, then approve it for payroll."
         crumbs={[{ label: 'Time Entries', href: '/time' }, { label: 'Fix & Approve' }]}
-        actions={<Link href="/reports/payroll" className={buttonVariants({ variant: 'outline' })}>Payroll report</Link>}
+        actions={<><Link href="/time/board" className={buttonVariants({ variant: 'outline' })}>On the Clock</Link><Link href="/reports/payroll" className={buttonVariants({ variant: 'outline' })}>Payroll report</Link></>}
       />
       <FormMessage done={sp.done} error={sp.error} />
 

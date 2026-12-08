@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest'
+import { buildBoard, doingOf, isMoving, placeOf, type BoardEntry } from '@/lib/clock-board'
+
+const NOW = new Date('2026-12-08T20:00:00Z')                       // 3:00 PM Eastern
+const e = (o: Partial<BoardEntry> & { profile_id: string; name: string }): BoardEntry => ({
+  id: o.profile_id + (o.clock_out ? '-out' : '-in'), clock_in: '2026-12-08T12:00:00Z', clock_out: null, total_minutes: null, notes: null,
+  store_number: null, job_site: null, job_id: null, needs_review: false, ...o,
+})
+const live = (t: string) => 'Truck log live | ' + t
+
+describe('the newest log line on a live shift', () => {
+  it('splits the line from the time it was sent', () => {
+    expect(doingOf(live('L 22095 to 10654 (1:19 PM)'))).toEqual({ text: 'L 22095 to 10654', at: '1:19 PM' })
+    expect(doingOf(live('@ SU-8001 @ 10:15 (10:58 AM)'))).toEqual({ text: '@ SU-8001 @ 10:15', at: '10:58 AM' })
+  })
+  it('is nothing for an imported day or an app clock-in', () => {
+    expect(doingOf('Truck log EOD 7:00-17:00 10 | Sites: SU-8001 6.5h')).toBeNull()
+    expect(doingOf(null)).toBeNull()
+  })
+})
+
+describe('where someone is', () => {
+  it('uses the job site, then the site in the log, then the shop', () => {
+    expect(placeOf(e({ profile_id: 'a', name: 'A', job_site: 'SU-8001', store_number: '8001' }))).toBe('SU-8001')
+    expect(placeOf(e({ profile_id: 'a', name: 'A', store_number: '22095' }))).toBe('22095')
+    expect(placeOf(e({ profile_id: 'a', name: 'A', notes: live('Crushing filters @ shop (8:08 AM)') }))).toBe('Shop')
+    expect(placeOf(e({ profile_id: 'a', name: 'A', notes: live('Lunch run (1:12 PM)') }))).toBe('No site logged')
+  })
+  it('back at the shop beats the last site they were at', () => {
+    expect(placeOf(e({ profile_id: 'a', name: 'A', store_number: '10654', notes: live('@ shop (3:40 PM)') }))).toBe('Shop')
+    expect(placeOf(e({ profile_id: 'a', name: 'A', store_number: '10654', notes: live('L 10654 to shop (2:58 PM)') }))).toBe('On the road')
+  })
+  it('knows a leaving line from an arriving one', () => {
+    for (const t of ['L shop to 46623', 'TT20 PTI L shop to lowes', 'Leaving 46623 heading to 22095', 'Now leaving to 10654', 'LT SU-8001', 'L46623 to 22095 10:35', 'DML L SHOP TO SU-8001 loaded for job'])
+      expect(isMoving(live(t + ' (9:00 AM)')), t).toBe(true)
+    for (const t of ['@ SU-8001', '@ Lowes', 'Now at 22095', 'Arrived at shop', 'Lunch run', '@sheetz fuel stop'])
+      expect(isMoving(live(t + ' (9:00 AM)')), t).toBe(false)
+  })
+})
+
+describe('the board', () => {
+  const rows = [
+    e({ profile_id: 'glen', name: 'Glen', job_site: 'SU-8001' }),
+    e({ profile_id: 'drew', name: 'Drew', job_site: 'SU-8001' }),
+    e({ profile_id: 'will', name: 'Will', notes: live('@ shop (7:40 AM)') }),
+    e({ profile_id: 'don', name: 'Don', store_number: '17206' }),
+    e({ profile_id: 'bc', name: 'Brandon', store_number: '10654', notes: live('L 10654 to shop (2:58 PM)') }),
+    e({ profile_id: 'peg', name: 'Peggy', clock_out: '2026-12-08T19:30:00Z', total_minutes: 420 }),
+    e({ profile_id: 'old', name: 'Old Shift', clock_in: '2026-12-07T12:00:00Z', clock_out: '2026-12-07T22:00:00Z' }),    // yesterday, closed: not on today's board
+    e({ profile_id: 'late', name: 'Late', clock_in: '2026-12-07T23:00:00Z' }),                                          // yesterday, never clocked out: still on it
+  ]
+  const board = buildBoard(rows, [{ profile_id: 'glen', name: 'Glen' }, { profile_id: 'ray', name: 'Ray' }, { profile_id: 'old', name: 'Old Shift' }], NOW)
+  it('groups the people on the clock by place, biggest site first, then the road, the shop and no site', () => {
+    expect(board.on.map(g => [g.place, g.people.map(p => p.name)])).toEqual([['SU-8001', ['Drew', 'Glen']], ['17206', ['Don']], ['On the road', ['Brandon']], ['Shop', ['Will']], ['No site logged', ['Late']]])
+  })
+  it('lists who clocked out today and who has not been in', () => {
+    expect(board.out.map(p => p.name)).toEqual(['Peggy'])
+    expect(board.absent.map(p => p.name)).toEqual(['Old Shift', 'Ray'])
+  })
+  it('shows someone once: back on the clock after clocking out counts as on', () => {
+    const b = buildBoard([e({ profile_id: 'x', name: 'X', clock_out: '2026-12-08T16:00:00Z' }), e({ profile_id: 'x', name: 'X', clock_in: '2026-12-08T17:00:00Z' })], [], NOW)
+    expect(b.on.flatMap(g => g.people).length).toBe(1)
+    expect(b.out.length).toBe(0)
+  })
+})
