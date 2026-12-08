@@ -92,6 +92,7 @@ export default async function CrewDispatchPage({ searchParams }: { searchParams:
         description="Who goes where, what time to be at the shop, and what to bring. Dispatch tells the crew on their phone and by email."
         crumbs={[{ label: 'Construction', href: '/construction' }, { label: 'Crew Dispatch' }]}
         actions={<>
+          <Link href={`/construction/crew?date=${date}`} className="rp-chip">Crew Board</Link>
           <Link href={href(today)} className="rp-chip" aria-current={date === today ? 'true' : undefined}>Today</Link>
           <Link href={href(tomorrow)} className="rp-chip" aria-current={date === tomorrow ? 'true' : undefined}>{short(tomorrow)}</Link>
         </>}

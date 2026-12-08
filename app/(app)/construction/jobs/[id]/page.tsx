@@ -11,6 +11,9 @@ import { StageSelect } from '@/components/construction/stage-select'
 import { MaterialForm } from '@/components/construction/material-form'
 import { MaterialStatusSelect } from '@/components/construction/material-status-select'
 import { ScheduleEntryForm } from '@/components/construction/schedule-entry-form'
+import { CrewTags } from '@/components/construction/crew-tags'
+import { entryCrew, loadDispatchCrewMap, loadRoster } from '@/lib/crew-board'
+import { nyDay } from '@/lib/time-clock'
 import { CloseoutChecklist } from '@/components/construction/closeout-checklist'
 import { JobLaborForm } from '@/components/construction/job-labor-form'
 import { DailyUpdateForm } from '@/components/construction/daily-update-form'
@@ -88,6 +91,19 @@ export default async function JobDetailPage({
     admin.from('con_permit_projects').select('id, project_type, scheduled_work_date, ready_to_work, site_id, con_permit_sites(id, site_number, name)').eq('job_id', id),
     admin.from('con_job_stage_history').select('*').eq('job_id', id).order('changed_at', { ascending: false }).limit(20),
   ])
+
+  // Who is on this job (Trae, 12/8/26): today's crew, else the next day somebody is on it.
+  const crewToday = nyDay(new Date())
+  const crewRoster = await loadRoster(admin, company_id)
+  const crewNames = Object.fromEntries([...crewRoster.byInitials].map(([i, p]) => [i, p.name]))
+  const crewDays = (schedule ?? []).map(s => s.schedule_date as string)
+  const dispatchCrew = crewDays.length || job.site_number
+    ? await loadDispatchCrewMap(admin, company_id, crewToday, [...crewDays, crewToday].sort().at(-1)!, crewRoster)
+    : new Map<string, string[]>()
+  const crewOf = (s: { schedule_date: string; site_number: string | null; crew: string[] | null }) => entryCrew(s, job.site_number, dispatchCrew)
+  const nextCrew = (schedule ?? []).filter(s => s.schedule_date >= crewToday && s.entry_type !== 'time_off')
+    .map(s => ({ date: s.schedule_date as string, crew: crewOf(s) })).filter(x => x.crew.length > 0)
+    .sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
 
   // Field tickets the crew emailed in for this job (forwarded copies left out) — shown on the Daily Updates tab.
   const { data: ticketDocs } = await admin.from('svc_work_order_documents').select(TICKET_DOC_COLUMNS)
@@ -221,6 +237,12 @@ export default async function JobDetailPage({
               <Detail label="Response Time" value={job.response_time} />
               <Detail label="Date Received" value={fmtDate(job.date_received)} />
               <Detail label="Project Start" value={fmtDate(job.project_start_date)} />
+              {nextCrew && (
+                <div className="flex justify-between gap-3">
+                  <span className="text-gray-400">Crew {nextCrew.date === crewToday ? 'today' : fmtDate(nextCrew.date)}</span>
+                  <CrewTags crew={nextCrew.crew} names={crewNames} date={nextCrew.date} className="justify-end" />
+                </div>
+              )}
               {job.master_sync_hold && <p className="text-xs text-amber-700">Master Schedule sync is off for this job.</p>}
             </div>
             <div className="rp-card overflow-hidden">
@@ -368,7 +390,11 @@ export default async function JobDetailPage({
                       <td className="px-4 py-3 whitespace-nowrap text-gray-700">{fmtDate(s.schedule_date)}</td>
                       <td className="px-4 py-3">
                         <span className="text-gray-900">{s.task_description ?? '—'}</span>
-                        <div className="text-xs text-gray-400">{[s.crew?.join(', '), s.equipment].filter(Boolean).join(' · ')}</div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-gray-400">
+                          <CrewTags crew={crewOf(s)} names={crewNames} date={s.schedule_date} />
+                          {crewOf(s).length > 0 && <span>{crewOf(s).map(c => crewNames[c.toUpperCase()] ?? c).join(', ')}</span>}
+                          {s.equipment && <span>{s.equipment}</span>}
+                        </div>
                       </td>
                       {canWrite && <td className="px-4 py-3 text-right"><DeleteButton action={deleteScheduleEntry.bind(null, s.id)} confirm="Remove this schedule entry?" iconOnly /></td>}
                     </tr>

@@ -1437,3 +1437,24 @@ vendor in that area", then "backfill the info from old tickets ... old receipts"
 - **Phone + techs (12/8/26):** a "Concrete Lookup" square on the phone home (`/mobile`) for everyone `canUseConcreteLookup` allows (the construction roles + `construction_tech`). Every Vendors page (list, a vendor's page, the lookup) uses `requireVendorAccess()`, and `roleMayVisit` opens `/construction/vendors/*` to construction techs. Techs see vendor prices, receipts and notes (Trae: the only things hidden from techs are job totals, labor rates and equipment fees); they cannot change vendors (read-only `VendorDetails` card) and get no links into jobs.
 
 - **Vendor rate sheets (12/8/26):** `/construction/vendors/rates` (button at the top of Vendors) shows the price lists vendors gave us, one card per vendor, with a search across every line. A rate = a `con_vendor_usage` row whose summary starts "RATE - " (optionally "RATE - Group: what"), with `unit_price` / `unit`; `source` names the sheet and `used_on` its date. Rules in lib/vendor-rates.ts. Loaded 12/8/26 from Trae's notes: ACE Environmental (2023), Kinetic Industry (hydrovac), Petroleum Management, Inc.; vendors are category `vac truck`. There is no screen to type a rate in: add the rows (or ask Claude). Same access as the rest of Vendors (techs see them).
+
+---
+
+## CREW BOARD + INITIALS ON THE CALENDARS (added 2026-12-08)
+
+Trae, 12/8/26: "I want the tech initials to show up where they are assigned for the day ... click somewhere and see where
+everyone is at and who is with who."
+- Page `/construction/crew?date=` (menu Construction -> Crew Board, hub tile, buttons on Schedule and Crew Dispatch). READ-ONLY.
+  One box per crew (the people, their stops in order, lead marked), "On the schedule, no crew yet", and an Everyone list:
+  one line per person with where they are and who they are with, then Not assigned, then Off.
+- Two sources, in lib/crew-board.ts (`loadCrewDay`): Crew Dispatch cards (`con_dispatches`) win for their site; the rest
+  comes from the red initials on the Master Schedule (`con_schedule_entries.crew`). The same set of initials on several rows
+  is ONE crew making several stops; the number typed after the initials ("JBS-TB 2") is the stop order.
+- Names: `con_contacts.initials` (migration con_contacts_initials.sql, APPLIED 2026-12-08; set for the 16 people known that
+  day). A NEW HIRE NEEDS THEIR INITIALS SET THERE, or the board shows "Initials not on file". "Not assigned" = active
+  employees with initials whose title says Construction. There is no screen to edit initials yet.
+- The initials show as small tags (components/construction/crew-tags.tsx, hover = name) on every Schedule entry, every
+  Calendar entry, a job's Schedule tab, and a "Crew today / <date>" line on the job's overview. Clicking the tags, or a
+  day's number on the Schedule or Calendar, opens the Crew Board for that day. An entry with no initials borrows the Crew
+  Dispatch card for that site and day (`entryCrew`).
+- Construction roles only (same guard as the Schedule); techs do not get it.

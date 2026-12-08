@@ -106,6 +106,7 @@ export default async function ConstructionDashboard() {
     { href: '/construction/vendors', label: 'Vendors', icon: Truck },
     { href: '/construction/schedule', label: 'Schedule', icon: CalendarDays },
     { href: '/construction/dispatch', label: 'Crew Dispatch', icon: Users },
+    { href: '/construction/crew', label: 'Crew Board', icon: Users },
     { href: '/construction/surveys', label: 'Field Surveys', icon: ClipboardList },
     { href: '/construction/surveys/tests', label: 'Sump / Spill Tests', icon: ListChecks },
     { href: '/construction/customers', label: 'Customers', icon: Users },
