@@ -60,6 +60,7 @@ export const guide: WrittenGuide = {
       <>Press a vendor to open it. Change what you need and press <b>Save</b>. Untick <b>Active</b> for a vendor you no longer use.</>,
       <>On the vendor&rsquo;s page, press <b>+ Add a sales rep</b>, fill in the name, phone, email and <b>Area they cover</b>, and press <b>Add rep</b>. <b>Edit</b> and <b>Remove</b> are next to each rep.</>,
       <>For concrete, press <b>Find a concrete vendor by area</b> at the top of Vendors. Type a site number, a street address with city and state, or just a city, and press <b>Find</b>.</>,
+      <>For a vac truck, hydrovac or frac tank, press <b>Find a vac truck vendor by area</b> at the top of Vendors. Type a site number, an address or a city and press <b>Find</b>: the closest vendors come first, with their hourly rates and the jobs we used them on nearby. <b>Vendor rate sheets</b> has every price on each vendor&apos;s sheet.</>,
       <>Read the three lists: <b>Ready mix &amp; mobile mix near here</b> (closest first), <b>Concrete subs (form, pour &amp; finish)</b> and <b>Concrete dump / recycling near here</b>. Each vendor shows its plant address, phone, reps and the jobs we used them on.</>,
     ], note: <>A vendor only shows on the concrete page when its <b>Supplies / Category</b> is exactly &quot;concrete&quot;. Fill in <b>Plant / yard address</b> on the vendor so the page can work out how far away it is. Miles are straight-line, not driving miles.</> },
     { id: 'people', title: 'Subcontractors, Customers and Contacts', steps: [

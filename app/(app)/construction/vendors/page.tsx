@@ -4,7 +4,7 @@ import { requireVendorAccess } from '@/lib/construction-guard'
 import { VendorList, type VendorRow } from '@/components/construction/vendor-list'
 import { VendorForm } from '@/components/construction/vendor-form'
 import { saveVendor } from '../actions'
-import { Plus, MapPin, DollarSign } from 'lucide-react'
+import { Plus, MapPin, DollarSign, Truck } from 'lucide-react'
 
 export default async function VendorsPage() {
   const { company_id, canWrite, fullAccess } = await requireVendorAccess()
@@ -36,6 +36,16 @@ export default async function VendorsPage() {
         <span className="min-w-0">
           <span className="block font-semibold text-gray-900">Find a concrete vendor by area</span>
           <span className="block text-sm text-gray-500">Type a site number, an address or a city: closest plants, who we used nearby, and the last price.</span>
+        </span>
+        <span className="ml-auto text-sm font-medium text-blue-600 shrink-0">Open →</span>
+      </Link>
+
+      {/* Vac truck / hydrovac / frac tank vendors for a site, an address or a city (Trae, 12/8/26: same as concrete). */}
+      <Link href="/construction/vendors/vac-trucks" className="rp-card rp-card-link flex items-center gap-3 px-4 py-3 mb-4">
+        <Truck className="w-5 h-5 text-gold shrink-0" />
+        <span className="min-w-0">
+          <span className="block font-semibold text-gray-900">Find a vac truck vendor by area</span>
+          <span className="block text-sm text-gray-500">Type a site number, an address or a city: closest vac truck, hydrovac and frac tank vendors, who we used nearby, and their hourly rates.</span>
         </span>
         <span className="ml-auto text-sm font-medium text-blue-600 shrink-0">Open →</span>
       </Link>
