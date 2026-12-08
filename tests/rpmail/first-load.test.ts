@@ -45,19 +45,18 @@ describe('catching up on a long list of changed mail', () => {
     let r = await syncMailbox(await mailboxFor(me, box))
     for (let n = 0; n < 10 && !r.done; n++) r = await syncMailbox(await mailboxFor(me, box))
     expect(r.done).toBe(true)
-    for (let i = 0; i < 150; i++) world.gmail.add('ann@gmail.com', { from: `late${i}@vendor.com`, subject: 'Late ' + i, body: 'hello', date: Date.now() + 1000 + i })
-    const real = world.gmail.fetch
-    vi.stubGlobal('fetch', async (u: string | URL | Request, i?: RequestInit) => {            // every message read is slow
-      if (/\/messages\/[0-9a-f]+\?/.test(String(u))) await new Promise(res => setTimeout(res, 40))
-      return real(u, i)
-    })
-    const first = await syncMailbox(await mailboxFor(me, box), 300)
+    world.db.t('rpmail_blocks').push({ mailbox_id: box, addr: 'late69@vendor.com' })           // a blocked sender whose mail lands in the part put off
+    for (let i = 0; i < 70; i++) world.gmail.add('ann@gmail.com', { from: `late${i}@vendor.com`, subject: 'Late ' + i, body: 'hello', date: Date.now() + 1000 + i })
+    const first = await syncMailbox(await mailboxFor(me, box), 1)                              // time for one round only
     expect(first.done).toBe(false)
-    expect(first.left).toBeGreaterThan(0)
-    vi.stubGlobal('fetch', real)
+    expect(first.left).toBe(10)
+    const put = (world.db.t('rpmail_mailboxes').find(m => m.id === box)!.sync as { todo: string[]; arrive: string[] })
+    expect(put.arrive).toEqual(put.todo)                                                       // all ten are new mail: none skips the arrival rules
     r = first
     for (let n = 0; n < 20 && !r.done; n++) r = await syncMailbox(await mailboxFor(me, box))
     expect(r.done).toBe(true)
-    expect(world.db.t('rpmail_messages').filter(m => m.mailbox_id === box).length).toBe(162)
-  })
+    const rows = world.db.t('rpmail_messages').filter(m => m.mailbox_id === box)
+    expect(rows.length).toBe(81)                                                                // 12 + 70, less the blocked one
+    expect(rows.some(m => m.from_addr === 'late69@vendor.com')).toBe(false)                     // blocked, though it was loaded on a later round
+  }, 30_000)
 })

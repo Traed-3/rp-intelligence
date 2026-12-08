@@ -313,9 +313,15 @@ export async function syncMailbox(box: Mailbox, budgetMs = 18_000): Promise<Sync
         changed += r.stored
         // A message Google said "slow down" about goes back to the front; one that failed for any other reason is skipped, not retried forever.
         todo = [...r.retry, ...todo.slice(size)]
+        if (sync.arrive?.length) {
+          // New mail a catch-up had to put off: now that it is in the index, blocked senders and rules run on it, once.
+          const got = new Set(batch.filter(i => !r.retry.includes(i)))
+          await onArrival(box, sync.arrive.filter(i => got.has(i)))
+          sync = { ...sync, arrive: sync.arrive.filter(i => !got.has(i)) }
+        }
         if (r.busy) { slowed = true; break }
       }
-      sync = todo.length ? { ...sync, todo } : { total: sync.total, started: sync.started, full_done: new Date().toISOString() }
+      sync = todo.length ? { ...sync, todo } : { total: sync.total, started: sync.started, full_done: sync.full_done ?? new Date().toISOString(), stars_at: sync.stars_at }
       await save({ sync, last_sync_at: new Date().toISOString(), last_error: null, failing_since: null, fail_alerted_at: null })
       if (todo.length) return { done: false, total: sync.total ?? 0, left: todo.length, changed, ...(slowed ? { busy: true } : {}) }
     }
@@ -362,8 +368,9 @@ export async function syncMailbox(box: Mailbox, budgetMs = 18_000): Promise<Sync
         const rest = list.slice(at)
         if (rest.length) {
           // Out of time: the rest goes on the mailbox's to-do list (the same one the first load works through, a round per
-          // call) and the bookmark moves on, so every call makes headway. Rules and blocked senders are not run on these.
-          sync = { ...sync, todo: rest, total: sync.total ?? rest.length }
+          // call) and the bookmark moves on, so every call makes headway. The new ones among them are remembered
+          // (`arrive`), so blocked senders and rules still run on them when their round comes.
+          sync = { ...sync, todo: rest, total: sync.total ?? rest.length, arrive: rest.filter(i => !known.has(i)) }
           await save({ history_id: failed ? historyId : latest, sync, last_sync_at: new Date().toISOString(), last_error: null, failing_since: null, fail_alerted_at: null })
           return { done: false, total: sync.total ?? 0, left: rest.length, changed }
         }
