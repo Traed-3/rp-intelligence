@@ -345,10 +345,29 @@ export async function syncMailbox(box: Mailbox, budgetMs = 18_000): Promise<Sync
           const { data: have } = await admin.from('rpmail_messages').select('gmail_id').eq('mailbox_id', box.id).in('gmail_id', list.slice(i, i + 200))
           for (const h of have ?? []) known.add(h.gmail_id as string)
         }
-        const r = await loadMessages(box, list, sites)
-        changed += r.stored
-        await onArrival(box, list.filter(i => !known.has(i)))
-        if (r.failed.length) latest = historyId   // look again next time
+        // Loaded a round at a time, inside the time this call was given. A long list (a Proton mailbox answers about one
+        // message a second, and its first catch-up can be hundreds) used to be loaded in one go: the scheduler's run was
+        // cut off at 60 seconds before the bookmark was saved, so the next run started the same list again, never
+        // finished, and (this mailbox having waited longest) went first every time, so no other mailbox was checked.
+        const size = await isRelayBox(box.id) ? 8 : 60
+        const did: string[] = []
+        let failed = false, at = 0
+        do {
+          const part = list.slice(at, at + size)
+          const r = await loadMessages(box, part, sites)
+          changed += r.stored; at += part.length; did.push(...part)
+          if (r.failed.length) failed = true
+        } while (at < list.length && Date.now() - started < budgetMs)
+        await onArrival(box, did.filter(i => !known.has(i)))
+        const rest = list.slice(at)
+        if (rest.length) {
+          // Out of time: the rest goes on the mailbox's to-do list (the same one the first load works through, a round per
+          // call) and the bookmark moves on, so every call makes headway. Rules and blocked senders are not run on these.
+          sync = { ...sync, todo: rest, total: sync.total ?? rest.length }
+          await save({ history_id: failed ? historyId : latest, sync, last_sync_at: new Date().toISOString(), last_error: null, failing_since: null, fail_alerted_at: null })
+          return { done: false, total: sync.total ?? 0, left: rest.length, changed }
+        }
+        if (failed) latest = historyId   // look again next time
       }
       let stars = sync.stars_at
       if ((!stars || Date.now() - Date.parse(stars) > STARS_EVERY) && await readStarKinds(box)) stars = new Date().toISOString()

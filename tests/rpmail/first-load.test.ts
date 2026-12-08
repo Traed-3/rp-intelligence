@@ -36,3 +36,28 @@ describe('the first load of a mailbox', () => {
     expect(world.db.t('rpmail_messages').filter(m => m.mailbox_id === box).length).toBe(12)    // every message made it in
   })
 })
+
+// Found on the live site (2026-12-08): after a mailbox's first load, a long list of changed mail was loaded in one go with
+// no eye on the clock. For a Proton mailbox (about a second a message) the scheduler's run was cut off before the bookmark
+// was saved, so every run started the same list again and no other mailbox was ever checked.
+describe('catching up on a long list of changed mail', () => {
+  it('stops when its time is up, keeps what is left, and finishes on later calls', async () => {
+    let r = await syncMailbox(await mailboxFor(me, box))
+    for (let n = 0; n < 10 && !r.done; n++) r = await syncMailbox(await mailboxFor(me, box))
+    expect(r.done).toBe(true)
+    for (let i = 0; i < 150; i++) world.gmail.add('ann@gmail.com', { from: `late${i}@vendor.com`, subject: 'Late ' + i, body: 'hello', date: Date.now() + 1000 + i })
+    const real = world.gmail.fetch
+    vi.stubGlobal('fetch', async (u: string | URL | Request, i?: RequestInit) => {            // every message read is slow
+      if (/\/messages\/[0-9a-f]+\?/.test(String(u))) await new Promise(res => setTimeout(res, 40))
+      return real(u, i)
+    })
+    const first = await syncMailbox(await mailboxFor(me, box), 300)
+    expect(first.done).toBe(false)
+    expect(first.left).toBeGreaterThan(0)
+    vi.stubGlobal('fetch', real)
+    r = first
+    for (let n = 0; n < 20 && !r.done; n++) r = await syncMailbox(await mailboxFor(me, box))
+    expect(r.done).toBe(true)
+    expect(world.db.t('rpmail_messages').filter(m => m.mailbox_id === box).length).toBe(162)
+  })
+})
