@@ -153,3 +153,6 @@ export async function geocodeVendor(v: { address: string | null; city: string | 
   const hit = (street ? await geocodePlace(`${street}, ${cityLine}`) : null) ?? (await geocodePlace(cityLine))
   return hit ? { lat: hit.lat, lng: hit.lng } : null
 }
+
+/** Techs see the lookup without dollar figures: drop "$183.55/CY", "$1,240" and the like from a job line. */
+export const noMoney = (t: string | null) => (t ?? '').replace(/\s*\+?\$\d+(?:,\d{3})*(?:\.\d+)?(?:\s*\/\s*[A-Za-z]{1,4})?/g, '').replace(/\s{2,}/g, ' ').trim()

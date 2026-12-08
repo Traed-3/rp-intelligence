@@ -1391,3 +1391,5 @@ vendor in that area", then "backfill the info from old tickets ... old receipts"
   Perry, Heidelberg) are not on the page.
 
 - **Sales reps:** `con_vendor_reps` (vendor_id, name, title, territory, phone, email, note, sort) holds a vendor's reps, one row each. `components/construction/vendor-reps.tsx` shows them on the lookup card and the vendor page. Add, edit and remove them on the vendor page (`vendor-rep-editor.tsx`, actions `saveVendorRep` / `deleteVendorRep`); sort 0 = "Main rep", listed first.
+
+- **Phone + techs (12/8/26):** a "Concrete Lookup" square on the phone home (`/mobile`) for everyone `canUseConcreteLookup` allows (the construction roles + `construction_tech`). The page uses `requireConcreteLookup()`; techs see it read-only: no prices (`noMoney()` strips dollar figures from job lines), no notes, no Edit links, back link goes to Home. `roleMayVisit` opens only that one path to construction techs.
