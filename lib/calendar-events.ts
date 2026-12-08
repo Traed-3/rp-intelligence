@@ -5,6 +5,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { stageMeta } from './construction'
+import { entryCrew, loadDispatchCrewMap, loadRoster } from './crew-board'
 
 export type CalendarLayer = 'construction' | 'maintenance'
 
@@ -15,6 +16,8 @@ export type CalendarEvent = {
   category: string        // e.g. 'schedule' | 'time_off' | 'inspection' | 'registration' | 'brake' | 'tire'
   title: string
   subtitle?: string | null
+  crew?: string[]         // initials of who is on it (construction work only)
+  crewNames?: Record<string, string>
   href: string | null     // click-through to the underlying record
   className: string       // Tailwind chip color classes
 }
@@ -46,6 +49,9 @@ export async function loadConstructionCalendar(
     ? await admin.from('con_jobs').select('id, site_number, stage, scope_of_work').in('id', jobIds)
     : { data: [] }
   const jobById = new Map((jobs ?? []).map(j => [j.id, j]))
+  const roster = await loadRoster(admin, companyId)
+  const dispatchCrew = await loadDispatchCrewMap(admin, companyId, start, end, roster)
+  const crewNames = Object.fromEntries([...roster.byInitials].map(([i, p]) => [i, p.name]))
 
   return (entries ?? []).map((e): CalendarEvent => {
     const job = e.job_id ? jobById.get(e.job_id) : null
@@ -61,7 +67,9 @@ export async function loadConstructionCalendar(
       layer: 'construction',
       category,
       title: e.site_number || job?.site_number || e.task_description || 'Scheduled',
-      subtitle: e.task_description || job?.scope_of_work || (e.crew?.length ? e.crew.join(', ') : e.equipment) || null,
+      subtitle: e.task_description || job?.scope_of_work || (category !== 'schedule' && e.crew?.length ? e.crew.join(', ') : e.equipment) || null,
+      crew: category === 'schedule' ? entryCrew(e, job?.site_number, dispatchCrew) : undefined,
+      crewNames,
       href: job ? `/construction/jobs/${job.id}` : null,
       className,
     }

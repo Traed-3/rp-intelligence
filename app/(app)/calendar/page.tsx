@@ -11,6 +11,7 @@ import {
   iso, parseISO, addDays, addMonths, startOfMonth, mondayOnOrBefore, monthGridDays, WEEKDAY_LABELS,
 } from '@/lib/date'
 import { ChevronLeft, ChevronRight, CalendarDays } from 'lucide-react'
+import { CrewTags } from '@/components/construction/crew-tags'
 
 type SearchParams = { view?: string; date?: string; layers?: string }
 
@@ -92,6 +93,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     : `Week of ${mondayOnOrBefore(anchor).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
 
   const monthOf = anchor.getMonth()
+  // A day's number opens the Crew Board for that day, for people who have Construction.
+  const crewLinks = showConstruction && enabled.includes('construction')
   const categoriesPresent = [...new Set(events.map(e => e.category))]
 
   return (
@@ -166,7 +169,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
               return (
                 <div key={i} className={`min-h-28 border-b border-r border-gray-100 p-1.5 ${inMonth ? 'bg-card' : 'bg-gray-50/50'}`}>
                   <div className={`text-xs mb-1 ${isToday ? 'font-bold text-blue-700' : inMonth ? 'text-gray-500' : 'text-gray-300'}`}>
-                    {isToday ? <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-primary text-primary-foreground">{d.getDate()}</span> : d.getDate()}
+                    <DayLink date={key} on={crewLinks}>{isToday ? <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-primary text-primary-foreground">{d.getDate()}</span> : d.getDate()}</DayLink>
                   </div>
                   <div className="space-y-1">
                     {dayEvents.slice(0, 4).map(e => <EventChip key={e.id} e={e} />)}
@@ -186,7 +189,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
             return (
               <div key={i} className={`bg-card rounded-xl border shadow-sm p-2 min-h-40 ${isToday ? 'border-blue-300' : 'border-gray-200'}`}>
                 <div className={`text-xs font-semibold mb-1.5 ${isToday ? 'text-blue-700' : 'text-gray-500'}`}>
-                  {d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+                  <DayLink date={key} on={crewLinks}>{d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</DayLink>
                 </div>
                 <div className="space-y-1">
                   {dayEvents.length === 0 ? <p className="text-[11px] text-gray-300">—</p> : dayEvents.map(e => <EventChip key={e.id} e={e} />)}
@@ -200,12 +203,22 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   )
 }
 
+function DayLink({ date, on, children }: { date: string; on: boolean; children: React.ReactNode }) {
+  return on ? <Link href={`/construction/crew?date=${date}`} title="See where everyone is this day" className="hover:underline">{children}</Link> : <>{children}</>
+}
+
 function EventChip({ e }: { e: CalendarEvent }) {
-  const inner = (
-    <div className={`rounded px-1.5 py-1 text-[11px] leading-tight border ${e.className} ${e.href ? 'hover:opacity-80 cursor-pointer' : ''}`}>
+  const text = (
+    <>
       <span className="font-semibold block truncate">{e.title}</span>
       {e.subtitle && <span className="block truncate opacity-80">{e.subtitle}</span>}
+    </>
+  )
+  // The initials sit outside the job link so they can open the Crew Board for the day.
+  return (
+    <div className={`rounded px-1.5 py-1 text-[11px] leading-tight border ${e.className}`}>
+      {e.href ? <Link href={e.href} className="block hover:opacity-80">{text}</Link> : text}
+      {e.crew?.length ? <CrewTags crew={e.crew} names={e.crewNames} date={e.date} className="mt-0.5" /> : null}
     </div>
   )
-  return e.href ? <Link href={e.href} className="block">{inner}</Link> : inner
 }
