@@ -1419,6 +1419,17 @@ the row to the lead, the team, econstruction and herself. "Create something in r
 
 ---
 
+## SITE ALIASES (added 2026-12-08)
+
+Trae, 12/8/26: "as long as the alias is listed and searchable you can change it". `con_sites.alt_number` (text, comma
+separated; migration con_sites_alt_number.sql, APPLIED 12/8/26) = the other number(s) a site goes by. The "Also known
+as" box on the site form edits it. Site Lookup shows "also 11009" on the row, searches it, and counts jobs / permits
+filed under the alias toward the site; `findSite` in lib/vendor-lookup.ts matches it too. First use: 39197 (6971
+Baltimore Annapolis Blvd, per the 7-Eleven directory) is "11009" on the Master Schedule. con_jobs keep the Master
+Schedule's number (the master is Starsky's); only the site record is renumbered.
+
+---
+
 ## CONCRETE VENDORS LOOKUP (added 2026-12-04)
 
 Trae, 12/4/26: "put a site and address in or put a site number in or just put a city in and it will pull up our concrete

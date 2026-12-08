@@ -101,6 +101,7 @@ export async function saveSite(id: string | null, _state: ActionState, formData:
     customer_id:     str(formData.get('customer_id')),
     site_number,
     store_brand:     str(formData.get('store_brand')),
+    alt_number:      str(formData.get('alt_number')),
     address:         str(formData.get('address')),
     city:            str(formData.get('city')),
     state:           str(formData.get('state')),

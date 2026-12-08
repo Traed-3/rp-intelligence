@@ -65,7 +65,7 @@ export async function geocodePlace(q: string): Promise<(LatLng & { name: string 
   return (await osm(text, true)) ?? (await osm(text, false))
 }
 
-type SiteRow = { id?: string; site_number: string | null; address: string | null; city: string | null; state: string | null; zip: string | null; lat?: number | null; lng?: number | null }
+type SiteRow = { id?: string; site_number: string | null; alt_number?: string | null; address: string | null; city: string | null; state: string | null; zip: string | null; lat?: number | null; lng?: number | null }
 
 const clean = (s: string | null | undefined) => (s ?? '').normalize('NFKC').trim()
 function siteAddress(s: SiteRow): string {
@@ -89,14 +89,16 @@ async function findSite(admin: SupabaseClient, companyId: string, typed: string)
   const wants = new Set([want, /^SU/.test(want) ? want : `SU${want}`])
   if (/^su/i.test(brand ?? '')) { wants.clear(); wants.add(`SU${want.replace(/^SU/, '')}`) }
   const [{ data: sites }, { data: permitSites }] = await Promise.all([
-    admin.from('con_sites').select('id, site_number, store_brand, address, city, state, zip, lat, lng').eq('company_id', companyId).ilike('site_number', `%${digits}%`).limit(200),
+    admin.from('con_sites').select('id, site_number, alt_number, store_brand, address, city, state, zip, lat, lng').eq('company_id', companyId).or(`site_number.ilike.%${digits}%,alt_number.ilike.%${digits}%`).limit(200),
     admin.from('con_permit_sites').select('site_number, brand, address, city, state, zip').eq('company_id', companyId).ilike('site_number', `%${digits}%`).limit(200),
   ])
   const all = [...(sites ?? []).map(s => ({ ...s, brand: s.store_brand as string | null })), ...(permitSites ?? []).map(s => ({ ...s, brand: s.brand as string | null }))] as (SiteRow & { brand: string | null })[]
   const brandOk = (s: { brand: string | null }) => !brand || /^su/i.test(brand) || new RegExp(brand.replace(/[^a-z0-9]/gi, '.?').slice(0, 5), 'i').test(s.brand ?? '')
   // the same number can be on file twice; prefer the typed spelling, then a row that has an address
   const rank = (s: SiteRow) => (siteKey(clean(s.site_number)) === want ? 0 : 2) + (s.address && s.city ? 0 : 1)
-  return all.filter(s => wants.has(siteKey(clean(s.site_number))) && brandOk(s) && (s.address || s.city)).sort((a, b) => rank(a) - rank(b))[0] ?? null
+  // a site also answers to its other number(s) (con_sites.alt_number), e.g. 39197 is "11009" on the Master Schedule
+  const numbers = (s: SiteRow) => [clean(s.site_number), ...clean(s.alt_number).split(/[,;/]/)].map(n => siteKey(n)).filter(Boolean)
+  return all.filter(s => numbers(s).some(n => wants.has(n)) && brandOk(s) && (s.address || s.city)).sort((a, b) => rank(a) - rank(b))[0] ?? null
 }
 
 /**

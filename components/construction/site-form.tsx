@@ -12,6 +12,7 @@ export type SiteRecord = {
   customer_id: string | null
   site_number: string
   store_brand: string | null
+  alt_number?: string | null
   address: string | null
   city: string | null
   state: string | null
@@ -62,6 +63,10 @@ export function SiteForm({
         <div>
           <label className={lbl}>Store Brand</label>
           <input name="store_brand" className={inp} placeholder="7-Eleven, Sunoco…" defaultValue={s?.store_brand ?? ''} />
+        </div>
+        <div>
+          <label className={lbl}>Also known as</label>
+          <input name="alt_number" className={inp} placeholder="Other number it goes by, e.g. 11009" defaultValue={s?.alt_number ?? ''} />
         </div>
       </div>
 

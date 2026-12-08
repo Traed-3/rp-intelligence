@@ -17,7 +17,7 @@ export default async function SiteLookupPage() {
   const admin = createAdminClient()
 
   const [{ data: sites }, { data: permitSites }, { data: customers }] = await Promise.all([
-    admin.from('con_sites').select('id, customer_id, site_number, store_brand, address, city, state, zip').eq('company_id', company_id).order('site_number').order('id').range(0, 999),
+    admin.from('con_sites').select('id, customer_id, site_number, store_brand, address, city, state, zip, alt_number').eq('company_id', company_id).order('site_number').order('id').range(0, 999),
     admin.from('con_permit_sites').select('site_number, brand, address, city, state, zip, store_phone').eq('company_id', company_id).range(0, 999),
     admin.from('con_customers').select('id, name').eq('company_id', company_id),
   ])
@@ -36,7 +36,7 @@ export default async function SiteLookupPage() {
   // con_sites can pass the 1000-row cap too — read the rest a page at a time.
   const allSites = [...(sites ?? [])]
   for (let from = 1000; allSites.length === from && from < 20000; from += 1000) {
-    const { data } = await admin.from('con_sites').select('id, customer_id, site_number, store_brand, address, city, state, zip')
+    const { data } = await admin.from('con_sites').select('id, customer_id, site_number, store_brand, address, city, state, zip, alt_number')
       .eq('company_id', company_id).order('site_number').order('id').range(from, from + 999)
     if (!data?.length) break
     allSites.push(...data)
@@ -63,6 +63,14 @@ export default async function SiteLookupPage() {
     return m ? { sn: m[2], alt: `Speedway ${m[1]}` } : { sn, alt: null as string | null }
   }
   const byKey = new Map<string, LookupSite>()
+  // A site's other number(s) (con_sites.alt_number: "11009", or "11009, 2869"). A job or permit filed under one
+  // counts toward the site, and the number is listed and searchable on its row (Trae, 12/8/26).
+  const aliasOf = new Map<string, string>()
+  for (const s of allSites) {
+    if (!s.site_number || !s.alt_number) continue
+    for (const a of String(s.alt_number).split(/[,;/]/)) if (a.trim()) aliasOf.set(key(a), key(canon(s.site_number).sn))
+  }
+  const real = (k: string) => aliasOf.get(k) ?? k
 
   for (const s of allSites) {
     if (!s.site_number) continue
@@ -72,7 +80,7 @@ export default async function SiteLookupPage() {
     // the same number can be on file twice — keep the one that has an address
     if (prev && (prev.address || !s.address)) { prev.alt ??= c.alt; continue }
     byKey.set(k, {
-      alt: c.alt ?? prev?.alt ?? null,
+      alt: [c.alt ?? prev?.alt, s.alt_number ? `also ${String(s.alt_number).trim()}` : null].filter(Boolean).join(' · ') || null,
       site_number: c.sn, brand: s.store_brand, address: s.address, city: s.city, state: s.state, zip: s.zip,
       phone: null, customer: s.customer_id ? custName.get(s.customer_id) ?? null : null,
       edit_href: s.customer_id ? `/construction/customers/${s.customer_id}/sites/${s.id}` : null,
@@ -84,7 +92,7 @@ export default async function SiteLookupPage() {
   })
   for (const p of permitSites ?? []) {
     if (!p.site_number) continue
-    const k = key(p.site_number)
+    const k = real(key(p.site_number))
     const row = byKey.get(k) ?? blank(p.site_number.trim())
     row.brand ??= p.brand; row.address ??= p.address; row.city ??= p.city; row.state ??= p.state; row.zip ??= p.zip
     row.phone = p.store_phone ?? row.phone
@@ -94,7 +102,7 @@ export default async function SiteLookupPage() {
     const c = canon(j.site_number ?? '')
     const sn = c.sn
     if (!sn) continue
-    const k = key(sn)
+    const k = real(key(sn))
     const row = byKey.get(k) ?? blank(sn)
     row.alt ??= c.alt
     row.brand ??= j.gas_brand
@@ -115,7 +123,7 @@ export default async function SiteLookupPage() {
     const k = key(sn)
     let row = byKey.get(k)
     if (!row) {
-      if (onFile.has(sn)) continue
+      if (onFile.has(sn) || aliasOf.has(k)) continue
       row = blank(sn)
       row.customer = d.owner
       byKey.set(k, row)
