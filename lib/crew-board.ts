@@ -2,7 +2,8 @@
  * Crew Board — where everyone is on a given day and who they are with (Trae, 12/08/26).
  * Two places say who is on a job:
  *   1. Crew Dispatch cards (con_dispatches): what was actually sent to the crew. These win for their site.
- *   2. The red initials on the Master Schedule, which sync into con_schedule_entries.crew.
+ *   2. A crew set on the Crew Board itself (con_crew_assignments): wins over the Master Schedule for that site and day.
+ *   3. The red initials on the Master Schedule, which sync into con_schedule_entries.crew.
  * Initials are matched to people through con_contacts.initials. Server-side only.
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -53,7 +54,13 @@ export function initialsOf(roster: Roster, p: DispatchPerson): string {
   return words.map(w => w[0]).join('').toUpperCase() || '?'
 }
 
-export type CrewStop = { site: string; task: string | null; jobId: string | null; stage: string | null; address: string | null; order: number }
+export type CrewStop = {
+  site: string; task: string | null; jobId: string | null; stage: string | null; address: string | null; order: number
+  /** Set on the Crew Board, not read off the Master Schedule. */
+  manual?: boolean
+  /** The site as the Crew Board files it; empty for a row with no site number (its crew cannot be set here). */
+  key?: string
+}
 export type CrewGroup = {
   key: string
   source: 'dispatch' | 'schedule'
@@ -74,6 +81,7 @@ type Entry = {
   id: string; schedule_date: string; entry_type: string | null; job_id: string | null; site_number: string | null
   task_description: string | null; crew: string[] | null; sort_order: number | null; stage_text: string | null
 }
+export type CrewAssignment = { work_date: string; site_key: string; site_number: string; job_id: string | null; crew: string[] }
 type JobLite = { id: string; site_number: string | null; stage: string | null; scope_of_work: string | null; facility_address: string | null }
 
 /** "In-Progress JBS-TB 2" -> 2: the stop number typed after the initials on the Master Schedule. */
@@ -83,14 +91,17 @@ function stopNumber(e: Entry): number {
 }
 
 export async function loadCrewDay(admin: SupabaseClient, companyId: string, date: string, roster: Roster): Promise<CrewDay> {
-  const [{ data: dRows }, { data: eRows }] = await Promise.all([
+  const [{ data: dRows }, { data: eRows }, { data: aRows }] = await Promise.all([
     admin.from('con_dispatches').select('*').eq('company_id', companyId).eq('dispatch_date', date).order('sort_order').order('created_at'),
     admin.from('con_schedule_entries').select('id, schedule_date, entry_type, job_id, site_number, task_description, crew, sort_order, stage_text')
       .eq('company_id', companyId).eq('schedule_date', date).order('sort_order'),
+    // Missing table (migration not run yet) just means nobody has set a crew here.
+    admin.from('con_crew_assignments').select('work_date, site_key, site_number, job_id, crew').eq('company_id', companyId).eq('work_date', date).order('created_at'),
   ])
   const dispatches = (dRows ?? []) as Dispatch[]
   const entries = (eRows ?? []) as Entry[]
-  const jobIds = [...new Set([...entries.map(e => e.job_id), ...dispatches.map(d => d.job_id)].filter((x): x is string => !!x))]
+  const assigned = new Map(((aRows ?? []) as CrewAssignment[]).map(a => [a.site_key, a]))
+  const jobIds = [...new Set([...entries.map(e => e.job_id), ...dispatches.map(d => d.job_id), ...[...assigned.values()].map(a => a.job_id)].filter((x): x is string => !!x))]
   const { data: jRows } = jobIds.length
     ? await admin.from('con_jobs').select('id, site_number, stage, scope_of_work, facility_address').in('id', jobIds)
     : { data: [] }
@@ -100,6 +111,7 @@ export async function loadCrewDay(admin: SupabaseClient, companyId: string, date
     const job = e.job_id ? jobById.get(e.job_id) : null
     const site = e.site_number || job?.site_number || e.task_description || '—'
     return {
+      key: siteKey(e.site_number || job?.site_number || ''),
       site, task: e.task_description && e.task_description !== site ? e.task_description : job?.scope_of_work ?? null,
       jobId: job?.id ?? null, stage: job?.stage ?? null, address: job?.facility_address ?? null, order: stopNumber(e),
     }
@@ -125,18 +137,31 @@ export async function loadCrewDay(admin: SupabaseClient, companyId: string, date
     })
   }
 
-  // Master Schedule initials: the same set of people on several rows is one crew making several stops.
+  // Master Schedule initials, or the crew set on the Crew Board for that site: the same set of people on several rows
+  // is one crew making several stops.
   const noCrew: CrewStop[] = []
   const bySet = new Map<string, CrewGroup>()
-  for (const e of jobEntries) {
-    const key = siteKey(e.site_number || (e.job_id ? jobById.get(e.job_id)?.site_number : '') || '')
-    if (key && covered.has(key)) continue
-    const crew = [...new Set((e.crew ?? []).map(c => c.trim().toUpperCase()).filter(Boolean))]
-    if (crew.length === 0) { noCrew.push(stopOf(e)); continue }
+  const place = (stop: CrewStop, initials: string[]) => {
+    const crew = [...new Set(initials.map(c => c.trim().toUpperCase()).filter(Boolean))]
+    if (crew.length === 0) { noCrew.push(stop); return }
     const setKey = [...crew].sort().join('-')
     let g = bySet.get(setKey)
     if (!g) { g = { key: `s:${setKey}`, source: 'schedule', lead: null, members: crew, reportTime: null, stops: [] }; bySet.set(setKey, g); groups.push(g) }
-    g.stops.push(stopOf(e))
+    g.stops.push(stop)
+  }
+  const used = new Set<string>()
+  for (const e of jobEntries) {
+    const key = siteKey(e.site_number || (e.job_id ? jobById.get(e.job_id)?.site_number : '') || '')
+    if (key && covered.has(key)) continue
+    const a = key ? assigned.get(key) : undefined
+    if (a) used.add(key)
+    place(a ? { ...stopOf(e), manual: true } : stopOf(e), a ? a.crew : e.crew ?? [])
+  }
+  // A crew put on a site that is not on the Master Schedule that day.
+  for (const a of assigned.values()) {
+    if (used.has(a.site_key) || covered.has(a.site_key) || a.crew.length === 0) continue
+    const job = a.job_id ? jobById.get(a.job_id) : null
+    place({ key: a.site_key, site: a.site_number, task: job?.scope_of_work ?? null, jobId: job?.id ?? null, stage: job?.stage ?? null, address: job?.facility_address ?? null, order: 90, manual: true }, a.crew)
   }
   for (const g of groups) g.stops.sort((a, b) => a.order - b.order)
 
@@ -185,8 +210,21 @@ export async function loadDispatchCrewMap(admin: SupabaseClient, companyId: stri
   return map
 }
 
-/** The crew to show on a schedule entry: its own initials, else the Crew Dispatch card for that site and day. */
-export function entryCrew(e: { schedule_date: string; site_number: string | null; crew: string[] | null }, siteNumber: string | null | undefined, dispatchCrew: Map<string, string[]>): string[] {
+/** For the calendars: the crews set on the Crew Board, same key as loadDispatchCrewMap. */
+export async function loadBoardCrewMap(admin: SupabaseClient, companyId: string, start: string, end: string): Promise<Map<string, string[]>> {
+  const { data } = await admin.from('con_crew_assignments').select('work_date, site_key, crew')
+    .eq('company_id', companyId).gte('work_date', start).lte('work_date', end)
+  return new Map(((data ?? []) as Pick<CrewAssignment, 'work_date' | 'site_key' | 'crew'>[]).map(a => [`${a.work_date}|${a.site_key}`, a.crew]))
+}
+
+/**
+ * The crew to show on a schedule entry: the crew set on the Crew Board, else its own initials,
+ * else the Crew Dispatch card for that site and day.
+ */
+export function entryCrew(e: { schedule_date: string; site_number: string | null; crew: string[] | null }, siteNumber: string | null | undefined, dispatchCrew: Map<string, string[]>, boardCrew?: Map<string, string[]>): string[] {
+  const key = `${e.schedule_date}|${siteKey(e.site_number || siteNumber || '')}`
+  const set = boardCrew?.get(key)
+  if (set) return set
   if (e.crew?.length) return e.crew
-  return dispatchCrew.get(`${e.schedule_date}|${siteKey(e.site_number || siteNumber || '')}`) ?? []
+  return dispatchCrew.get(key) ?? []
 }

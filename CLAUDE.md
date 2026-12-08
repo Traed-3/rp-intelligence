@@ -1475,7 +1475,17 @@ vendor in that area", then "backfill the info from old tickets ... old receipts"
 
 Trae, 12/8/26: "I want the tech initials to show up where they are assigned for the day ... click somewhere and see where
 everyone is at and who is with who."
-- Page `/construction/crew?date=` (menu Construction -> Crew Board, hub tile, buttons on Schedule and Crew Dispatch). READ-ONLY.
+- SETTING / CHANGING A CREW (Trae, 12/8/26: "how do I manually schedule technicians on jobs or change them? I dont see a way
+  to do it"): on the Crew Board every stop has **Set crew / Change crew** (tick the people, Save crew), and the side card
+  **Put a crew on a job** takes a typed site number for a job not on the schedule that day. Saved in `con_crew_assignments`
+  (one row per site per day, crew = initials; migration con_crew_assignments.sql, APPLIED 2026-12-08 via Supabase MCP),
+  NOT on `con_schedule_entries`: the Master Schedule import deletes and re-writes its own rows, so a change there is lost.
+  Order of who wins for a site and day: Crew Dispatch card, then the Crew Board change, then the Master Schedule initials.
+  An empty crew = "nobody on it"; **Back to Master Schedule** deletes the row. A crew with a Crew Dispatch card is changed
+  on Crew Dispatch (the board links there). It does NOT write to the master schedule workbook (that is Starsky's) and does
+  NOT notify the crew (Crew Dispatch does that). Action `setCrew` (app/(app)/construction/crew/actions.ts), picker
+  components/construction/crew-picker.tsx, `loadBoardCrewMap` + 4th arg of `entryCrew` for the calendars. Office write roles only.
+- Page `/construction/crew?date=` (menu Construction -> Crew Board, hub tile, buttons on Schedule and Crew Dispatch).
   One box per crew (the people, their stops in order, lead marked), "On the schedule, no crew yet", and an Everyone list:
   one line per person with where they are and who they are with, then Not assigned, then Off.
 - Two sources, in lib/crew-board.ts (`loadCrewDay`): Crew Dispatch cards (`con_dispatches`) win for their site; the rest

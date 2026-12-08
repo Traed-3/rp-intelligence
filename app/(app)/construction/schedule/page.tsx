@@ -9,7 +9,7 @@ import { stageMeta, CON_STAGES } from '@/lib/construction'
 import { iso, addDays, mondayOnOrBefore } from '@/lib/date'
 import { ChevronLeft, ChevronRight, Users, Plane, Search, X } from 'lucide-react'
 import { CrewTags } from '@/components/construction/crew-tags'
-import { entryCrew, loadDispatchCrewMap, loadRoster } from '@/lib/crew-board'
+import { entryCrew, loadBoardCrewMap, loadDispatchCrewMap, loadRoster } from '@/lib/crew-board'
 
 type Entry = {
   id: string; schedule_date: string; entry_type: string | null; job_id: string | null
@@ -68,8 +68,9 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   // Who is on each entry (Trae, 12/8/26): the schedule's own initials, else the Crew Dispatch card for that site and day.
   const roster = await loadRoster(admin, company_id)
   const dispatchCrew = await loadDispatchCrewMap(admin, company_id, rangeStart, rangeEnd, roster)
+  const boardCrew = await loadBoardCrewMap(admin, company_id, rangeStart, rangeEnd)
   const crewNames = Object.fromEntries([...roster.byInitials].map(([i, p]) => [i, p.name]))
-  const crewOf = (e: Entry) => entryCrew(e, e.job_id ? jobById.get(e.job_id)?.site_number : null, dispatchCrew)
+  const crewOf = (e: Entry) => entryCrew(e, e.job_id ? jobById.get(e.job_id)?.site_number : null, dispatchCrew, boardCrew)
   const crewHref = (d: string) => `/construction/crew?date=${d}`
 
   // ── Search (Trae, 12/01/26): look through the WHOLE calendar, not just the month on screen ──

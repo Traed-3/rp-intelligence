@@ -5,7 +5,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { stageMeta } from './construction'
-import { entryCrew, loadDispatchCrewMap, loadRoster } from './crew-board'
+import { entryCrew, loadBoardCrewMap, loadDispatchCrewMap, loadRoster } from './crew-board'
 
 export type CalendarLayer = 'construction' | 'maintenance'
 
@@ -51,6 +51,7 @@ export async function loadConstructionCalendar(
   const jobById = new Map((jobs ?? []).map(j => [j.id, j]))
   const roster = await loadRoster(admin, companyId)
   const dispatchCrew = await loadDispatchCrewMap(admin, companyId, start, end, roster)
+  const boardCrew = await loadBoardCrewMap(admin, companyId, start, end)
   const crewNames = Object.fromEntries([...roster.byInitials].map(([i, p]) => [i, p.name]))
 
   return (entries ?? []).map((e): CalendarEvent => {
@@ -68,7 +69,7 @@ export async function loadConstructionCalendar(
       category,
       title: e.site_number || job?.site_number || e.task_description || 'Scheduled',
       subtitle: e.task_description || job?.scope_of_work || (category !== 'schedule' && e.crew?.length ? e.crew.join(', ') : e.equipment) || null,
-      crew: category === 'schedule' ? entryCrew(e, job?.site_number, dispatchCrew) : undefined,
+      crew: category === 'schedule' ? entryCrew(e, job?.site_number, dispatchCrew, boardCrew) : undefined,
       crewNames,
       href: job ? `/construction/jobs/${job.id}` : null,
       className,

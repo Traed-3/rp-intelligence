@@ -12,7 +12,7 @@ import { MaterialForm } from '@/components/construction/material-form'
 import { MaterialStatusSelect } from '@/components/construction/material-status-select'
 import { ScheduleEntryForm } from '@/components/construction/schedule-entry-form'
 import { CrewTags } from '@/components/construction/crew-tags'
-import { entryCrew, loadDispatchCrewMap, loadRoster } from '@/lib/crew-board'
+import { entryCrew, loadBoardCrewMap, loadDispatchCrewMap, loadRoster } from '@/lib/crew-board'
 import { nyDay } from '@/lib/time-clock'
 import { CloseoutChecklist } from '@/components/construction/closeout-checklist'
 import { JobLaborForm } from '@/components/construction/job-labor-form'
@@ -100,7 +100,8 @@ export default async function JobDetailPage({
   const dispatchCrew = crewDays.length || job.site_number
     ? await loadDispatchCrewMap(admin, company_id, crewToday, [...crewDays, crewToday].sort().at(-1)!, crewRoster)
     : new Map<string, string[]>()
-  const crewOf = (s: { schedule_date: string; site_number: string | null; crew: string[] | null }) => entryCrew(s, job.site_number, dispatchCrew)
+  const boardCrew = crewDays.length ? await loadBoardCrewMap(admin, company_id, [...crewDays].sort()[0], [...crewDays].sort().at(-1)!) : new Map<string, string[]>()
+  const crewOf = (s: { schedule_date: string; site_number: string | null; crew: string[] | null }) => entryCrew(s, job.site_number, dispatchCrew, boardCrew)
   const nextCrew = (schedule ?? []).filter(s => s.schedule_date >= crewToday && s.entry_type !== 'time_off')
     .map(s => ({ date: s.schedule_date as string, crew: crewOf(s) })).filter(x => x.crew.length > 0)
     .sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
