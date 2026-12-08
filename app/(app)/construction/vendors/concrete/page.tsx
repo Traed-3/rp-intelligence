@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { requireConcreteLookup } from '@/lib/construction-guard'
-import { resolvePlace, milesBetween, noMoney, type Place } from '@/lib/vendor-lookup'
+import { requireVendorAccess } from '@/lib/construction-guard'
+import { resolvePlace, milesBetween, type Place } from '@/lib/vendor-lookup'
 import { Search, MapPin, Phone, Mail } from 'lucide-react'
 import { VendorReps, type VendorRep } from '@/components/construction/vendor-reps'
 
@@ -72,7 +72,7 @@ function VendorCard({ r, located, full }: { r: Ranked; located: boolean; full: b
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
           {plantMi != null && <span className="font-semibold text-gray-900 tabular-nums">{mi(plantMi)} mi <span className="font-normal text-gray-500">to {isSub(v) ? 'their office' : 'the plant'}</span></span>}
-          {full && <Link href={`/construction/vendors/${v.id}`} className="text-gray-500 hover:text-gray-700">Edit</Link>}
+          <Link href={`/construction/vendors/${v.id}`} className="text-gray-500 hover:text-gray-700">{full ? 'Edit' : 'Details'}</Link>
         </div>
       </div>
 
@@ -102,7 +102,7 @@ function VendorCard({ r, located, full }: { r: Ranked; located: boolean; full: b
 
       <VendorReps reps={reps} />
 
-      {full && priced && (
+      {priced && (
         <p className="mt-2 text-sm text-gray-900">
           <span className="font-semibold">{isQuote(priced) ? 'Last quote' : 'Last price'}: {money(priced.unit_price!)}{priced.unit ? ` / ${priced.unit}` : ''}</span>
           <span className="text-gray-500"> · {[priced.site_number, fmtDate(priced.used_on)].filter(Boolean).join(' · ')}</span>
@@ -118,15 +118,15 @@ function VendorCard({ r, located, full }: { r: Ranked; located: boolean; full: b
                 : <span className="font-semibold text-gray-900 tabular-nums">{u.site_number}</span>)}
               {u.used_on && <span className="text-gray-500 tabular-nums">{fmtDate(u.used_on)}</span>}
               {located && u.mi != null && <span className="text-gray-500 tabular-nums">{mi(u.mi)} mi away</span>}
-              <span className="text-gray-700">{full ? u.summary : noMoney(u.summary)}</span>
-              {full && u.amount != null && <span className="font-medium text-gray-900 tabular-nums">{money(u.amount)}</span>}
+              <span className="text-gray-700">{u.summary}</span>
+              {u.amount != null && <span className="font-medium text-gray-900 tabular-nums">{money(u.amount)}</span>}
             </li>
           ))}
           {uses.length > shown.length && <li className="text-xs text-gray-400">and {uses.length - shown.length} more job{uses.length - shown.length === 1 ? '' : 's'}</li>}
         </ul>
       )}
 
-      {full && v.notes && (
+      {v.notes && (
         <details className="mt-2 text-sm">
           <summary className="cursor-pointer text-gray-500 hover:text-gray-700">Notes</summary>
           <p className="mt-1 text-gray-700 whitespace-pre-line">{v.notes}</p>
@@ -148,7 +148,7 @@ function Section({ title, sub, rows, located, full }: { title: string; sub?: str
 }
 
 export default async function ConcreteLookupPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const { company_id, fullAccess } = await requireConcreteLookup()
+  const { company_id, fullAccess } = await requireVendorAccess()
   const q = ((await searchParams).q ?? '').trim().slice(0, 120)
   const admin = createAdminClient()
 
@@ -184,9 +184,7 @@ export default async function ConcreteLookupPage({ searchParams }: { searchParam
           <p className="text-sm text-gray-500 mt-0.5">Type a site number, an address or a city to see who we use for concrete there.</p>
         </div>
         <div className="flex items-center gap-3">
-          {fullAccess
-            ? <Link href="/construction/vendors" className="text-sm text-gray-500 hover:text-gray-700">← Vendors</Link>
-            : <Link href="/mobile" className="text-sm text-gray-500 hover:text-gray-700">← Home</Link>}
+          <Link href="/construction/vendors" className="text-sm text-gray-500 hover:text-gray-700">← Vendors</Link>
         </div>
       </div>
 
@@ -234,7 +232,7 @@ export default async function ConcreteLookupPage({ searchParams }: { searchParam
       />
       <Section title="Concrete dump / recycling near here" sub={`Within ${DUMP_MI} miles`} rows={dumps} located={located} full={fullAccess} />
 
-      {concrete.length === 0 && <p className="text-sm text-gray-500">No concrete vendors on file yet.{fullAccess ? <> Add one under Vendors with the category &ldquo;concrete&rdquo;.</> : null}</p>}
+      {concrete.length === 0 && <p className="text-sm text-gray-500">No concrete vendors on file yet. Add one under Vendors with the category &ldquo;concrete&rdquo;.</p>}
     </div>
   )
 }

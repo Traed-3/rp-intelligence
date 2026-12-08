@@ -1,13 +1,13 @@
 import Link from 'next/link'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { requireConstruction } from '@/lib/construction-guard'
+import { requireVendorAccess } from '@/lib/construction-guard'
 import { VendorList, type VendorRow } from '@/components/construction/vendor-list'
 import { VendorForm } from '@/components/construction/vendor-form'
 import { saveVendor } from '../actions'
 import { Plus, MapPin } from 'lucide-react'
 
 export default async function VendorsPage() {
-  const { company_id, canWrite } = await requireConstruction()
+  const { company_id, canWrite, fullAccess } = await requireVendorAccess()
   const admin = createAdminClient()
   const { data: vendors } = await admin.from('con_vendors').select('*')
     .eq('company_id', company_id).order('name')
@@ -23,8 +23,10 @@ export default async function VendorsPage() {
           <p className="text-sm text-gray-500 mt-0.5">Search by name, what they supply, contact, phone or city.</p>
         </div>
         <div className="flex items-center gap-3">
-                    <Link href="/construction/materials" className="text-sm text-gray-500 hover:text-gray-700">Materials</Link>
-          <Link href="/construction" className="text-sm text-gray-500 hover:text-gray-700">← Construction</Link>
+          {fullAccess ? <>
+            <Link href="/construction/materials" className="text-sm text-gray-500 hover:text-gray-700">Materials</Link>
+            <Link href="/construction" className="text-sm text-gray-500 hover:text-gray-700">← Construction</Link>
+          </> : <Link href="/mobile" className="text-sm text-gray-500 hover:text-gray-700">← Home</Link>}
         </div>
       </div>
 
