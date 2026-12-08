@@ -28,7 +28,8 @@ const withPerms = (who: Pick<Me, 'role'>, box: Mailbox, a: { can_send?: unknown;
   const full = box.kind === 'personal' || isMailAdmin(who.role)
   return { ...box, can_send: full || a?.can_send !== false, can_delete: full || a?.can_delete !== false }
 }
-export type SyncState = { todo?: string[]; total?: number; started?: string; full_done?: string; stars_at?: string }
+// `arrive`: to-do messages that are new mail (put off by a catch-up that ran out of time): blocked senders and rules still run on them once loaded.
+export type SyncState = { todo?: string[]; total?: number; started?: string; full_done?: string; stars_at?: string; arrive?: string[] }
 
 export class Forbidden extends Error {}
 
