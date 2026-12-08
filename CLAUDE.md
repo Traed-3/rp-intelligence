@@ -1402,6 +1402,14 @@ the row to the lead, the team, econstruction and herself. "Create something in r
   email per dispatch day listing every crew card of that day, with the first dispatch of the day; later cards and re-sends
   that day do not email it again (claim row in `con_dispatch_day_copies`, migration construction_dispatch_day_copy.sql). A card shows Dispatched / Changed since it was sent
   (`isCurrent`: `updated_at` is set by the app, there is NO updated_at trigger on this table; keep it that way).
+- CC (Trae, 12/8/26: "an option to cc the alerts with a drop down of the office and managers"): each card has a
+  **CC the alert to (office and managers)** pick list = active logins in `DISPATCH_CC_ROLES` (owner, manager, office_staff,
+  the construction office roles, parts / shop / service manager), minus the Construction Department mailbox (it already
+  gets the day's email). Saved on `con_dispatches.cc` (jsonb people; migration construction_dispatch_cc.sql, APPLIED
+  2026-12-08). On dispatch a CC'd person gets the same email and a bell titled "CC: ..." that opens the day on Crew
+  Dispatch; no phone push, and they are not on the crew (`everyone()` ignores cc). Copy <day>'s crews copies the CC list.
+  Same day: the Pick / Change / Done control on every pick list is a real button right beside its label, with a second
+  Done beside the search box.
 - Crew side: `/my/dispatch` (under My Plate, so every role can open it) lists the person's dispatched cards from today on;
   the phone home shows a "Today's dispatch" strip when there is one. A draft never shows to the crew.
 - Tables `con_dispatches` (lead / crew are jsonb {name, email, profile_id} so someone with no login can be on a crew) and

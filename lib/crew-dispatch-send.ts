@@ -40,6 +40,7 @@ export function dispatchEmailHtml(d: Dispatch, addr?: SiteAddress | null): SafeH
     row('Instructions', d.instructions ?? ''),
     row('Goals for the day', d.goals ?? ''),
     row('Foreman reminder', d.foreman_reminder ? FOREMAN_REMINDER : ''),
+    row('CC', (d.cc ?? []).map(p => p.name).join(', ')),
   ].join('')}</table>`
   return html as SafeHtml
 }
@@ -48,7 +49,7 @@ export function dispatchEmailHtml(d: Dispatch, addr?: SiteAddress | null): SafeH
  * Tell the crew. Stamps the row as sent first, so a second press while the emails go out can't send twice.
  * Returns how many people were told.
  */
-export async function sendDispatch(admin: Admin, d: Dispatch, sender: { id: string; email?: string | null }): Promise<{ told: number; error?: string }> {
+export async function sendDispatch(admin: Admin, d: Dispatch, sender: { id: string; email?: string | null }): Promise<{ told: number; copied?: number; error?: string }> {
   const people = everyone(d)
   if (!people.length) return { told: 0, error: 'Pick a lead or at least one team member first.' }
 
@@ -68,15 +69,25 @@ export async function sendDispatch(admin: Admin, d: Dispatch, sender: { id: stri
     await Promise.all((subs ?? []).map(s => sendPushNotification(s, { title, message, link: MY_DISPATCH_LINK }).catch(() => 'failed')))
   }
 
+  // CC (Trae, 12/8/26): office staff and managers picked on the card get the same email and a bell that opens the day.
+  const onCrew = new Set(ids)
+  const cc = (d.cc ?? []).filter(p => p?.name && !(p.profile_id && onCrew.has(p.profile_id)))
+  const ccIds = [...new Set(cc.map(p => p.profile_id).filter((x): x is string => !!x && x !== sender.id))]
+  if (ccIds.length) {
+    const dayLink = `/construction/dispatch?date=${d.dispatch_date}`
+    await admin.from('notifications').insert(ccIds.map(id => ({ company_id: d.company_id, recipient_id: id, type: 'crew_dispatch', title: `CC: ${title}`, message, link: dayLink })))
+  }
+
   const mails = new Set<string>()
   for (const p of people) if (p.email) mails.add(p.email.toLowerCase())
+  for (const p of cc) if (p.email) mails.add(p.email.toLowerCase())
   // The Construction Department mailbox is NOT copied on each card: it gets one email for the whole day (sendDayCopy).
   mails.delete(DISPATCH_COPY_TO)
   if (sender.email && sender.email.toLowerCase() !== DISPATCH_COPY_TO) mails.add(sender.email.toLowerCase())
   for (const to of mails) {
     await sendAlertEmail({ to, subject: title, title, messageHtml, link: MY_DISPATCH_LINK }).catch(() => {})
   }
-  return { told: people.length }
+  return { told: people.length, copied: cc.length }
 }
 
 /**

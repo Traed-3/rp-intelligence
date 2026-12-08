@@ -16,6 +16,7 @@ export type CardData = {
   report_time: string | null
   lead: string            // picker value
   crew: string[]          // picker values
+  cc?: string[]           // picker values: office and managers copied on the alert
   equipment: string[]
   tools: string[]
   instructions: string
@@ -47,11 +48,12 @@ function MultiPick({ name, label, choices, initial, allowNew, placeholder }: {
 
   return (
     <div>
-      <div className="flex items-center justify-between gap-2 mb-1">
+      {/* The Pick / Done button sits right beside the label, next to where you tick and type (Trae, 12/8/26). */}
+      <div className="flex flex-wrap items-center gap-2 mb-1.5">
         <span className="rp-label">{label}{picked.length > 0 && <span className="normal-case tracking-normal font-normal"> · {picked.length}</span>}</span>
-        <button type="button" className="text-xs font-semibold text-brand hover:underline" onClick={() => setOpen(o => !o)} aria-expanded={open}>
-          {open ? 'Done' : picked.length ? 'Change' : 'Pick'}
-        </button>
+        <Button type="button" size="sm" variant={open ? 'default' : 'outline'} onClick={() => setOpen(o => !o)} aria-expanded={open}>
+          {open ? <><Check /> Done</> : picked.length ? 'Change' : <><Plus /> Pick</>}
+        </Button>
       </div>
       <input type="hidden" name={name} value={JSON.stringify(picked)} />
       <div className="flex flex-wrap gap-1.5 min-h-8">
@@ -65,8 +67,11 @@ function MultiPick({ name, label, choices, initial, allowNew, placeholder }: {
       </div>
       {open && (
         <div className="mt-2 rounded-lg border border-hairline bg-card p-2">
-          <input className="rp-input" placeholder={allowNew ? 'Search, or type a new one' : 'Search'} value={q} onChange={e => setQ(e.target.value)} autoFocus
-            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (canAdd) { toggle(typed); setQ('') } else if (shown.length === 1) { toggle(shown[0].value); setQ('') } } }} />
+          <div className="flex items-center gap-2">
+            <input className="rp-input min-w-0 flex-1 sm:max-w-xs" placeholder={allowNew ? 'Search, or type a new one' : 'Search'} value={q} onChange={e => setQ(e.target.value)} autoFocus
+              onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (canAdd) { toggle(typed); setQ('') } else if (shown.length === 1) { toggle(shown[0].value); setQ('') } } }} />
+            <Button type="button" size="sm" onClick={() => { setOpen(false); setQ('') }}><Check /> Done</Button>
+          </div>
           <div className="mt-2 max-h-56 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-x-3">
             {canAdd && (
               <button type="button" onClick={() => { toggle(typed); setQ('') }} className="flex items-center gap-2 px-1.5 py-1.5 text-sm text-brand text-left sm:col-span-2">
@@ -95,8 +100,8 @@ const STATE: Record<CardData['state'], { tone: 'muted' | 'warning' | 'success' |
   changed: { tone: 'warning', text: 'Changed since it was sent' },
 }
 
-export function DispatchCard({ card, people, equipment, tools, sites, canWrite, onDone }: {
-  card: CardData; people: Choice[]; equipment: Choice[]; tools: Choice[]; sites: string[]; canWrite: boolean; onDone?: () => void
+export function DispatchCard({ card, people, ccPeople, equipment, tools, sites, canWrite, onDone }: {
+  card: CardData; people: Choice[]; ccPeople: Choice[]; equipment: Choice[]; tools: Choice[]; sites: string[]; canWrite: boolean; onDone?: () => void
 }) {
   const [state, action, pending] = useActionState(async (prev: DispatchState, fd: FormData) => {
     const r = await saveDispatch(card.id, prev, fd)
@@ -157,6 +162,8 @@ export function DispatchCard({ card, people, equipment, tools, sites, canWrite, 
             <textarea id={`goal-${listId}`} name="goals" rows={2} className="rp-input" defaultValue={card.goals} placeholder="To finish the job" />
           </div>
         </div>
+
+        <MultiPick name="cc" label="CC the alert to (office and managers)" choices={ccPeople} initial={card.cc ?? []} placeholder="Nobody copied. Pick office staff or managers to get this dispatch too." />
 
         <label className="flex items-start gap-2 text-sm text-foreground cursor-pointer">
           <input type="checkbox" name="foreman_reminder" defaultChecked={card.foreman_reminder} className="mt-0.5" />
