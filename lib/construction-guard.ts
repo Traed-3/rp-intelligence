@@ -46,10 +46,12 @@ export async function requireFieldSurveys(): Promise<ConProfile & { canWrite: bo
 }
 
 /**
- * Guard for the concrete vendor lookup. Wider than requireConstruction(): construction techs may open it from the phone,
- * read-only. `fullAccess` = a construction role (sees prices and the Edit links); techs do not.
+ * Guard for the Vendors pages (list, a vendor's page, the concrete lookup). Wider than requireConstruction():
+ * construction techs may open them too (Trae 12/8/26: "I dont see any reason why vendors should be locked"), with
+ * vendor prices and receipts showing. Only the construction write roles can change a vendor. `fullAccess` = a
+ * construction role, which also gets the links into jobs (job totals stay hidden from techs).
  */
-export async function requireConcreteLookup(): Promise<ConProfile & { fullAccess: boolean }> {
+export async function requireVendorAccess(): Promise<ConProfile & { fullAccess: boolean; canWrite: boolean }> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
@@ -62,5 +64,5 @@ export async function requireConcreteLookup(): Promise<ConProfile & { fullAccess
     const { data: block } = await admin.from('profile_module_blocks').select('module').eq('profile_id', user.id).eq('module', 'construction').maybeSingle()
     if (block) redirect('/dashboard')
   }
-  return { ...(profile as ConProfile), fullAccess }
+  return { ...(profile as ConProfile), fullAccess, canWrite: canWriteConstruction(profile) }
 }

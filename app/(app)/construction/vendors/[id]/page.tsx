@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { requireConstruction } from '@/lib/construction-guard'
+import { requireVendorAccess } from '@/lib/construction-guard'
+import { VendorDetails } from '@/components/construction/vendor-details'
 import { VendorForm, type VendorRecord } from '@/components/construction/vendor-form'
 import { VendorReps, type VendorRep } from '@/components/construction/vendor-reps'
 import { DeleteButton } from '@/components/construction/delete-button'
@@ -12,7 +13,7 @@ import { TitleIcon } from '@/components/ui/title-icon'
 
 export default async function VendorDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const { company_id, canWrite } = await requireConstruction()
+  const { company_id, canWrite } = await requireVendorAccess()
   const admin = createAdminClient()
 
   const { data: vendor } = await admin.from('con_vendors').select('*')
@@ -30,7 +31,9 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ i
       </div>
 
       <div className="rp-card p-5 mb-5">
-        <VendorForm action={saveVendor.bind(null, id)} vendor={vendor as VendorRecord} />
+        {canWrite
+          ? <VendorForm action={saveVendor.bind(null, id)} vendor={vendor as VendorRecord} />
+          : <VendorDetails vendor={vendor as VendorRecord} />}
       </div>
 
       <div className="rp-card p-5 mb-5">
