@@ -834,6 +834,18 @@ ticket email; scans in the private `svc-work-order-docs` bucket).
   (`companyLingo()` in lib/svc-work-order-docs-extract.ts), so do NOT hard-code abbreviations in SYSTEM: add them to the table.
   Edited at /service/tickets/lingo ("Words & lingo" link on All Tickets; LINGO_EDIT_ROLES in lib/ticket-log.ts).
   RUL = regular unleaded, MUL = midgrade unleaded (not "MID"), PUL = premium unleaded, ATG = automatic tank gauge, STP = submersible pump.
+- NO WORK ORDER ON THE TICKET = CHECK ECONSTRUCTION FOR THE JOB (Trae, 12/8/26: "if you see a ticket come thru without a work
+  order on it - you need to check econstruction for the job"). The hourly pg_cron `svc-ticket-link-jobs`
+  (`svc_ticket_link_jobs()`) used to tie a ticket to a job only on an exact work order number. It now also uses
+  `svc_ticket_job_matches()` (migration svc_ticket_link_econ.sql, APPLIED 2026-12-08): `near_wo` = same site and the number
+  within two characters of the job's (misread digit); `econ_update` = same site and a crew's econstruction update
+  (`con_daily_updates`, source gmail_update) for exactly ONE job that day, a day either side allowed; `crew_site` = no number,
+  sent by a construction crew member (anyone with 3+ econstruction updates in 180 days), and exactly one job at the site it
+  could be. Two possible jobs = left untied for a person. `svc_work_order_documents.job_link_source` records the rule
+  (wo | near_wo | econ_update | crew_site | manual). `site_key(text)` is the one site spelling for this (ZIP codes dropped).
+  First run tied 125 of 623. What stays untied is mostly service techs' tickets with no call on file, and crew tickets at
+  sites that have no job in RP Intelligence. To undo one: set con_job_id null and job_link_source 'manual' is NOT enough
+  (the linker would tie it again); there is no "leave untied" flag yet.
 - NO-ATTACHMENT ALERT (Trae, 12/2/26: "I want a notification anytime something comes into invoicing without an attachment";
   Chevy's 10/12 ticket for 38446 and Tristin's 11/13 ticket for 41323 were both emailed with nothing attached and nobody
   noticed for weeks). lib/svc-no-ticket-alert.ts `alertTicketlessEmails` runs at the end of every `pass=invoicing` sync:
