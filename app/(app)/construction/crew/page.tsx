@@ -110,7 +110,7 @@ export default async function CrewBoardPage({ searchParams }: { searchParams: Pr
                     {g.members.map(m => <CrewTag key={m} initials={m} name={crewName(roster, m)} lead={m === g.lead} className="px-1.5 py-0.5 text-xs" />)}
                   </div>
                   <span className="text-xs text-muted-foreground">
-                    {g.reportTime ? `Shop ${g.reportTime} · ` : ''}{g.source === 'dispatch' ? 'Crew Dispatch' : 'Master Schedule'}
+                    {g.reportTime ? `Shop ${g.reportTime} · ` : ''}{g.source === 'dispatch' ? 'Crew Dispatch' : g.stops.every(s => s.manual) ? 'Set on the Crew Board' : 'Master Schedule'}
                   </span>
                 </div>
                 <div className="space-y-3 p-4">
