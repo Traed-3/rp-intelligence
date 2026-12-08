@@ -19,6 +19,10 @@ export type LookupSite = {
   last_job: string | null
   /** Tank charts tied to this site (Forms -> Tank Charts). */
   charts?: number
+  /** Another number the store goes by, e.g. "Speedway 2868". */
+  alt?: string | null
+  /** Store directory says this store sells no fuel. */
+  no_fuel?: boolean
 }
 
 const MAX_SHOWN = 100
@@ -37,7 +41,7 @@ export function SiteLookup({ sites }: { sites: LookupSite[] }) {
     s,
     num: s.site_number.toLowerCase(),
     digits: s.site_number.replace(/\D/g, ''),
-    hay: [s.site_number, s.site_number.replace(/[\s-]/g, ''), s.brand, s.address, s.city, s.state, s.zip, s.customer, s.phone]
+    hay: [s.site_number, s.site_number.replace(/[\s-]/g, ''), s.brand, s.alt, s.address, s.city, s.state, s.zip, s.customer, s.phone]
       .filter(Boolean).join(' ').toLowerCase(),
   })), [sites])
 
@@ -91,7 +95,9 @@ export function SiteLookup({ sites }: { sites: LookupSite[] }) {
                 <div className="flex flex-wrap items-baseline gap-x-2.5 min-w-0">
                   <span className="text-xl font-bold text-gray-900 tabular-nums">{s.site_number}</span>
                   {s.brand && <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-gold-soft text-gold border border-gold/30">{s.brand}</span>}
+                  {s.alt && <span className="text-xs font-medium text-gray-600">{s.alt}</span>}
                   {s.customer && s.customer !== s.brand && <span className="text-xs text-gray-400">{s.customer}</span>}
+                  {s.no_fuel && <span className="text-xs text-gray-400 italic">no fuel</span>}
                 </div>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                   {s.jobs > 0 && (

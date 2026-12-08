@@ -10,7 +10,7 @@ import { createClient } from '@/lib/supabase/server'
 import { cn } from '@/lib/utils'
 import { ShareAppButton } from '@/components/mobile/share-app-button'
 import { SignOutLink } from '@/components/mobile/sign-out-link'
-import { ChevronRight } from 'lucide-react'
+import { Truck, ChevronRight } from 'lucide-react'
 import { Boxes, ClipboardCheck, ClipboardList, Clock, HardHat, Hourglass, ListChecks, ReceiptText, SlidersHorizontal, TriangleAlert, Wrench, type AppIcon } from '@/components/icons/solar'
 import { buildNav, byNavGroup, flatNav } from '@/lib/nav-items'
 import { visible, loadUiPrefs, textSizeOf } from '@/lib/ui-prefs'
@@ -226,6 +226,7 @@ export default async function MobilePage() {
           {canPostDailyUpdate({ id: profile?.id, role: profile?.role }) && <Tile href="/mobile/daily-update" icon={HardHat} label="Daily Update" />}
           {/* Concrete vendor lookup: who pours near a site (Trae 12/8/26, for Ernie, the construction techs, Trae and Starsky). */}
           {canUseConcreteLookup({ id: profile?.id, role: profile?.role }) && <Tile href="/construction/vendors/concrete" icon={Boxes} label="Concrete Lookup" />}
+          {canUseConcreteLookup({ id: profile?.id, role: profile?.role }) && <Tile href="/construction/vendors/vac-trucks" icon={Truck} label="Vac Truck Lookup" />}
           {/* Shop screens, for the people whose work is the shop. Everyone else reaches them under Maintenance. */}
           {shopWork && <Tile href="/shop/my-tasks" icon={ClipboardList} label="My Tasks" count={myTaskCount ?? 0} />}
           {shopWork && <Tile href="/mobile/report-issue" icon={TriangleAlert} label="Report Issue" />}

@@ -1441,6 +1441,13 @@ vendor in that area", then "backfill the info from old tickets ... old receipts"
   Titan Dulles (Sterling), L. Reyes Concrete (the "RCC" receipts), Gull Corporation. A vendor only shows on this page when
   its category is exactly `concrete` (or `disposal` for the dump list).
 - Vendor cost prices show to every Construction role (they are what we pay, not what we charge).
+- VAC TRUCK LOOKUP (Trae, 12/8/26: "basically the same thing we have for concrete vendor by area for vac trucks"):
+  `/construction/vendors/vac-trucks?q=`, button "Find a vac truck vendor by area" at the top of Vendors + a mobile tile.
+  Same place lookup. Lists every active vendor whose category is exactly `vac truck` (they travel, so nobody is dropped):
+  yard or a past job within 60 miles first, then "Farther away". Each card shows up to 4 hourly truck lines off its
+  rate sheet ("RATE - " usage rows) and links to the full sheet; non-RATE usage rows are the past jobs. Backfilled
+  12/8/26: 38 jobs (PMI receipts 12/25 to 11/26 and 2020-23 job folders, Clean Harbors/HEPACO, Miller Environmental).
+  Kinetic, Clean Harbors and Miller have a city-level map point only (no street address found).
 - Not done: usage rows are not added automatically when a new concrete receipt comes in (add the row, or ask Claude to
   backfill again); no button to add a usage row by hand; stone / gravel quarries (Luck Stone, Rockville Quarry, Stuart M.
   Perry, Heidelberg) are not on the page.
