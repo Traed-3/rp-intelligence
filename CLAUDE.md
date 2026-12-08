@@ -184,7 +184,8 @@ LOGIN, SETTINGS AND FORMS (Trae, 2026-11-13):
   owner, manager, construction_manager, construction_admin. Everyone else is redirected home.
 - Forms section: /forms (menu "Forms") is the hub for field forms. Tiles: ICON Boot Surveys (/construction/surveys),
   Hydrostatic Test Report and Spill Bucket & Overfill Tests (/construction/surveys/tests), Pre-Trip Inspection
-  (/forms/pre-trip), Accident Report (/forms/accident), Site Surveys (/forms/site-survey), Twist-Lok Survey (/forms/twist-lok), JSA (/forms/jsa),
+  (/forms/pre-trip), Accident Report (/forms/accident), Site Surveys (/forms/site-survey), Twist-Lok Survey (/forms/twist-lok), OPW Warranty
+  Registration (/forms/opw-warranty), JSA (/forms/jsa),
   Droptube Installation (/forms/droptube). Open to service_tech + construction_tech
   (SURVEY_TECH_ROLES) and the construction roles; not mechanics or shop employees. A Construction module block does
   not take Forms away. New forms: add the page, then a tile in app/(app)/forms/page.tsx.
@@ -746,6 +747,31 @@ Instructions / Step 1 page three times; the copy kept has it once).
 - Same access as the rest of Forms (`requireFieldSurveys`; techs see their own, construction office roles see all).
   Email: the finished screen's box, no default address, nothing sends unless someone types one.
 - Not done: neither PDF is filed on a job's Documents; the OPW worksheet has no drawing (OPW's own figure was not redrawn).
+
+---
+
+## OPW WARRANTY REGISTRATION FORM (added 2026-12-08)
+
+Trae sent a filled-in scan of OPW's FlexWorks "Warranty Registration" (WRF-0001, issued 01-31-11; Global 11012): "I need this
+form added into rpintel - the pdf needs to print out like this form."
+- THE PDF IS OPW'S OWN SHEET, NOT A REDRAW. The clean blank came from Dropbox (Construction Department/.../CLOSEOUT - Working/
+  FlexWorks_Warranty_Registration_Form_1-31-11_WRF-0001.pdf), kept as docs/reference/OPW_FlexWorks_Warranty_Registration_WRF-0001.pdf
+  and inlined in lib/opw-warranty-blank.ts. lib/opw-warranty-pdf.ts (pdf-lib, like the Maryland test form) types the entries on
+  the blank's lines, ticks the boxes the blank already prints, and places the signature. Positions (`LINES`, `YES_NO`, `BOXES`,
+  `TFA`) are PDF points measured off the blank with PyMuPDF; a new OPW edition means measuring again. Only page 1 is kept
+  (page 2 is the fold-and-mail back).
+- Routes `/forms/opw-warranty` (list + start on a site) and `/forms/opw-warranty/[id]`; GET .../pdf (`?download=1`). Same
+  `requireFieldSurveys` guard as the rest of Forms; techs see their own, construction office roles see all.
+- lib/opw-warranty.ts (pure): `SECTIONS` (the Yes / No questions in the paper's wording; ids ts1.. ds1.. es1.. fp5.. are the
+  keys of `answers` and never change), `CHECK_LISTS` (pipe size, piping type, fittings, fuel: any number may be ticked),
+  tank sumps question 3 = `tfa_count` 1 or 2, `missingForFinish` (contractor name, site, address, installation date, at least
+  one section touched, the Other fuel named, signature). A SECTION THAT WAS NOT PART OF THE JOB STAYS BLANK, as on the scan
+  (only one tank-sump line and Flexible Piping were filled in), so finishing never asks for every question.
+- The Contractor block and Distributor carry over from the person's last registration (else the company's last, else the
+  office address + their login email). Site address prints on two lines, split at the first comma.
+- Table `opw_warranty_forms` (migration supabase/migrations/opw_warranty_forms.sql, APPLIED 2026-12-08 via Supabase MCP), service-role only.
+- Email: the finished screen's box, no default address; nothing is sent to OPW by itself.
+- Not done: the PDF is not filed on a job's Documents or added to a close-out package by itself.
 
 ---
 

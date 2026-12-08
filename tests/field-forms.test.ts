@@ -3,6 +3,9 @@ import { inches, dimWarnings, showIn } from '@/lib/twistlok'
 import { num, ullageGallons, opwCalc, droptubeWarnings, cutMarks, inFrac, maxShutoffGallons, splitTankLabel } from '@/lib/droptube'
 import { type ChartHit, parseChartTable, inchesAt, chartProblems, cleanPoints, chartNum, siteKey, pickChart, linkedSitesText } from '@/lib/tank-charts'
 import { chartsFromModel, tableFromModel } from '@/lib/tank-chart-read'
+import { PDFDocument } from 'pdf-lib'
+import { type OpwWarrantyRow, QUESTION_IDS, CHECK_LISTS as OPW_LISTS, cleanAnswers, cleanChecks, cleanTfa, missingForFinish, sectionsUsed, addressLines, opwWarrantyFileName } from '@/lib/opw-warranty'
+import { renderOpwWarrantyPdf, opwUnplaced } from '@/lib/opw-warranty-pdf'
 import { twistlokSection, twistlokPlan, droptubeTank, droptubeLayout } from '@/lib/form-diagram'
 
 describe('Twist-Lok survey', () => {
@@ -120,5 +123,39 @@ describe('Tank charts and the sites that use them', () => {
     const l = (site_number: string, tank_label: string | null) => ({ site_number, site_key: siteKey(site_number), tank_label })
     expect(linkedSitesText([l('34006', 'Tank 2 PUL'), l('34006', 'Tank 1 RUL'), l('SU-13400', null), l('su 13400', null)])).toBe('34006 (Tank 1 RUL, Tank 2 PUL) · SU-13400')
     expect(linkedSitesText([l('1', null), l('2', null), l('3', null)], 2)).toBe('1 · 2 · +1 more')
+  })
+})
+
+describe('OPW warranty registration', () => {
+  const blank = (): OpwWarrantyRow => ({ id: 'x', company_id: 'c', site_number: '11012', store_name: 'Global', site_address: '1401 Dorsey Rd, Hanover, MD 21076',
+    install_date: '2025-06-16', distributor: null, contractor_name: 'Rappahannock Petroleum LLC', contractor_address: '225 Ritter Rd', contractor_city: 'Winchester, VA 22602',
+    contractor_email: null, contractor_fax: null, contractor_phone: null, cert_expiration: null, answers: {}, tfa_count: null,
+    pipe_sizes: [], pipe_date_code: null, pipe_types: [], fittings: [], fuels: [], fuel_other: null, signature: 'data:image/png;base64,AAAA', signed_at: null, sign_date: '2025-06-16',
+    status: 'draft', completed_at: null, emailed_to: null, emailed_at: null, created_by: null, created_at: '', updated_at: '' })
+  it('keeps only answers and boxes the paper has', () => {
+    expect(cleanAnswers({ ts1: 'yes', fp16: 'no', fp99: 'yes', ds1: 'maybe', ts3: 'yes' })).toEqual({ ts1: 'yes', fp16: 'no' })
+    expect(cleanAnswers(null)).toEqual({})
+    expect(cleanChecks('pipe_sizes', ['4', '1-1/2', '6'])).toEqual(['1-1/2', '4'])
+    expect([cleanTfa('2'), cleanTfa('3'), cleanTfa(null)]).toEqual(['2', null, null])
+  })
+  it('lets a section that was not part of the job stay blank, but not the whole sheet', () => {
+    expect(missingForFinish(blank())).toEqual(['At least one section of questions'])
+    const piping = { ...blank(), answers: { fp6: 'yes' as const, fp16: 'no' as const }, pipe_sizes: ['1-1/2'], fuels: ['other'] }
+    expect(sectionsUsed(piping)).toEqual(['Flexible Piping'])
+    expect(missingForFinish(piping)).toEqual(['What the "Other" fuel is'])
+    expect(missingForFinish({ ...piping, fuel_other: 'E85', signature: null })).toEqual(["Contractor's signature (sign in the box under the form)"])
+    expect(sectionsUsed({ ...blank(), tfa_count: '1' })).toEqual(['Tank Sumps, Transition Sumps & Manhole Covers'])
+  })
+  it('has a place on the sheet for every question and box, and prints one page', async () => {
+    expect(new Set(QUESTION_IDS).size).toBe(QUESTION_IDS.length)
+    expect(addressLines('1401 Dorsey Rd, Hanover, MD 21076')).toEqual(['1401 Dorsey Rd', 'Hanover, MD 21076'])
+    expect(addressLines('1401 Dorsey Rd')).toEqual(['1401 Dorsey Rd', ''])
+    const every = { ...blank(), answers: Object.fromEntries(QUESTION_IDS.map(q => [q, 'yes' as const])), tfa_count: '2', fuel_other: 'E85 “blend”',
+      pipe_sizes: OPW_LISTS[0].options.map(o => o.value), pipe_types: OPW_LISTS[1].options.map(o => o.value), fittings: OPW_LISTS[2].options.map(o => o.value), fuels: OPW_LISTS[3].options.map(o => o.value) }
+    expect(opwUnplaced()).toEqual([])
+    const pdf = await renderOpwWarrantyPdf(every)
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
+    expect((await PDFDocument.load(pdf)).getPageCount()).toBe(1)
+    expect(opwWarrantyFileName(every)).toBe('11012 OPW Warranty Registration 2025-06-16.pdf')
   })
 })

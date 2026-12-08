@@ -1,13 +1,13 @@
 import type { WrittenGuide } from './types'
 
 // Technical Help > Survey and test forms on your phone. Written from app/(app)/forms (page.tsx, site-survey, twist-lok,
-// droptube, tank-charts), app/(app)/construction/surveys (+ tests), components/forms/* and
+// opw-warranty, droptube, tank-charts), app/(app)/construction/surveys (+ tests), components/forms/* and
 // components/construction/{survey-sump-card,containment-item-card,containment-finish}.tsx. Keep it in step with those screens.
 
 export const guide: WrittenGuide = {
   slug: 'forms-surveys',
   title: 'Fill out survey and test forms on your phone',
-  summary: 'Site surveys, ICON boot surveys, hydrostatic and spill bucket tests, Twist-Lok, droptube and tank charts: start one, add photos, come back to a draft, finish and get the PDF.',
+  summary: 'Site surveys, ICON boot surveys, hydrostatic and spill bucket tests, Twist-Lok, OPW warranty, droptube and tank charts: start one, add photos, come back to a draft, finish and get the PDF.',
   audience: 'Construction techs and service techs',
   group: 'field',
   needs: { nav: ['/forms', '/construction/surveys'] },
@@ -15,7 +15,7 @@ export const guide: WrittenGuide = {
   parts: [
     { id: 'open', title: 'Get to Forms', steps: [
       <>On a phone, press the big <b>Forms</b> button on the home screen, or <b>Forms</b> on the bar at the bottom. On a computer, press <b>Forms</b> in the menu.</>,
-      <>Each form is a tile. Press the tile to open that form&rsquo;s list. This guide covers <b>Site Surveys</b>, <b>ICON Boot Surveys</b>, <b>Hydrostatic Test Report</b>, <b>Spill Bucket &amp; Overfill Tests</b>, <b>Twist-Lok Survey</b>, <b>Droptube Installation</b> and <b>Tank Charts</b>.</>,
+      <>Each form is a tile. Press the tile to open that form&rsquo;s list. This guide covers <b>Site Surveys</b>, <b>ICON Boot Surveys</b>, <b>Hydrostatic Test Report</b>, <b>Spill Bucket &amp; Overfill Tests</b>, <b>Twist-Lok Survey</b>, <b>OPW Warranty Registration</b>, <b>Droptube Installation</b> and <b>Tank Charts</b>.</>,
       <>Every list works the same way: a box at the top to start a new one, and under it the ones already started, each tagged <b>draft</b> or <b>done</b>. Press a line to open it.</>,
       <>Techs see the forms they started themselves. The construction office sees everyone&rsquo;s.</>,
     ], note: <>Forms is for service techs, construction techs and the construction office. Mechanics and shop employees do not have it.</> },
@@ -84,6 +84,15 @@ export const guide: WrittenGuide = {
       <>Press <b>Finish survey</b>. On the finished screen, <b>Add another sump at this site</b> starts the next one with the store, sump type and contact already filled in.</>,
     ], note: <>A yellow box under the measurements is a warning to look twice, for example when two numbers do not fit together. It does not stop you from finishing.</> },
 
+    { id: 'opw', title: 'OPW warranty registration', steps: [
+      <>Press the <b>OPW Warranty Registration</b> tile, find the site in the box, and press <b>Start a registration</b>. Do one for each installation.</>,
+      <>Check <b>Installation site</b>: the site, the address, the <b>Installation date</b> and the <b>Distributor</b>. The <b>Contractor</b> block carries over from your last registration.</>,
+      <>Answer the sections that were part of the job by tapping <b>Yes</b> or <b>No</b> on each line. A section that was not part of the job stays blank. Tap an answer again to clear it.</>,
+      <>Under <b>Flexible Piping</b>, tap the pipe size, the type of piping, the fittings and the fuel, and type the <b>Pipe date code (printed on the pipe)</b>.</>,
+      <>Press <b>Save</b>. Then sign in the <b>Contractor&rsquo;s signature</b> box under the form and press <b>Save signature</b>.</>,
+      <>Press <b>Finish registration</b>. <b>Open / print PDF</b> gives you OPW&rsquo;s own form with your answers marked on it.</>,
+    ], note: <>Press <b>Save</b> before you sign, so nothing you tapped is lost. OPW asks for the form within 14 days of the installation being finished.</> },
+
     { id: 'drop', title: 'Droptube installation', steps: [
       <>Press the <b>Droptube Installation</b> tile, find the site, and press <b>Start an installation</b>. Do one for each tank.</>,
       <>Under <b>Site and tank</b>, pick the <b>Tank</b> and <b>Grade</b>, the <b>Droptube brand</b>, and fill in <b>Installed by</b>.</>,
@@ -105,9 +114,9 @@ export const guide: WrittenGuide = {
 
     { id: 'drafts', title: 'Come back to a draft, print, email or change', steps: [
       <>Nothing is lost when you leave a form you saved. Go back to <b>Forms</b>, press the same tile, and press the line tagged <b>draft</b>.</>,
-      <>Site Survey saves by itself. On Twist-Lok and Droptube, press <b>Save</b>. On an ICON survey or a test, press the save button on each card.</>,
+      <>Site Survey saves by itself. On Twist-Lok, OPW Warranty and Droptube, press <b>Save</b>. On an ICON survey or a test, press the save button on each card.</>,
       <>While a form is still a draft, <b>Preview PDF</b> at the top shows how it will print.</>,
-      <>A finished Site Survey, Twist-Lok or Droptube form shows <b>Open / print PDF</b> and <b>Download PDF</b>. To send it to someone, type the address under <b>Email the PDF to (comma-separated)</b> and press <b>Email PDF</b>. It only goes to the addresses you type.</>,
+      <>A finished Site Survey, Twist-Lok, OPW Warranty or Droptube form shows <b>Open / print PDF</b> and <b>Download PDF</b>. To send it to someone, type the address under <b>Email the PDF to (comma-separated)</b> and press <b>Email PDF</b>. It only goes to the addresses you type.</>,
       <>Need to fix a finished form? Press <b>Reopen to change</b> (<b>Reopen</b> on an ICON survey or a test), make the change, and finish it again.</>,
       <>Started one by mistake? Open the draft and press <b>Delete this draft</b> at the bottom (<b>Delete</b> on an ICON survey, <b>Delete this test</b> on a test). A finished form has to be reopened before it can be deleted.</>,
     ], note: <>The Twist-Lok PDF goes to the supplier by fax with the purchase order. Download it or email it to whoever is placing the order.</> },

@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ClipboardCheck, ClipboardList, Droplets, Fuel, HardHat, Package, Receipt, ShieldCheck, Truck, TriangleAlert, type AppIcon } from '@/components/icons/solar'
+import { ClipboardCheck, ClipboardList, Droplets, FileBadge, Fuel, HardHat, Package, Receipt, ShieldCheck, Truck, TriangleAlert, type AppIcon } from '@/components/icons/solar'
 import { requireFieldSurveys } from '@/lib/construction-guard'
 import { TitleIcon } from '@/components/ui/title-icon'
 
@@ -15,6 +15,7 @@ const TILES: Tile[] = [
   { href: '/construction/surveys/tests', icon: ShieldCheck, title: 'Spill Bucket & Overfill Tests', body: 'Spill bucket and Stage I bucket tests on the same state forms. Finish makes the PDF and emails it.' },
   { href: '/forms/site-survey', icon: ClipboardList, title: 'Site Surveys', body: 'The whole site: tanks, sumps, buckets, dispensers, piping, photos, and a site plan drawn from the aerial picture.' },
   { href: '/forms/twist-lok', icon: Package, title: 'Twist-Lok Survey', body: 'PCI Twist-Lok retrofit kit pre-installation survey: five sump measurements, sump type, signature. The PDF goes to PCI with the purchase order.' },
+  { href: '/forms/opw-warranty', icon: FileBadge, title: 'OPW Warranty Registration', body: 'OPW FlexWorks warranty registration for sumps, entry seals and flexible piping. Yes / No answers and a signature; the PDF prints on OPW\'s own form for the close-out.' },
   { href: '/forms/droptube', icon: Fuel, title: 'Droptube Installation', body: 'The droptube procedure step by step: measure, tank chart, mark, assemble, verify. Records A, B and 93% ullage, with the photos for management.' },
   { href: '/forms/tank-charts', icon: Fuel, title: 'Tank Charts', body: 'Look up a tank chart by the tank\'s max gallons or diameter, and add the ones you find. The droptube form reads the 93% inches from these.' },
   { href: '/forms/jsa', icon: HardHat, title: 'JSA: Job Safety Analysis', body: 'Before work starts: pick the JSA sheets for today\'s work, go over the hazards, controls and PPE, and the whole crew signs on the phone.' },
