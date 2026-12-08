@@ -7,7 +7,7 @@ import { SectionCard } from '@/components/ui/section-card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { buttonVariants } from '@/components/ui/button'
 import { AddPerson, DayActions, DispatchCard, NewDispatch, type CardData, type Choice } from '@/components/construction/dispatch-card'
-import { DISPATCH_PEOPLE_ROLES, addressLine, everyone, fmtDispatchDay, isCurrent, siteKey, type Dispatch, type DispatchPerson } from '@/lib/crew-dispatch'
+import { DISPATCH_ALSO_PROFILE_IDS, DISPATCH_PEOPLE_ROLES, addressLine, everyone, fmtDispatchDay, isCurrent, siteKey, type Dispatch, type DispatchPerson } from '@/lib/crew-dispatch'
 import { loadSiteAddresses } from '@/lib/crew-dispatch-send'
 import { addDays, iso, parseISO } from '@/lib/date'
 import { nyDay } from '@/lib/time-clock'
@@ -34,14 +34,14 @@ export default async function CrewDispatchPage({ searchParams }: { searchParams:
   const [{ data: rows }, { data: lastDay }, { data: profiles }, { data: options }, { data: jobs }, { data: scheduled }] = await Promise.all([
     admin.from('con_dispatches').select('*').eq('company_id', company_id).eq('dispatch_date', date).order('sort_order').order('created_at'),
     admin.from('con_dispatches').select('dispatch_date').eq('company_id', company_id).lt('dispatch_date', date).order('dispatch_date', { ascending: false }).limit(1),
-    admin.from('profiles').select('id, full_name, email, role').eq('company_id', company_id).eq('is_active', true).in('role', [...DISPATCH_PEOPLE_ROLES]),
+    admin.from('profiles').select('id, full_name, email, role').eq('company_id', company_id).eq('is_active', true).or(`role.in.(${DISPATCH_PEOPLE_ROLES.join(',')}),id.in.(${DISPATCH_ALSO_PROFILE_IDS.join(',')})`),
     admin.from('con_dispatch_options').select('id, kind, label, detail, sort_order').eq('company_id', company_id).eq('is_active', true).order('sort_order').order('label'),
     admin.from('con_jobs').select('site_number').eq('company_id', company_id).neq('stage', 'complete').order('site_number'),
     admin.from('con_schedule_entries').select('id, site_number, task_description, crew, entry_type').eq('company_id', company_id).eq('schedule_date', date),
   ])
   const dispatches = (rows ?? []) as Dispatch[]
 
-  // People: construction first, then the office, then names with no login yet.
+  // People: the superintendent, the construction techs, Starsky and Trae, then names with no login yet.
   const rank = (r: string | null) => { const i = DISPATCH_PEOPLE_ROLES.indexOf(r ?? ''); return i < 0 ? 99 : i }
   const people: Choice[] = [
     ...(profiles ?? []).filter(p => p.full_name && p.email !== 'econstruction.rp@gmail.com')

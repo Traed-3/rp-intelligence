@@ -33,8 +33,11 @@ export const REPORT_TIMES = ['4:30', '4:45', '5:00', '5:30', '6:00', '6:15', '6:
 
 export const FOREMAN_REMINDER = 'Make sure to complete the Tool Box Talk Sheet and the Site Sign In / Sign Out Sheet throughout the day.'
 
-/** Roles offered in the lead and team pickers. Construction people first. */
-export const DISPATCH_PEOPLE_ROLES: readonly string[] = ['construction_superintendent', 'construction_tech', 'construction_admin', 'construction_manager', 'manager', 'owner']
+/** Roles offered in the lead and team pickers: the superintendent and the construction techs. No office staff (Trae, 12/08/26). */
+export const DISPATCH_PEOPLE_ROLES: readonly string[] = ['construction_superintendent', 'construction_tech']
+
+/** The only people outside those roles who are offered: Starsky Dodson and Trae Dodson (by profile id). */
+export const DISPATCH_ALSO_PROFILE_IDS: readonly string[] = ['870d2ba3-0def-4384-a7b3-c5fc8ad6810c', '09d76016-7ed8-427d-83c3-1f94c484c1ce']
 
 /** Copied on every dispatch, as the Smartsheet workflow did. */
 export const DISPATCH_COPY_TO = 'econstruction.rp@gmail.com'
