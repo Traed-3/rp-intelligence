@@ -5,6 +5,9 @@ import { FileText, LifeBuoy } from '@/components/icons/solar'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { HELP_BUCKET, helpGuideBySlug } from '@/lib/help'
 import { TitleIcon } from '@/components/ui/title-icon'
+import { writtenGuideBySlug } from '@/lib/help-guides'
+import { helpViewer, maySeeGuide } from '@/lib/help-access'
+import { WrittenGuidePage } from '@/components/help/written-guide'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,6 +16,12 @@ const LINK_SECONDS = 60 * 60 * 2
 
 export default async function HelpGuidePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
+  // A written guide (lib/help-guides): shown only to someone who can open the pages it describes.
+  const written = writtenGuideBySlug(slug)
+  if (written) {
+    if (!maySeeGuide(await helpViewer(), written)) notFound()
+    return <WrittenGuidePage guide={written} />
+  }
   const guide = helpGuideBySlug(slug)
   if (!guide) notFound()
 

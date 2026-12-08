@@ -197,6 +197,13 @@ TECHNICAL HELP (Trae, 2026-11-18):
 - New guide: put the files in the bucket with `node scripts/upload-help-files.mjs <slug> --video x.mp4 --pdf x.pdf --poster x.jpg`,
   then add the entry to HELP_GUIDES. First guide: notes-scanning (Notes -> Scan Documents -> email in). Source for that
   video/PDF: iCloud Documents/Claude/Claude - RPS Support Documents/Tech Guides/_source.
+- WRITTEN GUIDES, ONE PER MODULE (Trae, 2026-12-07: "go through any module that needs instructions and create a page in
+  Technical Help"). One file per guide in lib/help-guides/<slug>.tsx (type WrittenGuide in lib/help-guides/types.ts),
+  listed in lib/help-guides/index.ts, shown by components/help/written-guide.tsx at /help/<slug> and as tiles on /help
+  under "In the field and the shop" / "In the office". A guide is shown ONLY to a person who can open the pages it
+  describes: `needs.nav` (an href that must be in the person's own menu, built by buildNav) or `needs.path`
+  (roleMayVisit). The check is lib/help-access.ts, used by the hub and by /help/[slug] (a guide you may not see is a 404).
+  When a screen's button or label changes, change the guide's wording to match. No prices, rates or markups in a guide.
 
 MY PLATE FOR EVERYONE (Trae, 2026-11-13):
 - Every login has a My Plate (/my) and it is the default first screen (DEFAULT_LANDING_PAGE = '/my'; shop employees

@@ -1,0 +1,108 @@
+import type { WrittenGuide } from './types'
+
+// Technical Help > Quotes & Invoices. Plain steps for the office, in the words the screens use.
+// Keep it in step with app/(app)/billing and components/billing when a button or label changes.
+
+export const guide: WrittenGuide = {
+  slug: 'quotes-invoices',
+  title: 'Quotes & Invoices',
+  summary: 'Build a quote, price it, print it, and turn it into an invoice.',
+  audience: 'Office and managers',
+  group: 'office',
+  needs: { nav: ['/billing'] },
+  open: { href: '/billing', label: 'Open Quotes & Invoices' },
+  parts: [
+    { id: 'open', title: 'Get to Quotes & Invoices', steps: [
+      <>In the menu, open <b>Construction</b> and press <b>Quotes &amp; Invoices</b> under it. If you do not have Construction, <b>Quotes &amp; Invoices</b> sits in the main list.</>,
+      <>The first page has four boxes: <b>Quotes</b>, <b>Invoices</b>, <b>Customers &amp; rate cards</b> and <b>Price book</b>. Press one to open it.</>,
+      <>Below them are <b>Recent quotes</b> and <b>Recent invoices</b>. Press any row to open it, or press <b>All →</b> for the full list.</>,
+      <>In a full list, the top row of chips filters by status (<b>All</b>, <b>Draft</b>, <b>Sent</b>, <b>Approved</b>, <b>Rejected</b> for quotes; <b>All</b>, <b>Draft</b>, <b>Invoiced</b>, <b>Void</b> for invoices). The second row picks <b>Both departments</b>, <b>Construction</b> or <b>Service</b>.</>,
+    ], note: <>Who can do what: Owner, Manager, Construction Manager, Construction Administrator and Office Staff can make and change quotes and invoices. Viewer and Construction Superintendent can open and read them only. Techs, mechanics and shop logins do not have this page.</> },
+    { id: 'start', title: 'Start a quote', steps: [
+      <>Press <b>New quote</b> (top right of the first page or of the Quotes list). The <b>Start a Quote</b> page opens.</>,
+      <>To start from a template, press its card. The quote opens with that template&rsquo;s scope of work, its checklist of typical lines, its exclusions and its warranty line already in place. If the template has notes for certain customers, they show in a yellow box named <b>Brand notes for this template</b>.</>,
+      <>To start with nothing filled in, press <b>Start blank</b>.</>,
+      <>To start from a job, open the job in Construction, press its <b>Quotes</b> tab, then <b>New</b>. The quote opens with that job&rsquo;s customer, site number, work order number, address and scope already filled in.</>,
+      <>Picked the wrong template? Press <b>← Change template</b> at the top.</>,
+    ] },
+    { id: 'header', title: 'Fill in the top of the quote', steps: [
+      <>At the top right of <b>Quote header</b>, pick <b>construction</b> or <b>service</b>.</>,
+      <>Type the site number in <b>Site / store #</b> and pick the site from the list. The address fills in, and the customer is picked for you from the site&rsquo;s brand. You can still change <b>Customer</b> by hand.</>,
+      <>Fill in what you have: <b>Store label</b>, <b>Attn</b>, <b>Customer email</b>, <b>SR# / CSR#</b>, <b>PO #</b>, <b>Portal WO #</b>, <b>Quote date</b>, <b>Bid due</b>, <b>Valid until</b>, <b>Project description</b>.</>,
+      <>Under <b>Signed by</b>, pick the person whose name goes on the signature line. It starts as you. <b>Name on the signature line</b> and <b>Title under the name</b> can be typed over.</>,
+      <>In the <b>Inputs</b> box, check <b>Rate card</b> and <b>Labor $/hr</b>. Picking a customer sets them for you. Change a number in this box and every line re-prices.</>,
+      <>Under <b>Scope of work</b>, type the scope on the left and the description of the work on the right. Press <b>+ Row</b> for another row, or the trash can to remove one.</>,
+    ], note: <>Leave <b>Starting quote (not final until the signer reviews it)</b> ticked until the signer has gone over it. While it is ticked, the quote page shows a pink STARTING QUOTE band.</> },
+    { id: 'lines', title: 'Add the lines', steps: [
+      <><b>Basic installation</b> holds twelve numbered categories, from <b>1 ELECTRICAL SUPPLY</b> to <b>12 TRADE PERMITS AND ONSITE INSPECTIONS</b>. Press a category bar to open or close it. A bar with lines in it turns peach and shows its line count.</>,
+      <>Fastest way to add a part: type a part number or a few words in the search box beside <b>Basic installation</b> and pick the part. It lands in the category it belongs to, with its cost and where that cost came from.</>,
+      <>Categories 1 to 4 each have their own search box. The other material categories have a blue <b>Add ... item</b> button that opens a short list to pick from.</>,
+      <>Nothing on file for it? Press <b>Blank line</b>, then type the description, <b>Cost</b> and <b>Qty</b> yourself, and say where the price came from in the <b>Source</b> box.</>,
+      <>Labor (category 7): press <b>Construction day</b> or <b>Service tech day</b> for each day on site, then fill in the work for that day, <b>Men</b> and <b>Hrs each</b>.</>,
+      <>Trips (category 8): press <b>Construction team week</b> or <b>Service tech out and back</b>, then check <b>Travel days</b> and <b>Techs</b>.</>,
+      <>To remove a line, press the trash can at its right end. The <b>Quote face</b> box on the right adds everything up as you go.</>,
+    ], note: <>A line with no description, quantity or cost is dropped when you save.</> },
+    { id: 'extra', title: 'Additional scope and change orders', steps: [
+      <><b>Additional scope of work</b>, below the basic section, is for extra work found before the customer signs. Leave it empty on a normal quote.</>,
+      <>To use it, open <b>+ Add to category…</b> and pick a category. A line opens there and you fill it in like any other.</>,
+      <>For a change after the quote is approved, open the quote and press <b>New change order</b>. A new draft opens for editing with the same customer and site and no lines. It shows <b>CO ·</b> in front of its number, and the original quote lists it under <b>Change orders</b>.</>,
+      <>At the bottom of the editor, fill in <b>Exclusions and clarifications</b> and <b>Warranty line</b> if the template did not.</>,
+    ] },
+    { id: 'price', title: 'Lines waiting for a price', steps: [
+      <>Every material line ends with a small drop-down that starts at <b>ok</b>. The other choices are <b>estimate</b>, <b>PRICE NEEDED</b>, <b>HELD HIGH</b> and <b>verify</b>. Labor lines also have <b>HOURS NEEDED</b>.</>,
+      <>A part picked from the catalog sets this for you: no cost on file gives <b>PRICE NEEDED</b>, and an old price gives <b>verify</b>.</>,
+      <>Any line not marked <b>ok</b> turns pink and is listed in the <b>Price gap list</b>, under the Quote face while you edit and at the bottom of the quote page after you save.</>,
+      <>When the real price comes in, press <b>Edit</b>, type it in <b>Cost</b>, note the source, and set the drop-down back to <b>ok</b>.</>,
+    ], note: <>Clear the Price gap list before the quote goes to the customer.</> },
+    { id: 'save', title: 'Save and reopen', steps: [
+      <>Press <b>Create quote</b> under the Quote face (it reads <b>Save quote</b> when you are editing one). The quote page opens.</>,
+      <>The quote gets its number when it is first saved.</>,
+      <>To change it later, open the quote and press <b>Edit</b>.</>,
+      <>To make a copy for a similar job, press <b>Duplicate</b>. The copy opens as a new draft dated today with (COPY) at the end of its description.</>,
+      <>To remove one for good, press <b>Delete quote</b> at the bottom of its page and confirm.</>,
+    ] },
+    { id: 'status', title: 'Quote statuses, the PDF and sending', steps: [
+      <>A quote is <b>Draft</b>, <b>Sent</b>, <b>Approved</b> or <b>Rejected</b>. The four buttons are under the quote&rsquo;s title, and the current one is filled in. The <b>Status</b> drop-down in the editor does the same thing.</>,
+      <>On the quote page press <b>Quote PDF</b> for the customer&rsquo;s copy. It opens in a new tab. Print or save it from there.</>,
+      <>Press <b>Breakdown PDF</b> for the material and labor breakdown. The same breakdown is shown on the quote page under <b>MATERIAL AND LABOR BREAKDOWN</b>.</>,
+      <>Quotes are not emailed from this page. Save the PDF, attach it to your own email, then press <b>Sent</b> on the quote.</>,
+      <>Press <b>Approved</b> or <b>Rejected</b> when the customer answers. You can press a different status at any time to go back.</>,
+      <>Once a quote is <b>Approved</b> and has no job yet, a green <b>Start project</b> button shows. Press it to make the Construction job for it. After that the quote has a <b>Job</b> button instead.</>,
+    ], note: <>Pressing Sent only marks the quote. It does not email anything.</> },
+    { id: 'invoice', title: 'Invoices: from a quote, statuses and emailing', steps: [
+      <>Open the quote and press <b>Create invoice from this quote</b>. A draft invoice opens with every line and setting copied over. The quote now shows <b>Invoiced as</b> with a link to it, and the invoice has a <b>Quote</b> button that leads back.</>,
+      <>Press <b>Edit</b> on the invoice to match it to what was really done: days, hours, parts, receipts. Check <b>Invoice date</b> and <b>Due date</b>, then press <b>Save invoice</b>.</>,
+      <>To make an invoice with no quote behind it, press <b>New invoice</b> on the first page or the Invoices list, or open the job&rsquo;s <b>Invoices</b> tab and press <b>New</b>. It is built the same way as a quote. Press <b>Create invoice</b> to save.</>,
+      <>An invoice is <b>Draft</b>, <b>Invoiced</b> or <b>Void</b>. The buttons are under its title. Press <b>Invoiced</b> when it has gone to the customer. Press <b>Void</b> for one that should not count.</>,
+      <><b>Invoice PDF</b> and <b>Breakdown PDF</b> open the printable copies in a new tab.</>,
+      <>To email it from here, open <b>Email this invoice</b> near the bottom of the invoice page. Check <b>To</b>, <b>Subject</b> and <b>Message</b>, then press <b>Send with PDF attached</b>.</>,
+      <>When the email goes, the invoice is marked <b>Invoiced</b> by itself and the send is listed under the form.</>,
+    ], note: <>There is no Paid status. Once an invoice is Invoiced, accounting takes it from there. Draft and Void invoices are left out of the invoiced figure on the first page.</> },
+    { id: 'templates', title: 'Quote templates', steps: [
+      <>Open the Quotes list and press <b>Templates</b>, or press <b>Manage templates</b> on the Start a Quote page.</>,
+      <>Press <b>New Template</b>. Give it a <b>Name</b>, and if you like a <b>Category</b>, a one-line <b>Description</b> and a <b>Department</b>.</>,
+      <>Under <b>Scope of Work</b>, press <b>Add scope row</b> for each scope line a quote of this kind should open with.</>,
+      <>Under <b>Suggested Line Items</b>, press <b>Add line</b>, pick the category and <b>Basic</b> or <b>Additional</b>, and type a description. These are a checklist only: no cost and no quantity.</>,
+      <>Under <b>Notes by Brand</b>, press <b>Add brand note</b>, pick the brand and type what is different for that customer.</>,
+      <>Fill in <b>Exclusions</b> and <b>Warranty line</b>, then press <b>Create Template</b>. To change one later, press its row in the list, edit, and press <b>Save Changes</b>.</>,
+      <>Untick <b>Active (selectable on New Quote)</b> to take a template off the Start a Quote page without deleting it. <b>Delete Template</b> removes it. Quotes already started from it are not touched.</>,
+    ] },
+    { id: 'super', title: 'What the Construction Superintendent sees', steps: [
+      <>The Construction Superintendent can open every quote and invoice but cannot change them. There is no <b>New quote</b>, <b>New invoice</b> or <b>Edit</b> button, and no PDF buttons.</>,
+      <>The lists have no <b>Total</b> column, and the first page shows no dollar figures.</>,
+      <>A quote or invoice page shows the customer, location, scope of work and every line with its quantity, or its men and hours. A grey note at the top of the lines reads <b>Prices, labor rates and totals are not part of your login. Everything else on this document is shown.</b></>,
+      <>A line that is still waiting for a price carries a pink <b>vendor quote needed</b> tag.</>,
+      <>For concrete, equipment and subcontractor lines on a draft quote, a row comes up on his <b>My Plate</b> with a box named <b>Enter the vendor quote</b>. He types the vendor&rsquo;s number after the <b>$</b>, picks <b>per</b> job, day, each, hour or load, can note where the number came from, and presses <b>Apply to quote</b>.</>,
+      <>The number goes onto that one line and the row comes off his plate. He is not shown what it does to the quote.</>,
+    ] },
+    { id: 'wrong', title: 'When something is wrong', steps: [
+      <>No <b>New quote</b> or <b>Edit</b> button: your login can read quotes and invoices but not change them. Ask an owner or manager.</>,
+      <>Pressing <b>New quote</b> or <b>Edit</b> puts you back on the list or the quote page: same reason.</>,
+      <><b>You do not have permission to edit quotes.</b> or <b>You do not have permission to edit invoices.</b> in a red box: same reason. Nothing was saved.</>,
+      <>The quote page says <b>No lines yet. Open Edit to add categories.</b>: the quote was saved with no lines. Press <b>Edit</b> and add them.</>,
+      <>The Start a Quote page says <b>No templates yet</b>: press <b>create one</b>, or press <b>Start blank</b>.</>,
+      <>A yellow box under <b>Email this invoice</b> says email sending isn&rsquo;t switched on yet: use <b>Invoice PDF</b> and attach it to your own email, then press <b>Invoiced</b>.</>,
+      <><b>Enter at least one valid email address.</b>, <b>Subject is required.</b> or <b>You do not have permission to send invoices.</b> in red under the email form: fix the address or subject and send again. For the last one, send the PDF from your own email or ask a construction manager to send it.</>,
+    ] },
+  ],
+}

@@ -5,6 +5,8 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { canReadConstruction } from '@/lib/construction'
 import { TitleIcon } from '@/components/ui/title-icon'
+import { WRITTEN_GUIDES } from '@/lib/help-guides'
+import { helpViewer, maySeeGuide } from '@/lib/help-access'
 
 // Technical Help: how-to guides and videos. Open to everyone who signs in (lib/role-access.ts lists /help for the
 // locked roles). New guides are added in lib/help.ts.
@@ -15,6 +17,13 @@ export default async function HelpPage() {
   const { data: profile } = user ? await admin.from('profiles').select('id, company_id, role').eq('id', user.id).maybeSingle() : { data: null }
   const { data: block } = user ? await admin.from('profile_module_blocks').select('module').eq('profile_id', user.id).eq('module', 'construction').maybeSingle() : { data: null }
   const playbook = !!profile && canReadConstruction(profile) && !block
+  // Written guides, one per part of the app: a person only sees the ones for pages they can open.
+  const who = await helpViewer()
+  const written = WRITTEN_GUIDES.filter(g => maySeeGuide(who, g))
+  const lists = [
+    { title: 'In the field and the shop', guides: written.filter(g => g.group === 'field') },
+    { title: 'In the office', guides: written.filter(g => g.group === 'office') },
+  ].filter(l => l.guides.length)
   return (
     <div className="p-4 sm:p-6 max-w-5xl mx-auto">
       <div className="mb-5">
@@ -67,6 +76,24 @@ export default async function HelpPage() {
           </Link>
         ))}
       </div>
+      {lists.map(l => (
+        <section key={l.title} className="mt-8">
+          <h2 className="rp-label mb-3">How to use RP Intelligence: {l.title}</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {l.guides.map(g => (
+              <Link key={g.slug} href={`/help/${g.slug}`} className="rp-card rp-card-link p-5 block">
+                <div className="flex items-center gap-3 mb-2">
+                  <span className="rounded-lg p-2 rp-icon-navy"><FileText className="w-5 h-5" /></span>
+                  <h3 className="font-semibold text-gray-900">{g.title}</h3>
+                </div>
+                <p className="text-sm text-gray-500">{g.summary}</p>
+                <p className="mt-3 text-xs text-gray-500">{g.audience} · Step-by-step guide</p>
+                <p className="mt-2 text-xs font-medium text-blue-600">Open →</p>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ))}
     </div>
   )
 }
