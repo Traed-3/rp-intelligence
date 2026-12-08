@@ -27,4 +27,18 @@ describe('noMoney (job lines a tech sees)', () => {
     expect(noMoney('5 CY 4000 PSI AE pea stone')).toBe('5 CY 4000 PSI AE pea stone')
     expect(noMoney(null)).toBe('')
   })
+  it('hides the whole line when a price is written some other way', () => {
+    for (const t of ['4 CY at $ 175 each', '200 USD per load', '175 dollars a yard', 'freight 30 per yard', 'about 1.2k total', 'QUOTE only: price list, 4000 PSI base'])
+      expect(noMoney(t)).toBe('')
+  })
+  it('keeps every real job line on file today readable or hidden, never with a figure', () => {
+    const lines = [
+      '2 CY 4000 PSI + $175 minimum load + $67 fuel surcharge',
+      '3 CY 4000 PSI AE + $250 delivery, under-5-yard fee $130 x2, fuel $70, fiber, hot water',
+      '4 CY 4000 PSI AE with fiber + freight $30/CY, short haul $60',
+      'Two 6 CY loads, 4000 PSI commercial air with fiber, $1,273.06 per load',
+      'QUOTE 15863 - flowable fill $176/CY + $3 env + $6 fuel (+$5.75 winter Nov-Mar), short load $27/yd under 10, from RJ Wolford',
+    ]
+    for (const t of lines) expect(noMoney(t)).not.toMatch(/\$|\d+\.\d\d|\b(?:175|67|250|130|70|30|60|1,273|176|27)\b/)
+  })
 })

@@ -155,4 +155,10 @@ export async function geocodeVendor(v: { address: string | null; city: string | 
 }
 
 /** Techs see the lookup without dollar figures: drop "$183.55/CY", "$1,240" and the like from a job line. */
-export const noMoney = (t: string | null) => (t ?? '').replace(/\s*\+?\$\d+(?:,\d{3})*(?:\.\d+)?(?:\s*\/\s*[A-Za-z]{1,4})?/g, '').replace(/\s{2,}/g, ' ').trim()
+// Fails closed: if anything that still looks like money is left after the "$123" figures come out ("$ 175", "USD",
+// "175 dollars", "per yard", "1.2k"), the whole line is hidden rather than risk showing a price.
+const MONEYISH = /\$|\busd\b|dollar|\bbucks?\b|\bper\s+(?:yd|yard|cy|load|ton|hour|hr)\b|\b\d+(?:\.\d+)?\s*k\b|\bprice|\bcost/i
+export const noMoney = (t: string | null) => {
+  const out = (t ?? '').replace(/\s*\+?\$\d+(?:,\d{3})*(?:\.\d+)?(?:\s*\/\s*[A-Za-z]{1,4})?/g, '').replace(/\(\s+/g, '(').replace(/\s{2,}/g, ' ').trim()
+  return MONEYISH.test(out) ? '' : out
+}
