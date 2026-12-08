@@ -80,17 +80,47 @@ export async function getAccessToken(inbox: BillingInbox): Promise<string> {
   const c = cached[inbox]
   if (c && Date.now() < c.expires - 300_000) return c.token
   const creds = credentialsFor(inbox)
-  if (!creds) throw new Error(`No Gmail token for inbox "${inbox}" — set ${BILLING_INBOXES.find(i => i.key === inbox)?.envKey}`)
+  let failed = `No Gmail token for inbox "${inbox}" — set ${BILLING_INBOXES.find(i => i.key === inbox)?.envKey}`
+  if (creds) {
+    const res = await fetch(TOKEN_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: creds.refreshToken, client_id: creds.clientId, client_secret: creds.clientSecret }),
+    })
+    const data = await res.json()
+    if (!data.error) {
+      cached[inbox] = { token: data.access_token, expires: Date.now() + data.expires_in * 1000 }
+      return data.access_token
+    }
+    failed = `Gmail token error (${inbox}): ${data.error} — ${data.error_description ?? ''}`
+  }
+  // The sign-in above ends whenever the mailbox's Google password changes (econstruction, 12/8/26: the job feed went
+  // quiet until someone noticed). RPMail keeps its own sign-in for the same mailbox, and people there see at once when
+  // it ends and sign in again, so use that one rather than stop reading.
+  const viaMail = await rpmailAccessToken(inbox)
+  if (viaMail) {
+    cached[inbox] = { token: viaMail, expires: Date.now() + 15 * 60_000 }
+    return viaMail
+  }
+  throw new Error(failed)
+}
 
-  const res = await fetch(TOKEN_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: creds.refreshToken, client_id: creds.clientId, client_secret: creds.clientSecret }),
-  })
-  const data = await res.json()
-  if (data.error) throw new Error(`Gmail token error (${inbox}): ${data.error} — ${data.error_description ?? ''}`)
-  cached[inbox] = { token: data.access_token, expires: Date.now() + data.expires_in * 1000 }
-  return data.access_token
+/** RPMail's working sign-in for the same mailbox, if it has one. Null when it does not. */
+async function rpmailAccessToken(inbox: BillingInbox): Promise<string | null> {
+  if (IS_DEMO) return null
+  const email = BILLING_INBOXES_REAL.find(i => i.key === inbox)?.email
+  if (!email) return null
+  try {
+    const { createAdminClient } = await import('@/lib/supabase/admin')
+    const { data } = await createAdminClient().from('rpmail_mailboxes').select('id')
+      .eq('address', email).eq('provider', 'gmail').not('token_secret_id', 'is', null).limit(1)
+    const id = (data?.[0] as { id: string } | undefined)?.id
+    if (!id) return null
+    const { accessToken } = await import('@/lib/rpmail/gmail')
+    return await accessToken(id)
+  } catch {
+    return null
+  }
 }
 
 async function gmailFetch(inbox: BillingInbox, path: string, params?: Record<string, string>) {
