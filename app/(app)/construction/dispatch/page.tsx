@@ -7,7 +7,7 @@ import { SectionCard } from '@/components/ui/section-card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { buttonVariants } from '@/components/ui/button'
 import { AddPerson, DayActions, DispatchCard, NewDispatch, type CardData, type Choice } from '@/components/construction/dispatch-card'
-import { DISPATCH_ALSO_PROFILE_IDS, DISPATCH_PEOPLE_ROLES, addressLine, everyone, fmtDispatchDay, isCurrent, siteKey, type Dispatch, type DispatchPerson } from '@/lib/crew-dispatch'
+import { DISPATCH_ALSO_PROFILE_IDS, DISPATCH_CC_ROLES, DISPATCH_COPY_TO, DISPATCH_PEOPLE_ROLES, addressLine, everyone, fmtDispatchDay, isCurrent, siteKey, type Dispatch, type DispatchPerson } from '@/lib/crew-dispatch'
 import { loadSiteAddresses } from '@/lib/crew-dispatch-send'
 import { addDays, iso, parseISO } from '@/lib/date'
 import { nyDay } from '@/lib/time-clock'
@@ -31,14 +31,18 @@ export default async function CrewDispatchPage({ searchParams }: { searchParams:
   const date = sp.date && DATE_RE.test(sp.date) ? sp.date : today
   const tomorrow = nextWorkDay(today)
 
-  const [{ data: rows }, { data: lastDay }, { data: profiles }, { data: options }, { data: jobs }, { data: scheduled }] = await Promise.all([
+  const [{ data: rows }, { data: lastDay }, { data: profiles }, { data: options }, { data: jobs }, { data: scheduled }, { data: office }] = await Promise.all([
     admin.from('con_dispatches').select('*').eq('company_id', company_id).eq('dispatch_date', date).order('sort_order').order('created_at'),
     admin.from('con_dispatches').select('dispatch_date').eq('company_id', company_id).lt('dispatch_date', date).order('dispatch_date', { ascending: false }).limit(1),
     admin.from('profiles').select('id, full_name, email, role').eq('company_id', company_id).eq('is_active', true).or(`role.in.(${DISPATCH_PEOPLE_ROLES.join(',')}),id.in.(${DISPATCH_ALSO_PROFILE_IDS.join(',')})`),
     admin.from('con_dispatch_options').select('id, kind, label, detail, sort_order').eq('company_id', company_id).eq('is_active', true).order('sort_order').order('label'),
     admin.from('con_jobs').select('site_number').eq('company_id', company_id).neq('stage', 'complete').order('site_number'),
     admin.from('con_schedule_entries').select('id, site_number, task_description, crew, entry_type').eq('company_id', company_id).eq('schedule_date', date),
+    admin.from('profiles').select('id, full_name, email, role').eq('company_id', company_id).eq('is_active', true).in('role', [...DISPATCH_CC_ROLES]).order('full_name'),
   ])
+  // CC list (Trae, 12/8/26): the office and the managers. The Construction Department mailbox already gets the day's email.
+  const ccPeople: Choice[] = (office ?? []).filter(p => p.full_name && p.email && p.email.toLowerCase() !== DISPATCH_COPY_TO)
+    .map(p => ({ value: `p:${p.id}`, label: p.full_name as string }))
   const dispatches = (rows ?? []) as Dispatch[]
 
   // People: the superintendent, the construction techs, Starsky and Trae, then names with no login yet.
@@ -62,6 +66,7 @@ export default async function CrewDispatchPage({ searchParams }: { searchParams:
   const cards: CardData[] = dispatches.map(d => ({
     id: d.id, dispatch_date: d.dispatch_date, site_number: d.site_number, report_time: d.report_time,
     lead: keyOf(d.lead), crew: (d.crew ?? []).map(keyOf).filter(Boolean),
+    cc: (d.cc ?? []).map(p => (p.profile_id ? `p:${p.profile_id}` : '')).filter(Boolean),
     equipment: d.equipment ?? [], tools: d.tools ?? [], instructions: d.instructions ?? '', goals: d.goals ?? '', foreman_reminder: d.foreman_reminder,
     state: !d.dispatched_at ? 'draft' : isCurrent(d) ? 'sent' : 'changed',
     sentText: d.dispatched_at ? `Sent ${clock(d.dispatched_at)}` : undefined,
@@ -83,7 +88,7 @@ export default async function CrewDispatchPage({ searchParams }: { searchParams:
   const prev = iso(addDays(parseISO(date), -1))
   const next = iso(addDays(parseISO(date), 1))
   const copyFrom = canWrite && dispatches.length === 0 ? lastDay?.[0]?.dispatch_date : undefined
-  const shared = { people, equipment, tools, sites, canWrite }
+  const shared = { people, ccPeople, equipment, tools, sites, canWrite }
 
   return (
     <div>

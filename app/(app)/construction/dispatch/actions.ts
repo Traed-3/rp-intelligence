@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { canWriteConstruction } from '@/lib/construction'
-import { REPORT_TIMES, isCurrent, siteKey, type Dispatch, type DispatchPerson } from '@/lib/crew-dispatch'
+import { DISPATCH_CC_ROLES, DISPATCH_COPY_TO, REPORT_TIMES, isCurrent, siteKey, type Dispatch, type DispatchPerson } from '@/lib/crew-dispatch'
 import { sendDayCopy, sendDispatch } from '@/lib/crew-dispatch-send'
 
 export type DispatchState = { error?: string; ok?: string } | null
@@ -70,6 +70,13 @@ export async function saveDispatch(id: string | null, _state: DispatchState, for
   const people = await peopleByKey(admin, who.company_id)
   const lead = people.get(text(formData.get('lead'), 60)) ?? null
   const crew = list(formData.get('crew')).map(k => people.get(k)).filter((p): p is DispatchPerson => !!p)
+  // CC: only active office / manager logins, looked up here so a made-up value cannot add an address.
+  const ccIds = list(formData.get('cc')).filter(k => k.startsWith('p:')).map(k => k.slice(2))
+  const { data: ccRows } = ccIds.length
+    ? await admin.from('profiles').select('id, full_name, email').eq('company_id', who.company_id).eq('is_active', true).in('role', [...DISPATCH_CC_ROLES]).in('id', ccIds)
+    : { data: [] }
+  const cc: DispatchPerson[] = (ccRows ?? []).filter(p => p.email && p.email.toLowerCase() !== DISPATCH_COPY_TO)
+    .map(p => ({ name: p.full_name ?? p.email ?? 'Unnamed', email: p.email ?? null, profile_id: p.id }))
   const equipment = list(formData.get('equipment'))
   const tools = list(formData.get('tools'))
   const report_time = text(formData.get('report_time'), 5)
@@ -82,7 +89,7 @@ export async function saveDispatch(id: string | null, _state: DispatchState, for
     dispatch_date, site_number,
     job_id: same.length === 1 ? same[0].id : null,
     report_time: (REPORT_TIMES as readonly string[]).includes(report_time) ? report_time : null,
-    lead, crew, equipment, tools,
+    lead, crew, cc, equipment, tools,
     instructions: text(formData.get('instructions')) || null,
     goals: text(formData.get('goals')) || null,
     foreman_reminder: formData.get('foreman_reminder') === 'on',
@@ -107,7 +114,7 @@ export async function saveDispatch(id: string | null, _state: DispatchState, for
     const r = await sendDispatch(admin, d, who)
     if (r.error) return { error: r.error }
     await sendDayCopy(admin, who.company_id, dispatch_date)
-    ok = `Dispatched to ${r.told} ${r.told === 1 ? 'person' : 'people'}.`
+    ok = `Dispatched to ${r.told} ${r.told === 1 ? 'person' : 'people'}${r.copied ? `, ${r.copied} copied` : ''}.`
   }
   revalidatePath(PAGE)
   return { ok }
@@ -131,7 +138,7 @@ export async function copyDay(from: string, to: string): Promise<DispatchState> 
   const now = new Date().toISOString()
   const { error } = await admin.from('con_dispatches').insert((rows as Dispatch[]).map((r, i) => ({
     company_id: who.company_id, dispatch_date: to, site_number: r.site_number, job_id: r.job_id, report_time: r.report_time,
-    lead: r.lead, crew: r.crew, equipment: r.equipment, tools: r.tools, instructions: r.instructions, goals: r.goals,
+    lead: r.lead, crew: r.crew, cc: r.cc ?? [], equipment: r.equipment, tools: r.tools, instructions: r.instructions, goals: r.goals,
     foreman_reminder: r.foreman_reminder, sort_order: i, created_by: who.id, updated_at: now,
   })))
   if (error) return { error: error.message }

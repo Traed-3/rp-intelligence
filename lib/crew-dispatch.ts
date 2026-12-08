@@ -15,6 +15,8 @@ export type Dispatch = {
   report_time: string | null
   lead: DispatchPerson | null
   crew: DispatchPerson[]
+  /** Office staff and managers copied on the alert (Trae, 12/8/26). Not part of the crew. */
+  cc?: DispatchPerson[] | null
   equipment: string[]
   tools: string[]
   instructions: string | null
@@ -38,6 +40,9 @@ export const DISPATCH_PEOPLE_ROLES: readonly string[] = ['construction_superinte
 
 /** The only people outside those roles who are offered: Starsky Dodson and Trae Dodson (by profile id). */
 export const DISPATCH_ALSO_PROFILE_IDS: readonly string[] = ['870d2ba3-0def-4384-a7b3-c5fc8ad6810c', '09d76016-7ed8-427d-83c3-1f94c484c1ce']
+
+/** Who can be picked in the CC list on a card: the office and the managers (Trae, 12/8/26). */
+export const DISPATCH_CC_ROLES: readonly string[] = ['owner', 'manager', 'office_staff', 'construction_manager', 'construction_superintendent', 'construction_admin', 'estimator', 'parts_manager', 'shop_manager', 'service_manager']
 
 /** Copied on every dispatch, as the Smartsheet workflow did. */
 export const DISPATCH_COPY_TO = 'econstruction.rp@gmail.com'
