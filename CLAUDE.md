@@ -1303,6 +1303,22 @@ time - maybe thru a manager", plus his own reminder at 7 PM Mon-Fri, plus two we
   job = the job with a crew update that day, else the site's only open job; `site_log` holds every site with minutes on site.
   Donald Sutphin and Anthony Rowe log hours but have no login, so theirs are parsed (entries.json "skipped") and not loaded.
 
+## ON THE CLOCK BOARD (added 2026-12-08)
+
+Trae, 12/8/26: "clock in the techs that are clocked in on their logs ... so we can get an idea of how the software would work
+if they were using it and how we can see whos clocked in and what they are doing", then "wheres my board".
+- `/time/board` (TIME_MANAGER_ROLES; menu: Human Resources -> On the Clock; buttons on /time and /time/approvals). Rules are
+  pure in lib/clock-board.ts (tests/clock-board.test.ts): `doingOf` (the newest log line and its time, from `notes`),
+  `placeOf`, `isMoving`, `buildBoard`. People on the clock are grouped by site (biggest first), then On the road, Shop,
+  No site logged; then Clocked out today; then Not in today (anyone with time in the last 14 days and none today).
+  The page re-reads itself every minute (components/time/auto-refresh.tsx).
+- Until the crews clock in on the app, the shifts come from the truck logs: `~/rps-timeclock/live.py` on the Mac Studio
+  (LaunchAgent com.trae.trucklog-live, 8:00 AM then every 30 min; com.trae.trucklog-live-final 10:45 PM). It opens a
+  `source='truck_log'` shift from the day's first log line (`adjustment_note` 'Truck log live clock-in'), keeps `notes` as
+  "Truck log live | <newest line> (2:58 PM)" with store_number / con_job_id from the newest site named, closes it with the
+  typed times when the EOD/EOW line arrives, and at 10:45 PM takes off any still open (the 7:15 AM import loads the day).
+  It also sets `reminded_at` each pass so the clock guard sends no "forgot to clock out" reminders for these trial shifts.
+
 ## TRAINING: WATCH-THROUGH + SIGN-OFF (11/30/26)
 - `/training` videos are listed in `lib/training.ts` (pure). Every video must be watched all the way through and then signed; the record is `training_records` (migration training_records.sql, APPLIED; service role only), one row per person per video per `version`.
 - The player (components/training/training-player.tsx) blocks skipping ahead and speeding up until the video has been watched once, and reports progress every 10 s (`saveTrainingProgress`). The server is the real check: `nextFurthest` only lets the mark advance as fast as the clock, whatever the browser reports. `signTraining` refuses until `watched_at` is set; a signed row is never changed.
