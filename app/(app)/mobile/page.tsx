@@ -1,5 +1,5 @@
 import { isShopWorkRole } from '@/lib/role-access'
-import { canPostDailyUpdate } from '@/lib/construction'
+import { canPostDailyUpdate, canUseConcreteLookup } from '@/lib/construction'
 import { canWriteServiceTickets } from '@/lib/service-tickets'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils'
 import { ShareAppButton } from '@/components/mobile/share-app-button'
 import { SignOutLink } from '@/components/mobile/sign-out-link'
 import { ChevronRight } from 'lucide-react'
-import { ClipboardCheck, ClipboardList, Clock, HardHat, Hourglass, ListChecks, ReceiptText, SlidersHorizontal, TriangleAlert, Wrench, type AppIcon } from '@/components/icons/solar'
+import { Boxes, ClipboardCheck, ClipboardList, Clock, HardHat, Hourglass, ListChecks, ReceiptText, SlidersHorizontal, TriangleAlert, Wrench, type AppIcon } from '@/components/icons/solar'
 import { buildNav, byNavGroup, flatNav } from '@/lib/nav-items'
 import { visible, loadUiPrefs, textSizeOf } from '@/lib/ui-prefs'
 import { TextSizePicker } from '@/components/mobile/text-size-picker'
@@ -224,6 +224,8 @@ export default async function MobilePage() {
         <div className="grid grid-cols-2 gap-3">
           {/* Phone-only field tool. Log Mileage was taken off (Trae, 11/30/26: "we will never use that"). */}
           {canPostDailyUpdate({ id: profile?.id, role: profile?.role }) && <Tile href="/mobile/daily-update" icon={HardHat} label="Daily Update" />}
+          {/* Concrete vendor lookup: who pours near a site (Trae 12/8/26, for Ernie, the construction techs, Trae and Starsky). */}
+          {canUseConcreteLookup({ id: profile?.id, role: profile?.role }) && <Tile href="/construction/vendors/concrete" icon={Boxes} label="Concrete Lookup" />}
           {/* Shop screens, for the people whose work is the shop. Everyone else reaches them under Maintenance. */}
           {shopWork && <Tile href="/shop/my-tasks" icon={ClipboardList} label="My Tasks" count={myTaskCount ?? 0} />}
           {shopWork && <Tile href="/mobile/report-issue" icon={TriangleAlert} label="Report Issue" />}
