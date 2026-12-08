@@ -44,7 +44,7 @@ export default async function VendorsPage() {
       <Link href="/construction/vendors/rates" className="rp-card rp-card-link flex items-center gap-3 px-4 py-3 mb-4">
         <DollarSign className="w-5 h-5 text-gold shrink-0" />
         <span className="min-w-0">
-          <span className="block font-semibold text-gray-900">Vendor rate sheets</span>
+          <span className="block font-semibold text-gray-900">Vendor rate sheets: Vac Truck, Hydrovac, Frac Tank</span>
           <span className="block text-sm text-gray-500">What vendors charge us per hour, gallon or day. Search to compare vendors.</span>
         </span>
         <span className="ml-auto text-sm font-medium text-blue-600 shrink-0">Open →</span>
