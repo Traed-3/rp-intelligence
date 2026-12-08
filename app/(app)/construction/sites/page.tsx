@@ -9,13 +9,15 @@ import { CHART_SITE_TABLE, siteKey } from '@/lib/tank-charts'
  * Pulls every site the app knows about into one list: con_sites (the site
  * records, with addresses), con_permit_sites (store phone) and every site
  * number that has ever had a job, so a number with no site record still shows.
+ * Last comes con_directory_sites — every open store in the service area from the
+ * 7-Eleven store directory — so a store we have never worked at can still be found.
  */
 export default async function SiteLookupPage() {
   const { company_id } = await requireConstruction()
   const admin = createAdminClient()
 
   const [{ data: sites }, { data: permitSites }, { data: customers }] = await Promise.all([
-    admin.from('con_sites').select('id, customer_id, site_number, store_brand, address, city, state, zip').eq('company_id', company_id).order('site_number').range(0, 999),
+    admin.from('con_sites').select('id, customer_id, site_number, store_brand, address, city, state, zip').eq('company_id', company_id).order('site_number').order('id').range(0, 999),
     admin.from('con_permit_sites').select('site_number, brand, address, city, state, zip, store_phone').eq('company_id', company_id).range(0, 999),
     admin.from('con_customers').select('id, name').eq('company_id', company_id),
   ])
@@ -31,11 +33,31 @@ export default async function SiteLookupPage() {
     if (data.length < 1000) break
   }
 
+  // con_sites can pass the 1000-row cap too — read the rest a page at a time.
+  const allSites = [...(sites ?? [])]
+  for (let from = 1000; allSites.length === from && from < 20000; from += 1000) {
+    const { data } = await admin.from('con_sites').select('id, customer_id, site_number, store_brand, address, city, state, zip')
+      .eq('company_id', company_id).order('site_number').order('id').range(from, from + 999)
+    if (!data?.length) break
+    allSites.push(...data)
+  }
+
+  // Store directory (reference list). The table may not exist on an older database — then it is just empty.
+  type DirRow = { site_number: string; brand: string | null; alt_number: string | null; owner: string | null; address: string | null; city: string | null; state: string | null; zip: string | null; phone: string | null; has_fuel: boolean | null }
+  const directory: DirRow[] = []
+  for (let from = 0; from < 20000; from += 1000) {
+    const { data } = await admin.from('con_directory_sites').select('site_number, brand, alt_number, owner, address, city, state, zip, phone, has_fuel')
+      .eq('company_id', company_id).order('site_number').range(from, from + 999)
+    if (!data?.length) break
+    directory.push(...(data as DirRow[]))
+    if (data.length < 1000) break
+  }
+
   const custName = new Map((customers ?? []).map(c => [c.id, c.name as string]))
   const key = (s: string) => s.trim().toUpperCase()
   const byKey = new Map<string, LookupSite>()
 
-  for (const s of sites ?? []) {
+  for (const s of allSites) {
     if (!s.site_number) continue
     const k = key(s.site_number)
     const prev = byKey.get(k)
@@ -69,6 +91,28 @@ export default async function SiteLookupPage() {
     if (j.stage !== 'complete') row.open_jobs += 1
     if (j.date_received && (!row.last_job || j.date_received > row.last_job)) row.last_job = j.date_received
     byKey.set(k, row)
+  }
+
+  // Store directory last: fills in what is missing on a site we already have, and adds the
+  // stores we have never worked at. A site on file under a combined number
+  // ("2868/45967 Speedway") already covers its directory store, so that one is not added twice.
+  const onFile = new Set<string>()
+  for (const k of byKey.keys()) for (const m of k.match(/\d{5}/g) ?? []) onFile.add(m)
+  for (const d of directory) {
+    const sn = (d.site_number ?? '').trim()
+    if (!sn) continue
+    const k = key(sn)
+    let row = byKey.get(k)
+    if (!row) {
+      if (onFile.has(sn)) continue
+      row = blank(sn)
+      row.customer = d.owner
+      row.no_fuel = d.has_fuel === false
+      byKey.set(k, row)
+    }
+    row.brand ??= d.brand; row.address ??= d.address; row.city ??= d.city; row.state ??= d.state; row.zip ??= d.zip
+    row.phone ??= d.phone
+    row.alt ??= d.alt_number
   }
 
   // Tank charts tied to each site (one per chart, however many tanks it is linked for).
