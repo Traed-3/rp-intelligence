@@ -21,8 +21,6 @@ export type LookupSite = {
   charts?: number
   /** Another number the store goes by, e.g. "Speedway 2868". */
   alt?: string | null
-  /** Store directory says this store sells no fuel. */
-  no_fuel?: boolean
 }
 
 const MAX_SHOWN = 100
@@ -97,7 +95,6 @@ export function SiteLookup({ sites }: { sites: LookupSite[] }) {
                   {s.brand && <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-gold-soft text-gold border border-gold/30">{s.brand}</span>}
                   {s.alt && <span className="text-xs font-medium text-gray-600">{s.alt}</span>}
                   {s.customer && s.customer !== s.brand && <span className="text-xs text-gray-400">{s.customer}</span>}
-                  {s.no_fuel && <span className="text-xs text-gray-400 italic">no fuel</span>}
                 </div>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                   {s.jobs > 0 && (

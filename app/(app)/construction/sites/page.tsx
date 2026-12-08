@@ -43,10 +43,10 @@ export default async function SiteLookupPage() {
   }
 
   // Store directory (reference list). The table may not exist on an older database — then it is just empty.
-  type DirRow = { site_number: string; brand: string | null; alt_number: string | null; owner: string | null; address: string | null; city: string | null; state: string | null; zip: string | null; phone: string | null; has_fuel: boolean | null }
+  type DirRow = { site_number: string; brand: string | null; alt_number: string | null; owner: string | null; address: string | null; city: string | null; state: string | null; zip: string | null; phone: string | null }
   const directory: DirRow[] = []
   for (let from = 0; from < 20000; from += 1000) {
-    const { data } = await admin.from('con_directory_sites').select('site_number, brand, alt_number, owner, address, city, state, zip, phone, has_fuel')
+    const { data } = await admin.from('con_directory_sites').select('site_number, brand, alt_number, owner, address, city, state, zip, phone')
       .eq('company_id', company_id).order('site_number').range(from, from + 999)
     if (!data?.length) break
     directory.push(...(data as DirRow[]))
@@ -55,16 +55,25 @@ export default async function SiteLookupPage() {
 
   const custName = new Map((customers ?? []).map(c => [c.id, c.name as string]))
   const key = (s: string) => s.trim().toUpperCase()
+  // A Speedway written with both numbers ("2869 / 45968", "2868/45967 Speedway") is the
+  // 7-Eleven store 45968 — file it under that number and keep the Speedway number as an alias.
+  const canon = (raw: string) => {
+    const sn = raw.trim()
+    const m = sn.match(/^(\d{3,4})\s*\/\s*(\d{5})(?:\s+speedway)?$/i)
+    return m ? { sn: m[2], alt: `Speedway ${m[1]}` } : { sn, alt: null as string | null }
+  }
   const byKey = new Map<string, LookupSite>()
 
   for (const s of allSites) {
     if (!s.site_number) continue
-    const k = key(s.site_number)
+    const c = canon(s.site_number)
+    const k = key(c.sn)
     const prev = byKey.get(k)
     // the same number can be on file twice — keep the one that has an address
-    if (prev && (prev.address || !s.address)) continue
+    if (prev && (prev.address || !s.address)) { prev.alt ??= c.alt; continue }
     byKey.set(k, {
-      site_number: s.site_number.trim(), brand: s.store_brand, address: s.address, city: s.city, state: s.state, zip: s.zip,
+      alt: c.alt ?? prev?.alt ?? null,
+      site_number: c.sn, brand: s.store_brand, address: s.address, city: s.city, state: s.state, zip: s.zip,
       phone: null, customer: s.customer_id ? custName.get(s.customer_id) ?? null : null,
       edit_href: s.customer_id ? `/construction/customers/${s.customer_id}/sites/${s.id}` : null,
       jobs: 0, open_jobs: 0, last_job: null,
@@ -82,10 +91,12 @@ export default async function SiteLookupPage() {
     byKey.set(k, row)
   }
   for (const j of jobs) {
-    const sn = (j.site_number ?? '').trim()
+    const c = canon(j.site_number ?? '')
+    const sn = c.sn
     if (!sn) continue
     const k = key(sn)
     const row = byKey.get(k) ?? blank(sn)
+    row.alt ??= c.alt
     row.brand ??= j.gas_brand
     row.jobs += 1
     if (j.stage !== 'complete') row.open_jobs += 1
@@ -107,7 +118,6 @@ export default async function SiteLookupPage() {
       if (onFile.has(sn)) continue
       row = blank(sn)
       row.customer = d.owner
-      row.no_fuel = d.has_fuel === false
       byKey.set(k, row)
     }
     row.brand ??= d.brand; row.address ??= d.address; row.city ??= d.city; row.state ??= d.state; row.zip ??= d.zip
