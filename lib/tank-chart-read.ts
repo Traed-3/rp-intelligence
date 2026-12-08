@@ -3,6 +3,7 @@
 // Nothing here saves anything: the route that calls it writes the rows, and every chart stays editable.
 import Anthropic from '@anthropic-ai/sdk'
 import { type ChartPoint, cleanPoints } from '@/lib/tank-charts'
+import { noteOutOfCredit } from '@/lib/anthropic-credit'
 
 const MODEL = process.env.TANK_CHART_MODEL ?? 'claude-opus-5-5'
 const FALLBACK_MODEL = 'claude-opus-4-8'
@@ -89,7 +90,10 @@ export function chartsFromModel(parsed: unknown): ChartRead[] {
   }).filter(c => c.points.length > 0 || c.capacity_gallons !== null)
 }
 
-export class ChartReadError extends Error {}
+/** `outOfCredit`: the Anthropic account is empty; the chart is put back to wait instead of being marked failed. */
+export class ChartReadError extends Error {
+  constructor(message: string, readonly outOfCredit = false) { super(message) }
+}
 
 export async function readTankChart(file: Buffer, name: string): Promise<ChartRead[]> {
   if (!process.env.ANTHROPIC_API_KEY) throw new ChartReadError('Chart reading is not set up here (ANTHROPIC_API_KEY missing). Fill in the gallons and diameter by hand.')
@@ -118,7 +122,11 @@ export async function readTankChart(file: Buffer, name: string): Promise<ChartRe
     }).finalMessage()
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError) throw new ChartReadError('The chart reader is busy. Try "Read the chart" again in a minute.')
-    if (e instanceof Anthropic.BadRequestError) throw new ChartReadError(/credit balance/i.test(e.message) ? 'The chart reader is out of credit. Tell the office; the chart can be filled in by hand meanwhile.' : `The reader could not take this file (${e.message.slice(0, 160)}). A PDF over 100 pages or 30 MB has to be split first.`)
+    if (e instanceof Anthropic.BadRequestError && /credit balance/i.test(e.message)) {
+      await noteOutOfCredit('tank chart reader')
+      throw new ChartReadError('The chart reader is out of credit. It will be read once credit is added; the chart can be filled in by hand meanwhile.', true)
+    }
+    if (e instanceof Anthropic.BadRequestError) throw new ChartReadError(`The reader could not take this file (${e.message.slice(0, 160)}). A PDF over 100 pages or 30 MB has to be split first.`)
     if (e instanceof Anthropic.APIError) throw new ChartReadError(`The chart reader had a problem (${e.status ?? 'network'}). Try again.`)
     throw e
   }

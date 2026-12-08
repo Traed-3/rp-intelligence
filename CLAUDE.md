@@ -737,9 +737,10 @@ Instructions / Step 1 page three times; the copy kept has it once).
     named). Those list sites by ADDRESS, so they were matched by house number + street + state to con_sites (138 sites), then to
     the 7-Eleven directory, and in VA/MD/WV/DC otherwise named SU-<house number> (52 sites not in RP Intelligence yet; skipped when
     that SU number already belongs to another address). Out-of-area Sunoco locations (TX, PA, NY ...) were not linked. 709 links.
-    CHART READER OUT OF CREDIT (12/4/26): every read fails "The chart reader is out of credit" (the Anthropic account). pg_cron
-    job `tank-chart-read-pending` (every 3 min, 4 charts) is PAUSED (cron.alter_job(23, active := false)); turn it back on after
-    credit is added, and unschedule it once `left` reaches 0. Ticket reads failed the same way.
+    CHART READER OUT OF CREDIT (12/4/26): every read failed "The chart reader is out of credit" (the Anthropic account). pg_cron
+    job `tank-chart-read-pending` (every 3 min, 4 charts) is PAUSED (cron.alter_job(23, active := false)); credit was added 12/7/26
+    but the job was left paused on purpose (469 unread, Opus reads; ask Trae before turning it on). Unschedule it once `left`
+    reaches 0. Since 12/8/26 a chart refused for credit goes back to `unread` instead of `failed` (see CLAUDE CREDIT OUTAGE).
   Not done: the chart is not printed on the droptube PDF; no bulk delete; a read file over 12 charts has to be split.
 - Tables `twistlok_surveys`, `droptube_installs` (migration supabase/migrations/twistlok_droptube_forms.sql, APPLIED
   2026-11-30 via Supabase MCP), service-role only like the other Forms tables. Measurements are text so "36 1/2" stays as typed.
@@ -1096,6 +1097,21 @@ the shop. Trae, 11/24/26: "I want it to encompass the entire app."
   expenses imported during the outage got their vendor / receipt date / total note filled in from the reads. The receipt reader
   (lib/billing-inbox-sync.ts `preparePhoto`) now shrinks and re-saves photos as JPEG like the ticket reader, so a phone photo
   over 10 MB or a JPEG named .png no longer fails.
+- CLAUDE CREDIT OUTAGE GUARD (Trae, 12/8/26: "Yes, fix it here"; credit ran out 12/3/26 and 117 ticket + 13 receipt reads sat
+  `failed` for four days with nobody told). lib/anthropic-credit.ts is the one place:
+  - A read refused for credit (`isOutOfCredit`: "credit balance is too low") STAYS `pending` with `CREDIT_WAIT_NOTE` in its error
+    column (ticket reader lib/svc-work-order-docs-extract.ts, receipt reader lib/billing-inbox-sync.ts), and the batch stops at
+    the first refusal. The normal pg_cron passes read them by themselves once credit is back: NO MORE HAND RE-QUEUE.
+    Tank charts go back to `unread` (`ChartReadError.outOfCredit`, lib/tank-chart-store.ts). Receipt photo reading and the
+    site picture scan tell the person `CREDIT_USER_MESSAGE`; field-ticket OCR and RP Assist just record it.
+  - `noteOutOfCredit(where)` records the outage once in table `app_status` (key `anthropic_credit`, value {out_since, last_seen,
+    sources, alerted_at}; null = no outage; migration app_status_anthropic_credit.sql, service role only). Starting it and the
+    daily reminder are conditional updates, so readers running side by side alert once. Owners get a bell row + push + email
+    (alert type `anthropic_credit`, "Claude Credit Ran Out" in Settings -> Alerts: on for owners until they untick it, other
+    Settings roles only if they tick it; `wantsCreditAlert`), again every 24 h while it lasts.
+  - The Settings roles see a red strip on every page (components/credit-banner.tsx in the (app) layout).
+  - Any Claude call that works (a read in either pass, a chart read, an RP Assist answer) calls `clearOutOfCredit()`, which
+    ends it. Test: tests/anthropic-credit.test.ts. Credit is bought at platform.claude.com -> Billing, card 5211.
 - DOING THINGS (Trae, 12/1/26: "actually do things for me or the user - send an email in rpmail, tell me my total hours
   last week, print out a new hire drivers packet"). RULE: RP ASSIST NEVER PRINTS OR SENDS BY ITSELF. A tool may put a CARD
   under the answer (`ctx.cards`, type `ChatCard` in lib/assistant/types.ts; the route returns `cards`, the chat keeps them

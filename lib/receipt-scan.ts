@@ -12,6 +12,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { INBOX_BUCKET } from '@/lib/billing-inbox-sync'
 import { parseCardSubject } from '@/lib/card-audit'
+import { CREDIT_USER_MESSAGE, isOutOfCredit, noteOutOfCredit } from '@/lib/anthropic-credit'
 
 type Admin = ReturnType<typeof createAdminClient>
 
@@ -97,10 +98,15 @@ async function callTool(content: Anthropic.ContentBlockParam[], tool: Anthropic.
     tool_choice: { type: 'tool', name: tool.name }, messages: [{ role: 'user', content }],
   })
   let res: Anthropic.Message
-  try { res = await call(MODEL) }
-  catch (e) {
-    if (/not_found|model/i.test((e as Error).message) && MODEL !== FALLBACK_MODEL) res = await call(FALLBACK_MODEL)
-    else throw e
+  try {
+    try { res = await call(MODEL) }
+    catch (e) {
+      if (/not_found|model/i.test((e as Error).message) && MODEL !== FALLBACK_MODEL) res = await call(FALLBACK_MODEL)
+      else throw e
+    }
+  } catch (e) {
+    if (isOutOfCredit(e)) { await noteOutOfCredit('receipt photo reading'); throw new Error(CREDIT_USER_MESSAGE) }
+    throw e
   }
   const block = res.content.find(b => b.type === 'tool_use') as Anthropic.ToolUseBlock | undefined
   if (!block) throw new Error('The receipt reader returned nothing.')

@@ -19,6 +19,7 @@
 
 import Anthropic from '@anthropic-ai/sdk'
 import sharp from 'sharp'
+import { CREDIT_WAIT_NOTE, clearOutOfCredit, isOutOfCredit, noteOutOfCredit } from '@/lib/anthropic-credit'
 import { createAdminClient } from '@/lib/supabase/admin'
 import {
   type BillingInbox, connectedInboxes, listMessages, getMessage, getThread, getAttachment,
@@ -385,7 +386,7 @@ async function preparePhoto(buf: Buffer, media: string): Promise<{ data: Buffer;
 }
 
 /** Run Claude over one document's attachments and store the extracted, catalog-matched lines. */
-export async function extractDocument(docId: string): Promise<{ ok: boolean; lines?: number; error?: string }> {
+export async function extractDocument(docId: string): Promise<{ ok: boolean; lines?: number; error?: string; outOfCredit?: boolean }> {
   const admin = createAdminClient()
   const { data: doc } = await admin.from('billing_inbox_documents').select('*').eq('id', docId).single()
   if (!doc) return { ok: false, error: 'not found' }
@@ -428,6 +429,12 @@ export async function extractDocument(docId: string): Promise<{ ok: boolean; lin
       if (/not_found|model/i.test(msg) && model !== FALLBACK_MODEL) { model = FALLBACK_MODEL; response = await call(model) } else throw e
     }
   } catch (e) {
+    // Out of credit: the receipt stays pending and is read once credit is back (lib/anthropic-credit.ts).
+    if (isOutOfCredit(e)) {
+      await admin.from('billing_inbox_documents').update({ extract_error: CREDIT_WAIT_NOTE }).eq('id', docId)
+      await noteOutOfCredit('receipt reader')
+      return { ok: false, error: CREDIT_WAIT_NOTE, outOfCredit: true }
+    }
     await admin.from('billing_inbox_documents').update({ extract_status: 'failed', extract_error: (e as Error).message.slice(0, 500) }).eq('id', docId)
     return { ok: false, error: (e as Error).message }
   }
@@ -464,7 +471,9 @@ export async function extractPending(limit = 3): Promise<{ processed: number; ok
     out.processed++
     const r = await extractDocument(d.id)
     if (r.ok) out.ok++; else out.errors.push(`${d.id}: ${r.error}`)
+    if (r.outOfCredit) break   // the rest would be refused too; they stay pending
   }
+  if (out.ok) await clearOutOfCredit()
   return out
 }
 

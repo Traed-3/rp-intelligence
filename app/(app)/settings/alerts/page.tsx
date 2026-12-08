@@ -50,6 +50,13 @@ const ALERT_DEFS = [
     desc: 'When a tech emails a ticket into invoicing and nothing is attached. Tick Push or Email to get it; the list is under Service, All tickets, Sent without a ticket.',
     icon: '📎',
   },
+  {
+    type: 'anthropic_credit',
+    label: 'Claude Credit Ran Out',
+    desc: 'When the company\'s Claude (Anthropic) credit runs out and ticket / receipt reading and RP Assist stop; once a day while it lasts. Owners get it by push and email unless they untick it; the reads wait and start again once credit is added.',
+    icon: '💳',
+    ownerDefault: true,
+  },
 ]
 
 type Pref = {
@@ -67,7 +74,7 @@ export default async function AlertsPage() {
   const admin = createAdminClient()
 
   const [{ data: profile }, { data: rawPrefs }] = await Promise.all([
-    admin.from('profiles').select('id, full_name, email, phone, company_id').eq('id', user.id).single(),
+    admin.from('profiles').select('id, full_name, email, phone, company_id, role').eq('id', user.id).single(),
     admin.from('alert_preferences').select('alert_type, email_enabled, sms_enabled, push_enabled').eq('profile_id', user.id),
   ])
 
@@ -107,6 +114,8 @@ export default async function AlertsPage() {
 
           {ALERT_DEFS.map((def, i) => {
             const pref = prefMap[def.type]
+            // Alerts owners get with no preference row yet (lib/anthropic-credit.ts wantsCreditAlert): show them ticked.
+            const onByDefault = 'ownerDefault' in def && def.ownerDefault === true && profile?.role === 'owner'
             return (
               <div
                 key={def.type}
@@ -134,7 +143,7 @@ export default async function AlertsPage() {
                   <input
                     type="checkbox"
                     name={`${def.type}_email`}
-                    defaultChecked={pref?.email_enabled ?? false}
+                    defaultChecked={pref?.email_enabled ?? onByDefault}
                     className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                   />
                 </div>
@@ -160,7 +169,7 @@ export default async function AlertsPage() {
                   <input
                     type="checkbox"
                     name={`${def.type}_push`}
-                    defaultChecked={pref?.push_enabled ?? def.type === 'clock_out_reminder'}
+                    defaultChecked={pref?.push_enabled ?? (def.type === 'clock_out_reminder' || onByDefault)}
                     className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                   />
                 </div>

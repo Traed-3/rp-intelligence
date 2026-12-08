@@ -12,6 +12,7 @@ const ALERT_TYPES = [
   'new_ticket',
   'repeat_purchase',
   'invoicing_no_attachment',
+  'anthropic_credit',
 ] as const
 
 export async function saveAlertPreferences(formData: FormData) {

@@ -16,6 +16,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import sharp from 'sharp'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { WORK_ORDER_DOCS_BUCKET } from '@/lib/svc-gmail-sync'
+import { CREDIT_WAIT_NOTE, clearOutOfCredit, isOutOfCredit, noteOutOfCredit } from '@/lib/anthropic-credit'
 
 const EXTRACT_MODEL = process.env.BILLING_EXTRACT_MODEL ?? 'claude-sonnet-5'
 const FALLBACK_MODEL = 'claude-sonnet-4-6'
@@ -222,7 +223,7 @@ function validDate(s: unknown, received: Date): string | null {
 }
 
 /** Run Claude over one document's attachments and store the read. */
-export async function extractWorkOrderDocument(docId: string): Promise<{ ok: boolean; error?: string }> {
+export async function extractWorkOrderDocument(docId: string): Promise<{ ok: boolean; error?: string; outOfCredit?: boolean }> {
   const admin = createAdminClient()
   const { data: doc } = await admin.from('svc_work_order_documents').select('*').eq('id', docId).single()
   if (!doc) return { ok: false, error: 'not found' }
@@ -322,6 +323,12 @@ export async function extractWorkOrderDocument(docId: string): Promise<{ ok: boo
       if (/not_found|model/i.test(msg) && model !== FALLBACK_MODEL) { model = FALLBACK_MODEL; response = await call(model) } else throw e
     }
   } catch (e) {
+    // Out of credit: the ticket stays pending and is read once credit is back (lib/anthropic-credit.ts).
+    if (isOutOfCredit(e)) {
+      await admin.from('svc_work_order_documents').update({ extract_error: CREDIT_WAIT_NOTE }).eq('id', docId)
+      await noteOutOfCredit('ticket reader')
+      return { ok: false, error: CREDIT_WAIT_NOTE, outOfCredit: true }
+    }
     return fail('failed', (e as Error).message)
   }
 
@@ -388,18 +395,21 @@ export async function extractPendingWorkOrderDocuments(limit = 5, opts: { concur
     .eq('extract_status', 'pending').order('received_at', { ascending: false }).limit(limit * 3)
   const queue = [...(pending ?? []).filter(r => !r.duplicate_of), ...(pending ?? []).filter(r => r.duplicate_of)].slice(0, limit)
   const out = { processed: 0, ok: 0, errors: [] as string[], remaining: 0 }
+  let noCredit = false   // the first refusal for credit stops every worker; the rest stay pending
   const worker = async () => {
     for (;;) {
-      if (Date.now() - started > budgetMs) return
+      if (noCredit || Date.now() - started > budgetMs) return
       const row = queue.shift()
       if (!row) return
       out.processed++
-      const r = await extractWorkOrderDocument(row.id).catch(e => ({ ok: false, error: (e as Error).message }))
+      const r: { ok: boolean; error?: string; outOfCredit?: boolean } = await extractWorkOrderDocument(row.id).catch(e => ({ ok: false, error: (e as Error).message }))
       if (r.ok) out.ok++
+      else if (r.outOfCredit) { if (!noCredit) out.errors.push(r.error ?? CREDIT_WAIT_NOTE); noCredit = true }
       else if (r.error && r.error !== 'waiting for the original') out.errors.push(`${row.id}: ${r.error}`)
     }
   }
   await Promise.all(Array.from({ length: concurrency }, worker))
+  if (out.ok) await clearOutOfCredit()
   const { count } = await admin.from('svc_work_order_documents').select('id', { count: 'exact', head: true }).eq('extract_status', 'pending')
   out.remaining = count ?? 0
   return out

@@ -9,6 +9,7 @@ import { systemPrompt, pageNote } from '@/lib/assistant/prompt'
 import type { AssistantCtx } from '@/lib/assistant/types'
 import { cleanMailOpen } from '@/lib/assistant/mail-context'
 import { IS_DEMO } from '@/lib/demo'
+import { clearOutOfCredit, noteOutOfCredit } from '@/lib/anthropic-credit'
 
 // A question can take several look-ups in a row; give it room.
 export const maxDuration = 120
@@ -102,6 +103,7 @@ export async function POST(request: NextRequest) {
       if (response.stop_reason !== 'tool_use') {
         const text = response.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text').map(b => b.text).join('\n').trim()
         const cut = response.stop_reason === 'max_tokens' ? '\n\n(That answer ran long and was cut off. Ask me to continue.)' : ''
+        await clearOutOfCredit()
         return NextResponse.json({ reply: (text || '(no reply)') + cut, actions, looked, cards: ctx.cards.slice(0, MAX_CARDS) })
       }
 
@@ -121,8 +123,10 @@ export async function POST(request: NextRequest) {
     console.error('[assistant]', e)
     if (e instanceof Anthropic.RateLimitError) return NextResponse.json({ error: 'RP Assist is busy right now. Try again in a minute.' }, { status: 429 })
     // The API answers an empty prepaid balance with a plain 400; say what it is so the owner knows to add credit.
-    if (e instanceof Anthropic.BadRequestError && /credit balance/i.test(e.message))
-      return NextResponse.json({ error: 'RP Assist is paused: the company\'s Anthropic API credit has run out. An owner needs to add credit (console.anthropic.com → Billing).' }, { status: 503 })
+    if (e instanceof Anthropic.BadRequestError && /credit balance/i.test(e.message)) {
+      await noteOutOfCredit('RP Assist')
+      return NextResponse.json({ error: 'RP Assist is paused: the company\'s Anthropic API credit has run out. An owner needs to add credit (platform.claude.com → Billing).' }, { status: 503 })
+    }
     if (e instanceof Anthropic.APIError) return NextResponse.json({ error: `RP Assist could not answer (${e.status ?? 'error'}). Try again.` }, { status: 502 })
     return NextResponse.json({ error: 'Assistant error. Try again.' }, { status: 500 })
   }

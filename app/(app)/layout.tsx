@@ -9,6 +9,7 @@ import { hasComplianceGrant } from '@/lib/compliance-guard'
 import { isSurveyOnly, DEFAULT_NEW_USER_ROLE } from '@/lib/field-surveys'
 import { hasRpmail } from '@/lib/rpmail/has'
 import { loadUiPrefs, textSizeCss, textSizeOf } from '@/lib/ui-prefs'
+import { CreditBanner } from '@/components/credit-banner'
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient()
@@ -65,6 +66,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </div>}
 
       <main className="rp-main flex-1 min-w-0 pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0 overflow-y-auto overflow-x-hidden">
+        <CreditBanner role={profile?.role ?? null} />
         {children}
       </main>
 
