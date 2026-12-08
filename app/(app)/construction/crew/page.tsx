@@ -7,6 +7,7 @@ import { SectionCard } from '@/components/ui/section-card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { buttonVariants } from '@/components/ui/button'
 import { CrewTag } from '@/components/construction/crew-tags'
+import { CrewPicker, type PickPerson } from '@/components/construction/crew-picker'
 import { crewName, loadCrewDay, loadRoster, type CrewStop } from '@/lib/crew-board'
 import { fmtDispatchDay } from '@/lib/crew-dispatch'
 import { stageMeta } from '@/lib/construction'
@@ -18,13 +19,23 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 /** Crew Board: where everyone is on one day and who they are with (Trae, 12/08/26). Read-only. */
 export default async function CrewBoardPage({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
   const sp = await searchParams
-  const { company_id } = await requireConstruction()
+  const { company_id, canWrite } = await requireConstruction()
   const admin = createAdminClient()
 
   const today = nyDay(new Date())
   const date = sp.date && DATE_RE.test(sp.date) ? sp.date : today
   const roster = await loadRoster(admin, company_id)
   const day = await loadCrewDay(admin, company_id, date, roster)
+  // Who can be ticked: the construction crew first, then anyone else with initials on file.
+  const field = new Set(roster.fieldCrew.map(p => p.initials))
+  const pickPeople: PickPerson[] = [
+    ...roster.fieldCrew,
+    ...[...roster.byInitials.values()].filter(p => !field.has(p.initials)).sort((a, b) => a.name.localeCompare(b.name)),
+  ].map(p => ({ initials: p.initials, name: p.name }))
+  const { data: openJobs } = canWrite
+    ? await admin.from('con_jobs').select('site_number').eq('company_id', company_id).neq('stage', 'complete').not('site_number', 'is', null).order('site_number')
+    : { data: [] }
+  const openSites = [...new Set((openJobs ?? []).map(j => j.site_number as string))]
 
   const href = (d: string) => `/construction/crew?date=${d}`
   const monday = mondayOnOrBefore(parseISO(date))
@@ -33,7 +44,7 @@ export default async function CrewBoardPage({ searchParams }: { searchParams: Pr
   const open = day.people.filter(p => p.status === 'open')
   const off = day.people.filter(p => p.status === 'off')
 
-  const Stop = ({ s, n }: { s: CrewStop; n?: number }) => (
+  const Stop = ({ s, n, crew, fixed }: { s: CrewStop; n?: number; crew?: string[]; fixed?: boolean }) => (
     <li className="flex items-start gap-2 text-sm">
       {n != null && <span className="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-raised text-[11px] font-bold text-muted-foreground">{n}</span>}
       <div className="min-w-0">
@@ -45,6 +56,10 @@ export default async function CrewBoardPage({ searchParams }: { searchParams: Pr
         </p>
         {s.address && <p className="text-xs text-muted-foreground">{s.address}</p>}
         {s.task && <p className="text-xs text-muted-foreground line-clamp-2">{s.task}</p>}
+        {s.manual && <p className="text-[11px] text-muted-foreground">Crew set here, not from the Master Schedule</p>}
+        {canWrite && !fixed && s.key && (
+          <CrewPicker key={`${s.key}:${(crew ?? []).join('-')}:${s.manual ? 1 : 0}`} date={date} site={s.site} jobId={s.jobId} current={crew} manual={s.manual} people={pickPeople} />
+        )}
       </div>
     </li>
   )
@@ -53,7 +68,7 @@ export default async function CrewBoardPage({ searchParams }: { searchParams: Pr
     <div>
       <PageHeader
         title="Crew Board"
-        description="Where everyone is for the day and who they are with. It reads the Crew Dispatch cards first, then the initials on the Master Schedule."
+        description="Where everyone is for the day and who they are with. It reads the Crew Dispatch cards first, then the initials on the Master Schedule. Use Set crew or Change crew on a stop to put people on it."
         crumbs={[{ label: 'Construction', href: '/construction' }, { label: 'Crew Board' }]}
         actions={<>
           <Link href={`/construction/schedule?view=week&date=${date}`} className="rp-chip">Schedule</Link>
@@ -99,7 +114,10 @@ export default async function CrewBoardPage({ searchParams }: { searchParams: Pr
                   </span>
                 </div>
                 <div className="space-y-3 p-4">
-                  <ul className="space-y-2">{g.stops.map((s, i) => <Stop key={i} s={s} n={g.stops.length > 1 ? i + 1 : undefined} />)}</ul>
+                  <ul className="space-y-2">{g.stops.map((s, i) => <Stop key={i} s={s} n={g.stops.length > 1 ? i + 1 : undefined} crew={g.members} fixed={g.source === 'dispatch'} />)}</ul>
+                  {canWrite && g.source === 'dispatch' && (
+                    <Link href={`/construction/dispatch?date=${date}`} className="text-xs font-semibold text-primary hover:underline">Change this crew on Crew Dispatch</Link>
+                  )}
                   <p className="border-t border-hairline pt-2 text-xs text-muted-foreground">
                     {g.members.map(m => `${crewName(roster, m)}${m === g.lead ? ' (lead)' : ''}`).join(', ')}
                   </p>
@@ -116,6 +134,12 @@ export default async function CrewBoardPage({ searchParams }: { searchParams: Pr
         </div>
 
         {/* Everyone, one line each */}
+        <div className="space-y-5">
+        {canWrite && (
+          <SectionCard title="Put a crew on a job" hint="For a job that is not on the schedule this day. To change a crew already on the board, use Change crew on its stop.">
+            <CrewPicker date={date} people={pickPeople} sites={openSites} />
+          </SectionCard>
+        )}
         <SectionCard title="Everyone" hint={`${working.length} out${open.length ? ` · ${open.length} not assigned` : ''}${off.length ? ` · ${off.length} off` : ''}`} flush>
           {day.people.length === 0 ? <p className="p-5 text-sm text-muted-foreground">No crew on file yet.</p> : (
             <table className="rp-table w-full text-sm">
@@ -143,6 +167,7 @@ export default async function CrewBoardPage({ searchParams }: { searchParams: Pr
             <p className="border-t border-hairline px-4 py-3 text-xs text-muted-foreground">Time off: {day.off.map(o => [o.who.join(' / '), o.note].filter(Boolean).join(' · ')).join('; ')}</p>
           )}
         </SectionCard>
+        </div>
       </div>
     </div>
   )

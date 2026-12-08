@@ -28,4 +28,11 @@ describe('crew board', () => {
     expect(entryCrew({ schedule_date: '2026-12-08', site_number: 'SU 8001', crew: null }, null, cards)).toEqual(['EL', 'TW'])
     expect(entryCrew({ schedule_date: '2026-12-09', site_number: null, crew: [] }, 'SU-8001', cards)).toEqual([])
   })
+  it('lets a crew set on the Crew Board win over the schedule initials, even when it is nobody', () => {
+    const cards = new Map([['2026-12-08|su8001', ['EL', 'TW']]])
+    const board = new Map([['2026-12-08|su8001', ['DL']], ['2026-12-08|34006', [] as string[]]])
+    expect(entryCrew({ schedule_date: '2026-12-08', site_number: 'SU-8001', crew: ['JBS'] }, null, cards, board)).toEqual(['DL'])
+    expect(entryCrew({ schedule_date: '2026-12-08', site_number: '34006', crew: ['JBS'] }, null, cards, board)).toEqual([])
+    expect(entryCrew({ schedule_date: '2026-12-09', site_number: 'SU-8001', crew: ['JBS'] }, null, cards, board)).toEqual(['JBS'])
+  })
 })
