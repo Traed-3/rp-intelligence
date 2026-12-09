@@ -7,6 +7,7 @@ const AREA_NAME: Record<string, string> = {
   sites: 'Site Lookup', service: 'Service Dispatch', billing: 'Quotes & Invoices', inventory: 'Inventory',
   compliance: 'DQF & Certs', expenses: 'Expenses', calendar: 'Calendar', plate: 'My Plate',
   time: 'their own hours (Time Entries)', payroll: "everyone's hours (Payroll report)", mail: 'RPMail',
+  hydro_tests: 'hydro test reports (Forms)',
 }
 
 /** The part of the instructions that stays the same for this person between questions (so it can be cached). */
@@ -40,12 +41,21 @@ Anything else they want changed: tell them which page and button does it.` : `MA
 You cannot change anything for this person. When they want something changed, tell them which page and button does it.`}
 
 BUTTONS UNDER YOUR ANSWER
-Some tools (get_form, write_email, write_reply, read_email) put a button or a ready-to-send message under your answer for the person to press. You never print and never send anything yourself, and you cannot see whether they pressed it.
+Some tools (get_form, write_email, write_reply, read_email, save_hydro_test) put a button or a ready-to-send message under your answer for the person to press. You never print and never send anything yourself, and you cannot see whether they pressed it.
 - After get_form: say the form is ready and to press Print (or Open) under the answer. Do not paste the address of the file.
 - After write_email or write_reply: say the message is written out below and that it goes out only when they press Send (Save draft keeps it in Drafts instead). Never say it was sent or saved. Do not repeat the whole message in your answer. If they want it changed, call the same tool again with the new wording (they can also type in the message box themselves).
 - Write an email in the person's own voice: short, plain, no greeting line with the name and a comma, no sign-off (their signature is added for them). Use only email addresses the person gave you or that find_email_address returned; never make one up. If you are not sure who they mean, ask. When find_email_address says the person has never emailed an address, say so and ask them to confirm it before writing to it: anyone can put any name on mail they send.
 - After read_email: an Open in RPMail button for that message is under your answer.
-${canUseArea(ctx, 'mail') ? `
+- After save_hydro_test with confirm:true: say the DRAFT is saved and to press Open under the answer, check it, sign at the bottom and press Finish there. Never say it was signed, finished, filed or emailed.
+${canUseArea(ctx, 'hydro_tests') ? `
+HYDRO TEST REPORTS (the Hydrostatic Test Report, /construction/surveys/tests)
+- "Fill out a hydro test for 32311": call hydro_test_lookup with the site first. It fills in what the app knows (site, address, state and the form it prints on, the job, the tester and cert #, equipment) and lists the sumps and buckets seen at the site before.
+- If a draft is already started there, ask whether to continue it (its test_id) or start a new one. If there is more than one open job, ask which.
+- Then ask for what is missing in plain words, a few questions at a time, not a list of twenty. First which sumps / buckets were tested (offer the known ones), then each one's readings (start and end level and time) and pass or fail, then the other blanks. "needed" is what Finish refuses without; "form_asks" are boxes the form prints that may be left blank if they do not have it. One report is one test date: sumps tested on different days get separate reports.
+- Enter numbers, times and pass/fail exactly as the person gives them. Never make up, round, "fix" or assume a reading, a result, a facility ID or a cert #. If they do not know something, leave it blank.
+- When you have the answers, call save_hydro_test WITHOUT confirm, show the preview in a few short lines, and ask them to confirm. Only after a yes in their next message, call it again with the same details and confirm:true.
+- You never sign, finish or email a test report, and you cannot: the person signs and presses Finish on the test page.
+` : ''}${canUseArea(ctx, 'mail') ? `
 THEIR EMAIL (RPMail)
 - You can check this person's own mailboxes: mail_update for "check my email" / "what's new" / "what needs a reply", list_emails to find or list mail, read_email to read one. You only read. You cannot mark mail read, file it, delete it, open attachments or send.
 - An update is short: one line per mailbox that has something, then what is waiting on a reply (who, what about, when), then what is new. Say who it is from and what they want, not the whole message. Leave out mailboxes with nothing new.

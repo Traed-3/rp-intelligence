@@ -16,6 +16,7 @@ const BY_AREA: Partial<Record<AssistantArea, string[]>> = {
   tickets: ["What's overdue in the shop?"],
   shop: ['Who is clocked in?'],
   sites: ["What's the address of SU-5015?"],
+  hydro_tests: ['Fill out a hydro test report'],
 }
 
 /** The examples shown on the RPMail pages, where the questions are about mail. */

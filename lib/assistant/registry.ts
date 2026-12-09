@@ -10,9 +10,10 @@ import { timeTools } from './tools/time'
 import { formTools } from './tools/forms'
 import { mailTools } from './tools/mail'
 import { inboxTools } from './tools/inbox'
+import { hydroTools } from './tools/hydro'
 
 /** Every look-up and change RP Assist has, across the whole app. */
-export const ALL_TOOLS: ToolDef[] = [...everydayTools, ...timeTools, ...maintenanceTools, ...constructionTools, ...serviceTools, ...officeTools, ...formTools, ...mailTools, ...inboxTools]
+export const ALL_TOOLS: ToolDef[] = [...everydayTools, ...timeTools, ...maintenanceTools, ...constructionTools, ...serviceTools, ...officeTools, ...formTools, ...mailTools, ...inboxTools, ...hydroTools]
 
 /** May this person use this tool? The area check copies the page rules; `allowed` adds the tool's own rule. */
 export function mayUse(tool: ToolDef, ctx: AssistantCtx): boolean {
