@@ -1,3 +1,4 @@
+import { OriginBack } from '@/components/origin-back'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -52,6 +53,7 @@ export default async function ContainmentTestPage({ params }: { params: Promise<
           <a href={`/api/construction/surveys/tests/${id}/pdf`} target="_blank" rel="noopener" className="px-3 py-1.5 rounded-lg border border-gray-300 bg-card hover:bg-gray-50">Preview PDF</a>
           {t.job_id && profile.fullAccess && <Link href={`/construction/jobs/${t.job_id}`} className="px-3 py-1.5 rounded-lg border border-gray-300 bg-card hover:bg-gray-50">Job</Link>}
           <Link href="/construction/surveys/tests" className="px-3 py-1.5 text-gray-500">All tests</Link>
+          <OriginBack formsOnly className="px-3 py-1.5 text-gray-500" />
         </div>
       </div>
 

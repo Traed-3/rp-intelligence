@@ -1,3 +1,4 @@
+import { MarkOrigin } from '@/components/origin-back'
 import Link from 'next/link'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { requireConstruction } from '@/lib/construction-guard'
@@ -117,6 +118,7 @@ export default async function ConstructionDashboard() {
 
   return (
     <div className="p-4 sm:p-6 max-w-7xl mx-auto overflow-x-hidden">
+      <MarkOrigin origin="construction" />
       <OpenProjectsSearch projects={openProjects}>
         <h1 className="rp-title">
           Construction

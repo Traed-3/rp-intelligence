@@ -15,7 +15,7 @@ export const guide: WrittenGuide = {
   parts: [
     { id: 'open', title: 'Get to Forms', steps: [
       <>On a phone, press the big <b>Forms</b> button on the home screen, or <b>Forms</b> on the bar at the bottom. On a computer, press <b>Forms</b> in the menu.</>,
-      <>Each form is a tile. Press the tile to open that form&rsquo;s list. This guide covers <b>Site Surveys</b>, <b>ICON Boot Surveys</b>, <b>Hydrostatic Test Report</b>, <b>Spill Bucket &amp; Overfill Tests</b>, <b>Twist-Lok Survey</b>, <b>OPW Warranty Registration</b>, <b>Droptube Installation</b> and <b>Tank Charts</b>.</>,
+      <>Each form is a tile. Press the tile to open that form&rsquo;s list. This guide covers <b>Site Surveys</b>, <b>ICON Fittings Survey</b>, <b>Hydrostatic Test Report</b>, <b>Spill Bucket &amp; Overfill Tests</b>, <b>Twist-Lok Survey</b>, <b>OPW Warranty Registration</b>, <b>Droptube Installation</b> and <b>Tank Charts</b>.</>,
       <>Every list works the same way: a box at the top to start a new one, and under it the ones already started, each tagged <b>draft</b> or <b>done</b>. Press a line to open it.</>,
       <>Techs see the forms they started themselves. The construction office sees everyone&rsquo;s.</>,
     ], note: <>Forms is for service techs, construction techs and the construction office. Mechanics and shop employees do not have it.</> },
@@ -40,7 +40,7 @@ export const guide: WrittenGuide = {
     ], note: <>To finish, a site survey needs the site number, the address, who surveyed it, and at least one tank, sump, bucket or dispenser, or a photo.</> },
 
     { id: 'icon', title: 'ICON boot survey: start one', steps: [
-      <>Press the <b>ICON Boot Surveys</b> tile. The page is called <b>Field Surveys</b>.</>,
+      <>Press the <b>ICON Fittings Survey</b> tile. The page is called <b>ICON Fittings Survey</b>.</>,
       <>In the <b>New field survey</b> box, leave <b>Survey type</b> on <b>ICON Fittings Survey</b>. The other types say <b>(coming soon)</b>.</>,
       <>Pick the job under <b>Job (fills site and address)</b>. No job yet? Leave it and type <b>Site #</b>, <b>Brand / name</b> and <b>Address</b> yourself.</>,
       <>Pick the <b>First sump type</b>: <b>UDC (dispenser)</b>, <b>STP (tank sump)</b> or <b>Other (vent / probe / transition)</b>. In <b>Number / product</b> put the dispenser numbers or the product, for example 1/2 or RUL.</>,

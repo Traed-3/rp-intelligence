@@ -1,3 +1,4 @@
+import { MarkOrigin } from '@/components/origin-back'
 import Link from 'next/link'
 import { ClipboardCheck, ClipboardList, Droplets, FileBadge, Fuel, HardHat, Package, Receipt, ShieldCheck, Truck, TriangleAlert, type AppIcon } from '@/components/icons/solar'
 import { requireFieldSurveys } from '@/lib/construction-guard'
@@ -10,7 +11,7 @@ type Tile = { href?: string; icon: AppIcon; title: string; body: string }
 // One place for every form a tech fills out in the field. Open to service techs, construction techs and the
 // construction roles (requireFieldSurveys). New forms get a tile here; `href` missing = not built yet.
 const TILES: Tile[] = [
-  { href: '/construction/surveys', icon: ClipboardCheck, title: 'ICON Boot Surveys', body: 'ICON sump worksheet: entry boots per sump, photos through the camera, PDF for part numbers.' },
+  { href: '/construction/surveys', icon: ClipboardCheck, title: 'ICON Fittings Survey', body: 'ICON sump worksheet: entry boots per sump, photos through the camera, PDF for part numbers.' },
   { href: '/construction/surveys/tests', icon: Droplets, title: 'Hydrostatic Test Report', body: 'Sump and UDC integrity tests on the state form: Maryland MDE, Virginia DEQ, West Virginia DEP.' },
   { href: '/construction/surveys/tests', icon: ShieldCheck, title: 'Spill Bucket & Overfill Tests', body: 'Spill bucket and Stage I bucket tests on the same state forms. Finish makes the PDF and emails it.' },
   { href: '/forms/site-survey', icon: ClipboardList, title: 'Site Surveys', body: 'The whole site: tanks, sumps, buckets, dispensers, piping, photos, and a site plan drawn from the aerial picture.' },
@@ -29,6 +30,7 @@ export default async function FormsPage() {
   await requireFieldSurveys()
   return (
     <div className="p-4 sm:p-6 max-w-5xl mx-auto">
+      <MarkOrigin origin="forms" />
       <div className="mb-5">
         <h1 className="rp-title"><TitleIcon icon={ClipboardList} tone="gold" />Forms</h1>
         <p className="text-sm text-gray-500 mt-0.5">Field forms for service and construction techs. Fill them out on the phone at the site.</p>
