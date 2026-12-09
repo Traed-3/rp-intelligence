@@ -47,14 +47,22 @@ export default async function CrewDispatchPage({ searchParams }: { searchParams:
 
   // People: the superintendent, the construction techs, Starsky and Trae, then names with no login yet.
   const rank = (r: string | null) => { const i = DISPATCH_PEOPLE_ROLES.indexOf(r ?? ''); return i < 0 ? 99 : i }
+  const profileByEmail = new Map((profiles ?? []).filter(p => p.email).map(p => [(p.email as string).toLowerCase(), p.id as string]))
+  // A "no login yet" name drops off the list once that person has a login.
+  const extras = (options ?? []).filter(o => o.kind === 'person' && !profileByEmail.has((o.detail ?? '').toLowerCase()))
   const people: Choice[] = [
     ...(profiles ?? []).filter(p => p.full_name && p.email !== 'econstruction.rp@gmail.com')
       .sort((a, b) => rank(a.role) - rank(b.role) || (a.full_name ?? '').localeCompare(b.full_name ?? ''))
       .map(p => ({ value: `p:${p.id}`, label: p.full_name as string })),
-    ...(options ?? []).filter(o => o.kind === 'person').map(o => ({ value: `x:${o.id}`, label: o.label, hint: 'no login yet' })),
+    ...extras.map(o => ({ value: `x:${o.id}`, label: o.label, hint: 'no login yet' })),
   ]
-  const extraByName = new Map((options ?? []).filter(o => o.kind === 'person').map(o => [o.label.toLowerCase(), `x:${o.id}`]))
-  const keyOf = (p: DispatchPerson | null): string => (!p ? '' : p.profile_id ? `p:${p.profile_id}` : extraByName.get(p.name.toLowerCase()) ?? '')
+  const extraByName = new Map(extras.map(o => [o.label.toLowerCase(), `x:${o.id}`]))
+  // Someone put on a card before they had a login is matched to their login by email.
+  const keyOf = (p: DispatchPerson | null): string => {
+    if (!p) return ''
+    const id = p.profile_id ?? profileByEmail.get(p.email?.toLowerCase() ?? '')
+    return id ? `p:${id}` : extraByName.get(p.name.toLowerCase()) ?? ''
+  }
   const pick = (kind: string): Choice[] => (options ?? []).filter(o => o.kind === kind).map(o => ({ value: o.label, label: o.label }))
   const equipment = pick('equipment')
   const tools = pick('tool')
@@ -75,7 +83,7 @@ export default async function CrewDispatchPage({ searchParams }: { searchParams:
   const dueCount = dispatches.filter(d => !isCurrent(d)).length
 
   // Construction crew members nobody has put on a crew this day.
-  const placed = new Set(dispatches.flatMap(d => everyone(d).map(p => p.profile_id)).filter(Boolean))
+  const placed = new Set(dispatches.flatMap(d => everyone(d).map(p => p.profile_id ?? profileByEmail.get(p.email?.toLowerCase() ?? ''))).filter(Boolean))
   const unplaced = (profiles ?? []).filter(p => ['construction_tech', 'construction_superintendent'].includes(p.role ?? '') && !placed.has(p.id))
     .sort((a, b) => (a.full_name ?? '').localeCompare(b.full_name ?? ''))
 
