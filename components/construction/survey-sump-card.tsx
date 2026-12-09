@@ -9,6 +9,19 @@ const sel = inp
 const lbl = 'block text-xs font-medium text-gray-600 mb-1'
 const chip = (on: boolean) => `px-3 py-2 rounded-lg border text-sm ${on ? 'bg-primary text-primary-foreground border-primary' : 'bg-card text-gray-700 border-gray-300'}`
 
+/** Shrinks a phone photo in the browser (long side 1600 px, JPEG, about half a megabyte) and keeps when it was taken. */
+async function shrinkPhoto(file: File): Promise<File> {
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' })
+    const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(bmp.width * scale); canvas.height = Math.round(bmp.height * scale)
+    canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height)
+    const blob = await new Promise<Blob | null>(res => canvas.toBlob(res, 'image/jpeg', 0.8))
+    return blob ? new File([blob], (file.name.replace(/\.[^.]+$/, '') || 'photo') + '.jpg', { type: 'image/jpeg', lastModified: file.lastModified }) : file
+  } catch { return file }
+}
+
 type Props = {
   sump: SumpRow
   photos: PhotoRow[]
@@ -43,6 +56,30 @@ export function SurveySumpCard({ sump, photos, locked, saveAction, deleteAction,
   const remove = (i: number) => { const k = entries[i].kind; setEntries(rows => rows.filter((_, j) => j !== i).map(r => r)); setDirty(true); void k }
   const toggleWs = (w: string) => { setWorksheets(ws => (ws.includes(w) ? ws.filter(x => x !== w) : [...ws, w])); setDirty(true) }
   const refs = entries.map(entryRef)
+
+  // Photos go up one at a time, shrunk on the phone first. A full-size phone photo is bigger than one request may
+  // carry, and the page answered "This page couldn't load" (12/9/26). One per request also survives a weak signal.
+  const [photoRef, setPhotoRef] = useState('')
+  const [photoCaption, setPhotoCaption] = useState('')
+  const [upMsg, setUpMsg] = useState<string | null>(null)
+  const [upErr, setUpErr] = useState<string | null>(null)
+  async function sendPhotos(list: FileList | null) {
+    const files = Array.from(list ?? [])
+    if (!files.length) return
+    setUpErr(null)
+    let failed = 0
+    for (let k = 0; k < files.length; k++) {
+      setUpMsg(`Uploading photo ${k + 1} of ${files.length}…`)
+      try {
+        const fd = new FormData()
+        fd.append('photos', await shrinkPhoto(files[k])); fd.append('entry_ref', photoRef); fd.append('caption', photoCaption)
+        await photosAction(fd)
+      } catch { failed++ }
+    }
+    setUpMsg(null)
+    if (failed) setUpErr(`${failed} of ${files.length} photo${files.length === 1 ? '' : 's'} did not upload. Check the signal and add ${failed === 1 ? 'it' : 'them'} again.`)
+    else setPhotoCaption('')
+  }
 
   return (
     <div className="rp-card overflow-hidden">
@@ -130,14 +167,16 @@ export function SurveySumpCard({ sump, photos, locked, saveAction, deleteAction,
           </div>
         )}
         {!locked && (
-          <form action={photosAction} className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
-            <div><label className={lbl}>For entry</label><select name="entry_ref" className={sel}><option value="">whole sump</option>{refs.map(r => <option key={r} value={r}>{r}</option>)}</select></div>
-            <div className="sm:col-span-2"><label className={lbl}>Caption</label><input name="caption" className={inp} placeholder="top view, boot, pipe OD…" /></div>
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
+            <div><label className={lbl}>For entry</label><select value={photoRef} onChange={ev => setPhotoRef(ev.target.value)} className={sel}><option value="">whole sump</option>{refs.map(r => <option key={r} value={r}>{r}</option>)}</select></div>
+            <div className="sm:col-span-2"><label className={lbl}>Caption</label><input value={photoCaption} onChange={ev => setPhotoCaption(ev.target.value)} className={inp} placeholder="top view, boot, pipe OD…" /></div>
             <div className="flex gap-2">
-              <label className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary text-primary-foreground py-2.5 text-sm font-semibold cursor-pointer hover:bg-primary/90"><Camera className="w-4 h-4" /> Camera<input type="file" name="photos" accept="image/*" capture="environment" multiple className="hidden" onChange={ev => ev.currentTarget.form?.requestSubmit()} /></label>
-              <label className="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-card px-3 py-2.5 text-sm cursor-pointer hover:bg-gray-50">Roll<input type="file" name="photos" accept="image/*" multiple className="hidden" onChange={ev => ev.currentTarget.form?.requestSubmit()} /></label>
+              <label className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary text-primary-foreground py-2.5 text-sm font-semibold cursor-pointer hover:bg-primary/90 ${upMsg ? 'opacity-60 pointer-events-none' : ''}`}><Camera className="w-4 h-4" /> Camera<input type="file" accept="image/*" capture="environment" multiple className="hidden" disabled={!!upMsg} onChange={ev => { void sendPhotos(ev.currentTarget.files); ev.currentTarget.value = '' }} /></label>
+              <label className={`inline-flex items-center justify-center rounded-lg border border-gray-300 bg-card px-3 py-2.5 text-sm cursor-pointer hover:bg-gray-50 ${upMsg ? 'opacity-60 pointer-events-none' : ''}`}>Roll<input type="file" accept="image/*" multiple className="hidden" disabled={!!upMsg} onChange={ev => { void sendPhotos(ev.currentTarget.files); ev.currentTarget.value = '' }} /></label>
             </div>
-          </form>
+            {upMsg && <p className="sm:col-span-4 text-sm font-medium text-gray-700">{upMsg}</p>}
+            {upErr && <p className="sm:col-span-4 text-sm font-semibold text-red-700">{upErr}</p>}
+          </div>
         )}
       </div>
     </div>
