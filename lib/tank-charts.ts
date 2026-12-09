@@ -70,8 +70,26 @@ export const chartTableText = (points: ChartPoint[] | null | undefined) => (poin
  * Step 2 of the droptube procedure, done on the chart: the line whose gallons are CLOSEST to the gallons wanted,
  * and the inches on it. Null when the chart has no table or the gallons are past the end of it.
  */
-export function inchesAt(points: ChartPoint[] | null | undefined, gallons: number | null): { inches: number; gallons: number } | null {
+/**
+ * Lines that break the chart's order: a gallons figure higher than both its neighbours, or lower than both. On a real
+ * chart the gallons only go up, so these are typos in the source (a Sheetz sheet has 27" = 132 gallons where 1,320 belongs).
+ */
+export function outOfOrder(points: ChartPoint[] | null | undefined): ChartPoint[] {
   const pts = points ?? []
+  // Compared with the two lines before and the two after: a line out of order with two or more of them is the odd one
+  // (its neighbours are each out of order with only that one line).
+  return pts.filter(([, g], k) => {
+    let breaks = 0
+    for (const j of [k - 2, k - 1]) if (j >= 0 && pts[j][1] > g) breaks++
+    for (const j of [k + 1, k + 2]) if (j < pts.length && pts[j][1] < g) breaks++
+    return breaks >= 2
+  })
+}
+
+export function inchesAt(points: ChartPoint[] | null | undefined, gallons: number | null): { inches: number; gallons: number } | null {
+  // A typo line is never the answer: the closest line is found among the lines that are in order.
+  const odd = new Set(outOfOrder(points))
+  const pts = (points ?? []).filter(p => !odd.has(p))
   if (!pts.length || gallons === null || !(gallons > 0)) return null
   const top = Math.max(...pts.map(p => p[1]))
   if (gallons > top * 1.005) return null
@@ -84,7 +102,9 @@ export function inchesAt(points: ChartPoint[] | null | undefined, gallons: numbe
 export function chartProblems(r: Pick<TankChartRow, 'points' | 'capacity_gallons' | 'diameter_in'>): string[] {
   const out: string[] = [], pts = r.points ?? []
   if (!pts.length) return out
-  if (pts.some((p, k) => k > 0 && p[1] < pts[k - 1][1])) out.push('The gallons go DOWN somewhere in the table. A line was probably read or typed wrong.')
+  const odd = outOfOrder(pts)
+  if (odd.length) out.push(`Out of order (probably a typo, check the chart): ${odd.slice(0, 6).map(([i, g]) => `${trim(i)}" = ${gal(g)} gal`).join(', ')}${odd.length > 6 ? ` and ${odd.length - 6} more` : ''}. The droptube look-up skips these lines.`)
+  else if (pts.some((p, k) => k > 0 && p[1] < pts[k - 1][1])) out.push('The gallons go DOWN somewhere in the table. A line was probably read or typed wrong.')
   const top = pts[pts.length - 1]
   if (r.capacity_gallons && Math.abs(top[1] - r.capacity_gallons) > r.capacity_gallons * 0.03) out.push(`The last line of the table is ${gal(top[1])} gallons, but the tank is listed as ${gal(r.capacity_gallons)}.`)
   if (r.diameter_in && Math.abs(top[0] - r.diameter_in) > 2) out.push(`The table stops at ${trim(top[0])}", but the diameter is listed as ${trim(r.diameter_in)}".`)
