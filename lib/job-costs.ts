@@ -109,6 +109,8 @@ export type Purchase = {
   amount: number | null
   /** a packing slip came in for it */
   received: boolean
+  /** the day the packing slip came in (the "when" of Received); null when no slip is on file */
+  receivedOn: string | null
   lines: PurchaseLine[]
   expenseId: string | null
   documentId: string | null
@@ -331,7 +333,7 @@ export function buildJobCosts(input: BuildInput): JobCosts {
       date: e.expense_date ?? (doc ? docDate(doc) : null),
       description,
       amount: num(e.amount),
-      received: false,
+      received: false, receivedOn: null,
       lines,
       expenseId: e.id,
       documentId: doc?.id ?? null,
@@ -364,7 +366,7 @@ export function buildJobCosts(input: BuildInput): JobCosts {
       ...classifyPurchase(`${description} ${vendor ?? ''}`, lines.some((l) => l.partNumber)),
       vendor, reference, date, description,
       amount: amount && amount !== 0 ? amount : null,
-      received: isSlip,
+      received: isSlip, receivedOn: isSlip ? date : null,
       lines,
       expenseId: null,
       documentId: d.id,
@@ -402,6 +404,7 @@ export function buildJobCosts(input: BuildInput): JobCosts {
     const match = kept.find((k) => sameOrder(k, s))
     if (match) {
       match.received = true
+      if (s.date && (!match.receivedOn || s.date < match.receivedOn)) match.receivedOn = s.date
       if (!match.lines.length && s.lines.length) match.lines = s.lines
       continue
     }
@@ -420,7 +423,7 @@ export function buildJobCosts(input: BuildInput): JobCosts {
     return {
       key: `m:${m.id}`, source: 'manual' as const, group: 'material' as const, label: 'Materials',
       vendor: clean(m.vendor) || null, reference: null, date: m.ordered_date, description: clean(m.description) || 'Material',
-      amount, received: m.status === 'received' || m.status === 'in_stock',
+      amount, received: m.status === 'received' || m.status === 'in_stock', receivedOn: null,
       lines: [{ qty, partNumber: clean(m.part_number) || null, description: clean(m.description), unitCost: unit, lineTotal: amount, backordered: false }],
       expenseId: null, documentId: null, receiptUrl: null,
       notes: [counts ? 'Typed in on the job' : `Typed in on the job (${m.status ?? 'needed'}: not counted yet)`],

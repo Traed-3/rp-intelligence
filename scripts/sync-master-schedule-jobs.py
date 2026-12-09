@@ -236,6 +236,9 @@ def today_et():
 
 
 # ---------------------------------------------------------------- sync
+OFF_LIST_DAYS = 3   # a row gone from the Job List this long closes its job (step 5)
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     if not args:
@@ -263,7 +266,7 @@ def main():
         by_key[j['key']].append(j)
 
     logs = api.get_all(f'con_master_schedule_log?company_id=eq.{COMPANY_ID}&select=id,fingerprint,wo,site_key,site_raw,first_seen_at,'
-                       'on_sheet,job_id,synced_stage')
+                       'last_seen_at,tab,on_sheet,job_id,synced_stage')
     LOG = {l['fingerprint']: l for l in logs}
     # Identical rows (same site + W/O + scope) share one log row but can carry different stage text (33651 "SD close out"
     # and "COMPLETE"), so the log keeps all of that row's stage texts together.
@@ -456,10 +459,32 @@ def main():
                                 'updated': j['updated_at'][:10]} for j in jobs
                                if j['stage'] != 'complete' and j['id'] not in linked and j['id'] not in closed_ids]
 
+    # ---- 5. off the Job List = done (Trae, 12/9/26: Spatco "pick up 8001 material", Front Royal inspections and Grainger
+    #         Dulles sat In Progress on the board for weeks after Starsky took their rows off). A job that WAS on the Job
+    #         List and has been off it for OFF_LIST_DAYS is closed. Jobs that never had a Job List row (started in the app,
+    #         e.g. from a quote) and held jobs are left for a person.
+    last_on = collections.defaultdict(str)
+    for l in logs:
+        if l.get('job_id') and (l.get('tab') or 'Job List') == 'Job List':
+            last_on[l['job_id']] = max(last_on[l['job_id']], (l.get('last_seen_at') or '')[:10])
+    cutoff = (today_et() - datetime.timedelta(days=OFF_LIST_DAYS)).isoformat()
+    still_off = []
+    for n_ in report['not_on_master']:
+        j = J[n_['job_id']]
+        seen = last_on.get(j['id'])
+        if not seen or seen > cutoff or j.get('master_sync_hold'):
+            still_off.append(n_)
+            continue
+        was = (j['status_detail'] or j['stage'] or '')[:800]
+        api.write('PATCH', f'con_jobs?id=eq.{j["id"]}',
+                  {'stage': 'complete', 'status_detail': f'Off the Master Schedule Job List since {seen} · was: {was}'}, prefer='return=minimal')
+        report.setdefault('closed_off_list', []).append({'job': n_['job'], 'job_id': j['id'], 'wo': j['work_order_number'], 'app_stage': j['stage'], 'last_on_list': seen})
+    report['not_on_master'] = still_off
+
     n = lambda k: len(report.get(k, []))
     print(f'{"APPLIED" if apply else "Dry run"} {today}: Job List {len(job_list)} rows (legend {legend_n} colors), Completed Jobs {len(completed)} rows')
     print(f'  linked {len(links) - sum(len(r) for r in to_create.values())} rows; added {n("created")} jobs; stage changes {n("stage_changes")} '
-          f'(reopened {n("reopened")}); other field fills {n("updated") - n("stage_changes")}; closed {n("closed")}; '
+          f'(reopened {n("reopened")}); other field fills {n("updated") - n("stage_changes")}; closed {n("closed")}; closed off the Job List {n("closed_off_list")}; '
           f'added finished {n("created_finished")}; held {n("held")}; site mismatches {n("site_mismatch")}; open jobs not on the Job List {n("not_on_master")}')
     for c in report.get('created', []):
         print(f'  + {c["site"]:<14} {c["wo"][:28]:<28} {c["stage"]:<17} rows {c["rows"]}')
@@ -467,6 +492,8 @@ def main():
         print(f'  ~ {c["job"]:<16} {str(c["wo"])[:26]:<26} {c["from"]:>17} -> {c["to"]:<17} {c["stage_txt"]}')
     for c in report.get('closed', []):
         print(f'  x {c["job"]:<16} {str(c["wo"])[:26]:<26} was {c["app_stage"]} (Completed Jobs row {c["completed_row"]})')
+    for c in report.get('closed_off_list', []):
+        print(f'  x {c["job"]:<16} {str(c["wo"])[:26]:<26} was {c["app_stage"]} (off the Job List since {c["last_on_list"]})')
     for c in report.get('created_finished', []):
         print(f'  + finished {c["site"]:<12} {c["wo"][:26]:<26} (Completed Jobs row {c["completed_row"]})')
     for c in report.get('site_mismatch', []):

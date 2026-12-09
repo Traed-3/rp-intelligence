@@ -53,6 +53,7 @@ describe('what a job cost', () => {
     expect(c.materials).toHaveLength(1)
     expect(c.materialCost).toBe(1638.37)
     expect(c.materials[0].received).toBe(true)
+    expect(c.materials[0].receivedOn).toMatch(/^2026-\d\d-\d\d$/)   // the day the packing slip came in
     expect(c.materials[0].lines[0].partNumber).toBe('IRF TCI-2.0')
     expect(c.unpricedOrders).toBe(0)
   })
