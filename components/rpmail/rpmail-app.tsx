@@ -14,6 +14,7 @@ import type { Found } from '@/lib/rpmail/search'
 import type { Rule } from '@/lib/rpmail/arrival'
 import { makeZip } from '@/lib/rpmail/zip'
 import { moveBoxTo } from '@/lib/rpmail/order'
+import { useAutoFold } from '@/components/use-auto-fold'
 import { buildStack, startOpen, shownOf, isForward, htmlHasQuote, splitPlainQuote, shownText, ownPictures, wantsRemotePictures, frameHeight, messageDoc, hasUnread, asRead, popSpot } from '@/lib/rpmail/thread-view'
 import { PushToggle } from '@/app/(app)/settings/alerts/push-toggle'
 import { Compose, clearDraft, whenText, type ComposeStart, type Outgoing } from './compose'
@@ -29,7 +30,7 @@ import { setMailOpen, readOpenParam, MAIL_EVENT, type MailAsk } from '@/lib/assi
 
 export type Notify = { on: boolean; what: 'needs' | 'people' | 'all'; quiet_from: string; quiet_to: string; off: string[] }
 export type Group = { name: string; addrs: string[] }
-export type Prefs = { hidden: string[]; order: string[]; undo_secs?: number; notify?: Notify; sender_name?: string; default_from?: string; start?: string; density?: 'comfortable' | 'compact'; tz?: string; groups?: Group[]; lists_off?: string[]; pics_from?: string[] }
+export type Prefs = { hidden: string[]; order: string[]; undo_secs?: number; notify?: Notify; sender_name?: string; default_from?: string; start?: string; density?: 'comfortable' | 'compact'; tz?: string; groups?: Group[]; lists_off?: string[]; pics_from?: string[]; fold_mins?: number }
 /** Lists drawn tighter (one line less per message) when the person chose Compact in Settings. */
 const Compact = createContext(false)
 /** Senders whose pictures from the internet always show for this person (Settings, or "Always show pictures from" under
@@ -870,7 +871,7 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
     {windowed ? (
       <div className="flex h-dvh w-full overflow-hidden" onClick={closeMenus}>
         <MailSidebar boxes={boxes} view={view} filter={filter} needs={ov?.needs.length ?? 0} stamp={ov?.now ?? 0} newMessage={newMessage} canWrite={canWrite && !pending} writeTitle={writeTitle}
-          goDash={goDash} pick={pickFolder} onBoxMenu={onBoxMenu} dropBox={dropBox} />
+          goDash={goDash} pick={pickFolder} onBoxMenu={onBoxMenu} dropBox={dropBox} foldMins={st.prefs?.fold_mins ?? 0} />
         <main className="rp-main flex-1 min-w-0 overflow-y-auto">
           <div className="p-3 sm:p-5 max-w-[1700px] mx-auto">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">{searchBox}{tools}</div>
@@ -948,11 +949,13 @@ function Count({ unread, total }: { unread?: number; total?: number }) {
  * The navy menu of the mail window: New message, Dashboard, then every mailbox with its folders (the views RPMail keeps,
  * and the mailbox's own labels or Proton folders as a tree with unread / total). Drawn like the main RP Intelligence menu.
  */
-function MailSidebar({ boxes, view, filter, needs, stamp, newMessage, canWrite, writeTitle, goDash, pick, onBoxMenu, dropBox }: {
+function MailSidebar({ boxes, view, filter, needs, stamp, newMessage, canWrite, writeTitle, goDash, pick: go, onBoxMenu, dropBox, foldMins }: {
   boxes: BoxInfo[]; view: View; filter: Filter; needs: number; stamp: number; newMessage: () => void; canWrite: boolean; writeTitle?: string
   goDash: () => void; pick: (box: string, f: Partial<Filter>) => void; onBoxMenu: (e: React.MouseEvent, b: BoxInfo) => void
   /** Move mailbox `id` to just before (or after) mailbox `target`: the person's own order, saved. */
-  dropBox: (id: string, target: string, after: boolean) => void }) {
+  dropBox: (id: string, target: string, after: boolean) => void
+  /** Fold an opened mailbox's folders back up this many minutes after it was last used; 0 = never (RPMail Settings). */
+  foldMins: number }) {
   // Grab a mailbox by its name row and drop it where it should go (Trae, 12/9/26: "grab the accounts and move them in the
   // order I want them"). A gold line shows where it will land. The order is this person's own and is saved at once.
   const [dragging, setDragging] = useState('')
@@ -963,6 +966,10 @@ function MailSidebar({ boxes, view, filter, needs, stamp, newMessage, canWrite, 
   // Which mailboxes are opened up, and which folders are folded shut: remembered in this browser.
   const [open, setOpen] = useState<Set<string>>(() => readSet('rpmail:tree:open', boxes.slice(0, 2).map(b => b.id)))
   const [shut, setShut] = useState<Set<string>>(() => readSet('rpmail:tree:shut'))
+  // Opened mailboxes fold back up by themselves when the person chose a time in Settings (Trae, 12/9/26); never while the
+  // pointer is over this menu. Picking a folder in a mailbox starts its time again.
+  const { touch, hover } = useAutoFold(foldMins, [...open], key => setOpen(o => { if (!o.has(key)) return o; const n = new Set(o); n.delete(key); keepSet('rpmail:tree:open', n); return n }))
+  const pick = (box: string, f: Partial<Filter>) => { touch(box); go(box, f) }
   const [folders, setFolders] = useState<Record<string, Label[]>>({})
   const loadedAt = useRef<Record<string, number>>({})
   useEffect(() => {
@@ -1001,7 +1008,7 @@ function MailSidebar({ boxes, view, filter, needs, stamp, newMessage, canWrite, 
   }
 
   return (
-    <aside className="dark rp-sidebar hidden md:flex print:hidden h-dvh w-64 shrink-0 flex-col border-r border-sidebar-border text-foreground">
+    <aside className="dark rp-sidebar hidden md:flex print:hidden h-dvh w-64 shrink-0 flex-col border-r border-sidebar-border text-foreground" {...hover}>
       <div className="flex items-center gap-2.5 px-4 pt-4 pb-3">
         <button onClick={() => showInMain('/dashboard')} aria-label="Go to RP Intelligence" title="Go to RP Intelligence" className="rp-flat inline-block shrink-0 rounded-lg bg-white px-1.5 py-1 dark:ring-1 dark:ring-white/10">
           <Image src="/logo-full-v4.png" alt="RP Intelligence" width={220} height={100} priority className="h-11 w-auto" />

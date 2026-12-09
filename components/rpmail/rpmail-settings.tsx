@@ -7,6 +7,7 @@ import { api, NotifySheet, ZONE_NAMES, type Group, type Prefs, type State } from
 import { RichEditor } from './rich-editor'
 import { CardSettings } from './signature-card'
 import { cleanRich, textToHtml } from '@/lib/rpmail/rich'
+import { FOLD_CHOICES, foldLabel } from '@/lib/auto-fold'
 
 // RPMail -> Settings: everything a person sets for themselves, in one place. Each part saves on its own, and
 // nothing here changes anything for anyone else.
@@ -93,6 +94,13 @@ export function RpmailSettings() {
             <label key={v} className="inline-flex items-center gap-1.5"><input type="radio" name="rp-density" className="size-4" checked={(p.density ?? 'comfortable') === v} onChange={() => void save({ density: v })} />{l}</label>
           ))}
         </div>
+        <label className="flex flex-wrap items-center gap-2">In the mail window, fold an opened mailbox&apos;s folders back up
+          <select className="rp-input !w-auto" aria-label="Fold an opened mailbox's folders back up" value={p.fold_mins ?? 0}
+            onChange={e => { const m = Number(e.target.value); void save({ fold_mins: m }, m ? `An opened mailbox's folders now fold back up ${m} minute${m === 1 ? '' : 's'} after you last used them.` : 'Opened mailboxes stay open until you close them.') }}>
+            {FOLD_CHOICES.map(m => <option key={m} value={m}>{foldLabel(m)}</option>)}
+          </select>
+        </label>
+        <p className="text-xs text-muted-foreground">The folders are the Inbox, Sent, Drafts and the rest under a mailbox&apos;s arrow in the menu on the left. Using a mailbox starts its time again, and nothing folds while your pointer is on the menu. Never leaves them as they are now.</p>
         <p className="text-xs text-muted-foreground">Light and dark are for all of RP Intelligence: use the sun and moon buttons at the bottom of the menu on the left. To make the text bigger, use your browser&apos;s zoom.</p>
       </Card>
 

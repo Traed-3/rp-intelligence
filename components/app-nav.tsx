@@ -4,6 +4,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import { useState } from 'react'
+import { useAutoFold } from '@/components/use-auto-fold'
 import { ChevronDown, LogOut, Menu, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
@@ -43,6 +44,10 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
   const [openLists, setOpenLists] = useState<Record<string, boolean>>({})
   const kidOn = (i: NavItem) => (i.children ?? []).some(lit)
   const isOpen = (i: NavItem) => !!i.children?.length && (openLists[i.key] ?? (i.toggle ? kidOn(i) : on(i) || kidOn(i)))
+  // An opened list folds back up by itself when the person chose a time on Settings -> Personalize (Trae, 12/9/26: "when
+  // you open Construction I want a way to automatically close the menu back up"); never while the pointer is on the menu.
+  // Pressing the entry, its arrow or one of its pages starts its time again. Never (the standard) = as it always was.
+  const { touch, hover } = useAutoFold(prefs?.navFold ?? 0, visibleNavItems.filter(isOpen).map(i => i.key), key => setOpenLists(o => ({ ...o, [key]: false })))
   const rowClass = (active: boolean, within = false) => cn(
     'group relative flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-left text-sm transition-colors',
     active ? 'bg-sidebar-accent text-foreground'
@@ -68,7 +73,7 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
   return (
     <>
       {/* Desktop sidebar */}
-      <aside className="dark rp-sidebar hidden md:flex print:hidden sticky top-0 h-screen w-60 shrink-0 flex-col border-r border-sidebar-border text-foreground">
+      <aside className="dark rp-sidebar hidden md:flex print:hidden sticky top-0 h-screen w-60 shrink-0 flex-col border-r border-sidebar-border text-foreground" {...hover}>
         {/* Brand */}
         <div className="px-4 pt-4 pb-3">
           <Link href="/dashboard" aria-label="RP Intelligence home" className="rp-flat inline-block rounded-lg bg-white px-1.5 py-1 dark:ring-1 dark:ring-white/10">
@@ -93,7 +98,7 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
             const open = isOpen(item)
             const within = !isActive && kidOn(item)   // one of its pages is the open page
             const arrowClass = cn('size-4 shrink-0 text-gray-400 transition-transform', open && 'rotate-180')
-            const setOpen = (to: boolean) => setOpenLists(o => ({ ...o, [item.key]: to }))
+            const setOpen = (to: boolean) => { touch(item.key); setOpenLists(o => ({ ...o, [item.key]: to })) }
             return (
               <div key={item.key}>
               {newGroup && <div aria-hidden className="mx-2.5 my-2 h-px bg-amber-brand/70" />}
@@ -138,7 +143,7 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
                   {kids.map(kid => {
                     const kidActive = lit(kid)
                     return (
-                      <Link key={kid.key} href={kid.href} aria-current={kidActive ? 'page' : undefined}
+                      <Link key={kid.key} href={kid.href} aria-current={kidActive ? 'page' : undefined} onClick={() => touch(item.key)}
                         className={cn('group relative flex items-center gap-2 rounded-md px-2 py-[5px] text-[13px] transition-colors',
                           kidActive ? 'bg-sidebar-accent text-foreground' : 'text-gray-600 hover:bg-sidebar-accent hover:text-foreground focus-visible:bg-sidebar-accent focus-visible:text-foreground')}>
                         {kidActive && <span aria-hidden className="absolute -left-[9px] top-1 bottom-1 w-[2px] rounded-full bg-amber-brand" />}
