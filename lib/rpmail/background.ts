@@ -148,7 +148,7 @@ export async function notifyNewMail(box: Pick<Mailbox, 'id' | 'name' | 'kind' | 
     if (p.is_active === false || p.company_id !== box.company_id || !enabled.has(p.id as string)) continue
     if (box.kind === 'shared' && !box.crew_reads && isLockedRole(p.role as string)) continue
     const prefs = await getPrefs({ id: p.id as string }), n = prefs.notify
-    if (!n.on || n.off.includes(box.id) || inQuietHours(n, new Date(), prefs.tz)) continue
+    if (!n.on || n.off.includes(box.id) || prefs.removed.includes(box.id) || inQuietHours(n, new Date(), prefs.tz)) continue   // removed from their RPMail: no notices
     const mine = fresh.filter(r => wants(n.what, r))
     if (!mine.length) continue
     const first = mine[0]

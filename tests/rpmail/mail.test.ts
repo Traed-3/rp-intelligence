@@ -6,7 +6,8 @@ import { mailboxFor } from '@/lib/rpmail/access'
 import { listMessages, readMessage, fileMessage, undoMove, markRead, markDone, sendMail } from '@/lib/rpmail/mail-ops'
 import { setStar, bulk, doneList, setPrefs, getPrefs } from '@/lib/rpmail/extras'
 import { contacts, templateSave, templateList, templateDelete } from '@/lib/rpmail/compose-ops'
-import { overview } from '@/lib/rpmail/overview'
+import { overview, state } from '@/lib/rpmail/overview'
+import { searchAll } from '@/lib/rpmail/search'
 import { NotConnected } from '@/lib/rpmail/gmail'
 
 // Everyday mail, run against the stand-in Gmail: loading, reading, filing with Undo, and sending.
@@ -310,6 +311,29 @@ describe('settings a person makes for themselves', () => {
     await setPrefs(me, { undo_secs: 5 })                                       // saving something else keeps the choice
     expect((await getPrefs(me)).lists_off).toEqual([other])
     await setPrefs(me, { lists_off: [] })
+    expect((await overview(me)).needs.map(n => n.id)).toContain(office)
+  })
+
+  it('takes a mailbox out of this person\'s RPMail and puts it back, changing nothing else (Trae, 12/9/26)', async () => {
+    const office = world.gmail.add('office@gmail.com', { from: 'Sam Store <sam@store.com>', subject: 'Can someone call me about 34006?', body: 'Please call back.' }).id
+    await syncMailbox(await mailboxFor(me, other))
+    expect((await overview(me)).needs.map(n => n.id)).toContain(office)
+
+    await setPrefs(me, { removed: [other, 'not-an-id'] })
+    expect((await getPrefs(me)).removed).toEqual([other])                       // only real ids are kept
+    const st = await state(me)
+    expect(st.boxes.map(b => b.id)).not.toContain(other)                       // gone from the menu
+    expect(st.removed).toEqual([{ id: other, name: expect.any(String), address: 'office@gmail.com' }])   // Settings can put it back
+    const o = await overview(me)
+    expect(o.boxes.map(b => b.id)).not.toContain(other)                        // no dashboard tile
+    expect(o.needs.map(n => n.id)).not.toContain(office)                       // its mail is out of Needs you
+    expect(o.boxes.map(b => b.id)).toContain(box)                              // the others are all still there
+    const found = await searchAll(me, { q: '34006' })
+    expect(found.messages.some(m => m.mailbox_id === other)).toBe(false)       // and out of Search every mailbox
+    expect((await mailboxFor(me, other)).id).toBe(other)                       // the person still has the mailbox
+
+    await setPrefs(me, { removed: [] })                                         // Put back
+    expect((await state(me)).boxes.map(b => b.id)).toContain(other)
     expect((await overview(me)).needs.map(n => n.id)).toContain(office)
   })
 

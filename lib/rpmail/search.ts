@@ -1,6 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { pooled, Busy, UserError } from './gmail'
 import { myMailboxes, type Me, type Mailbox } from './access'
+import { getPrefs, shownMailboxes } from './prefs'
 import { LIST_COLS, groupThreads, likeSafe, threadStars, type Item, type Row } from './mail-ops'
 import { userLabels } from './organize'
 import { gmailFind, FIND_MAX } from './sync'
@@ -63,7 +64,9 @@ async function savedRows(boxId: string, text: string): Promise<Row[]> {
  */
 export async function searchAll(who: Me, p: Record<string, string>) {
   const text = searchText(p.q)
-  const boxes = (await myMailboxes(who)).filter(b => b.token_secret_id)   // a signed-out mailbox has nothing to search
+  // A signed-out mailbox has nothing to search; one the person removed from their RPMail is not searched either.
+  const [mine, prefs] = await Promise.all([myMailboxes(who), getPrefs(who)])
+  const boxes = shownMailboxes(mine, prefs).filter(b => b.token_secret_id)
   if (!boxes.length) return { messages: [] as Found[], total: 0, left: 0, slowed: false, missed: [] as string[] }
   const until = Date.now() + 30_000
   const missed: string[] = []

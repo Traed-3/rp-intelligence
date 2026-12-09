@@ -38,6 +38,10 @@ export type Prefs = {
   pics_from: string[]
   /** Minutes after which a mailbox's folders in the mail window's menu fold back up by themselves; 0 = never (Trae, 12/9/26). */
   fold_mins: number
+  /** Mailboxes the person took out of their own RPMail (Trae, 12/9/26: "right click on the mailboxes in the menu and
+   *  remove them if I don't want them in my RPMail"): gone from their menu, dashboard, lists, search and notifications.
+   *  Their access is unchanged and nobody else is affected; RPMail Settings puts one back. */
+  removed: string[]
 }
 
 /** The dashboard blocks that are not mailboxes. They can be moved and closed like the mailbox blocks. */
@@ -70,7 +74,7 @@ export async function getPrefs(who: Pick<Me, 'id'>): Promise<Prefs> {
   const d = (data?.data ?? {}) as Partial<Record<keyof Prefs, unknown>>
   return { hidden: ids(d.hidden), order: ids(d.order), undo_secs: undoSecs(d.undo_secs), notify: notifyPrefs(d.notify),
     sender_name: senderName(d.sender_name), default_from: one(d.default_from), start: one(d.start), density: d.density === 'compact' ? 'compact' : 'comfortable', tz: zone(d.tz), groups: groups(d.groups),
-    lists_off: ids(d.lists_off), pics_from: senders(d.pics_from), fold_mins: foldMinutes(d.fold_mins) }
+    lists_off: ids(d.lists_off), pics_from: senders(d.pics_from), fold_mins: foldMinutes(d.fold_mins), removed: ids(d.removed) }
 }
 
 /** Save some of this person's settings; anything not named keeps its value. Only this person's own screen changes. */
@@ -87,6 +91,7 @@ export async function setPrefs(who: Me, p: Partial<Record<keyof Prefs, unknown>>
     lists_off: p.lists_off === undefined ? cur.lists_off : ids(p.lists_off),
     pics_from: p.pics_from === undefined ? cur.pics_from : senders(p.pics_from),
     fold_mins: p.fold_mins === undefined ? cur.fold_mins : foldMinutes(p.fold_mins),
+    removed: p.removed === undefined ? cur.removed : ids(p.removed),
   }
   const { error } = await createAdminClient().from('rpmail_prefs').upsert({ profile_id: who.id, data: next, updated_at: new Date().toISOString() }, { onConflict: 'profile_id' })
   if (error) throw new Error('Could not save that.')
@@ -109,8 +114,11 @@ export function dayStartIn(day: string, plus = 0, tz = DEFAULT_TZ): string {
   return new Date(at).toISOString()
 }
 /** The mailboxes that count toward this person's own lists: every mailbox they may open, minus the ones they left out. */
-export const listMailboxes = <T extends { id: string }>(boxes: T[], prefs: Pick<Prefs, 'lists_off'>): T[] =>
-  boxes.filter(b => !prefs.lists_off.includes(b.id))
+export const listMailboxes = <T extends { id: string }>(boxes: T[], prefs: Pick<Prefs, 'lists_off' | 'removed'>): T[] =>
+  boxes.filter(b => !prefs.lists_off.includes(b.id) && !prefs.removed.includes(b.id))
+/** The mailboxes this person keeps in their RPMail: every mailbox they may open, minus the ones they removed. */
+export const shownMailboxes = <T extends { id: string }>(boxes: T[], prefs: Pick<Prefs, 'removed'>): T[] =>
+  boxes.filter(b => !prefs.removed.includes(b.id))
 
 /** Is `at` inside the person's quiet hours, by their own clock? A range may run past midnight (21:00 to 06:00). */
 export function inQuietHours(n: Pick<NotifyPrefs, 'quiet_from' | 'quiet_to'>, at: Date, tz = DEFAULT_TZ): boolean {
