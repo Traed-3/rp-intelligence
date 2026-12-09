@@ -127,3 +127,29 @@ export async function sendInviteEmail({ to, subject, html, text, replyTo }: {
   }
   return { ok: false, error: 'Email service is busy. Try again in a minute.' }
 }
+
+/**
+ * A crew's update (Forms -> Daily Project Update) with its photos attached. Same sender as the documents above; extra
+ * headers ride along so the mailbox reader can tell the update is already on the job. Returns an error string instead
+ * of throwing: the update is saved either way and the form says the email did not go.
+ */
+export async function sendUpdateEmail({ to, subject, body, attachments, replyTo, headers }: {
+  to: string[]; subject: string; body: string; attachments: { filename: string; content: Buffer }[]; replyTo?: string | null; headers?: Record<string, string>
+}): Promise<{ ok: true; id: string | null } | { ok: false; error: string }> {
+  if (!process.env.RESEND_API_KEY) return { ok: false, error: 'Email is not set up (RESEND_API_KEY is missing).' }
+  const resend = new Resend(process.env.RESEND_API_KEY)
+  const from = process.env.RESEND_FROM_EMAIL ?? 'RP Intelligence <alerts@rpintelligence.app>'
+  const reply = replyTo || process.env.RESEND_REPLY_TO || undefined
+  try {
+    const { data, error } = await resend.emails.send({
+      from, to, subject, replyTo: reply, headers,
+      text: body,
+      html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#1a1a1a;font-size:15px;line-height:1.6">${escapeHtml(body).replace(/\n/g, '<br/>')}</div>`,
+      attachments: attachments.map(a => ({ filename: a.filename, content: a.content })),
+    })
+    if (error) return { ok: false, error: error.message }
+    return { ok: true, id: data?.id ?? null }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}

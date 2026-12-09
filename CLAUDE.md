@@ -186,7 +186,7 @@ LOGIN, SETTINGS AND FORMS (Trae, 2026-11-13):
   Hydrostatic Test Report and Spill Bucket & Overfill Tests (/construction/surveys/tests), Pre-Trip Inspection
   (/forms/pre-trip), Accident Report (/forms/accident), Site Surveys (/forms/site-survey), Twist-Lok Survey (/forms/twist-lok), OPW Warranty
   Registration (/forms/opw-warranty), JSA (/forms/jsa),
-  Droptube Installation (/forms/droptube). Open to service_tech + construction_tech
+  Droptube Installation (/forms/droptube), Daily Project Update (/forms/daily-update). Open to service_tech + construction_tech
   (SURVEY_TECH_ROLES) and the construction roles; not mechanics or shop employees. A Construction module block does
   not take Forms away. New forms: add the page, then a tile in app/(app)/forms/page.tsx.
 
@@ -1580,3 +1580,35 @@ everyone is at and who is with who."
   day's number on the Schedule or Calendar, opens the Crew Board for that day. An entry with no initials borrows the Crew
   Dispatch card for that site and day (`entryCrew`).
 - Construction roles only (same guard as the Schedule); techs do not get it.
+
+---
+
+## DAILY PROJECT UPDATE FORM (added 2026-12-09)
+
+Trae, 12/9/26: "add Daily Project Updates to Forms and make sure there is a place for email to econstruction at the end of it."
+Modeled on the updates the crews email to econstruction by hand ("SU-8001 update day 15", the work as the message, photos attached).
+- Route `/forms/daily-update` (Forms tile "Daily Project Update"). `/mobile/daily-update` and the phone's Daily Update square
+  now redirect there, so there is ONE crew form. Who may post is unchanged: `canPostDailyUpdate` (construction write roles +
+  construction techs; a tech only on a job in DAILY_UPDATE_ACTIVE_STAGES). A service tech who opens it is told it is for the crews.
+- Form (components/forms/daily-project-update-form.tsx): 1 job, date worked, "What this update is" (goes in the subject);
+  2 What was done, Return trip needed? (No / Yes, must be answered; Yes needs what it is for); 3 crew + hours (own name
+  pre-filled); 4 photos (up to 12, shrunk in the browser), picture of the ticket, notes; 5 EMAIL: ticked by default,
+  "Email to" starts as `DAILY_UPDATE_EMAIL_TO` (econstruction.rp@gmail.com; updates carry no pricing), editable, more
+  addresses after a comma, and the subject is shown before sending. COMPANY MAIL ONLY (`outsideAddresses`: the Construction
+  Department mailbox, the company domain, or an active login's email; never a naming pattern) and at most `MAX_UPDATE_SENDS` emails per update, both checked on the server.
+- One press runs three kinds of request (app/(app)/forms/daily-update/actions.ts), each small enough for the 1 MB server
+  action limit: `saveProjectUpdate` (the con_daily_updates row + techs), `addUpdateFile` once per photo / ticket (sharp ->
+  JPEG, filed in con_documents against the update), `emailProjectUpdate` (Resend `sendUpdateEmail` in lib/email.ts, photos
+  and ticket attached, reply-to = the person). A failed email never loses the update: the done screen says so in red with
+  "Send the email again". No new table or migration: the extra answers live in `source_refs`
+  {form: 'daily_project_update', about, work, still_to_do, return_needed, subject, subject_key, emailed_to, emailed_at,
+  email_error}; the return trip is also written into work_description so the job's Daily Updates tab shows it.
+- Pure rules: lib/daily-project-update.ts (`updateSubject` = "<site> update <about>", `updateBody`, `parseRecipients`,
+  `attachmentName`); tests/daily-project-update.test.ts.
+- NOT FILED TWICE: the email carries header `X-RP-Daily-Update` and ends "Sent from RP Intelligence, Forms > Daily Project
+  Update (DU-...)"; `syncTechUpdates` in lib/job-email-feed.ts skips a message with either, so the app's own email (or the
+  office's forward of it) landing in econstruction does not become a second update. Keep that last line's wording in step
+  with `FORM_UPDATE_MARK`.
+- The old components/construction/daily-update-form.tsx is still used on the job page's Daily Updates tab (office entry, no email).
+- Not done: it does not move the job's stage (the master schedule is Starsky's); an update cannot be edited after saving;
+  the save / photo / email round trip was not run against the live database before shipping (screens and rules were checked).
