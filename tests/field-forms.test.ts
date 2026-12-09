@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { inches, dimWarnings, showIn } from '@/lib/twistlok'
 import { num, ullageGallons, opwCalc, droptubeWarnings, cutMarks, inFrac, maxShutoffGallons, splitTankLabel } from '@/lib/droptube'
 import { type ChartHit, parseChartTable, inchesAt, chartProblems, cleanPoints, chartNum, siteKey, pickChart, linkedSitesText, outOfOrder } from '@/lib/tank-charts'
-import { chartsFromModel, tableFromModel } from '@/lib/tank-chart-read'
+import { chartsFromModel, tableFromModel, dropTopZeros } from '@/lib/tank-chart-read'
 import { PDFDocument } from 'pdf-lib'
 import { type OpwWarrantyRow, QUESTION_IDS, CHECK_LISTS as OPW_LISTS, cleanAnswers, cleanChecks, cleanTfa, missingForFinish, sectionsUsed, addressLines, opwWarrantyFileName } from '@/lib/opw-warranty'
 import { renderOpwWarrantyPdf, opwUnplaced } from '@/lib/opw-warranty-pdf'
@@ -93,6 +93,10 @@ describe('Tank charts', () => {
     expect(chartProblems({ points: [[1, 10], [2, 8], [120, 12044]], capacity_gallons: 12044, diameter_in: 120 })).toHaveLength(1)
     expect(chartProblems({ points: [[1, 10], [96, 10000]], capacity_gallons: 12044, diameter_in: 120 })).toHaveLength(2)
     expect(chartProblems({ points: [[1, 10], [120, 12044]], capacity_gallons: 12044, diameter_in: 120 })).toEqual([])
+  })
+  it('stops a chart where it prints 0 past the full mark', () => {
+    expect(dropTopZeros([[0, 0], [0.125, 1], [95.75, 6048], [95.875, 0], [96, 0]])).toEqual([[0, 0], [0.125, 1], [95.75, 6048]])
+    expect(dropTopZeros([[0, 0], [1, 5]])).toEqual([[0, 0], [1, 5]])
   })
   it('only trusts chart lines from the reader that are exactly inches,gallons', () => {
     expect(tableFromModel('104.5,11150\n105,11200\nabout 106,11300\n107\n108,11500,extra\n,5')).toEqual([[104.5, 11150], [105, 11200]])

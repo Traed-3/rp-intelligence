@@ -68,13 +68,22 @@ export function tableFromModel(table: unknown): ChartPoint[] {
   return cleanPoints(rows)
 }
 
+/**
+ * Some charts print 0 for the last marks, past where the tank is full (a striker plate: "full at 95.750"). Those lines
+ * are not part of the tank: the chart stops at the last line before the gallons fall to 0.
+ */
+export function dropTopZeros(points: ChartPoint[]): ChartPoint[] {
+  for (let k = 1; k < points.length; k++) if (points[k][1] === 0 && points[k - 1][1] > 0) return points.slice(0, k)
+  return points
+}
+
 /** What came back, checked field by field. The streamed JSON is only trusted after this. */
 export function chartsFromModel(parsed: unknown): ChartRead[] {
   const list = (parsed as { charts?: unknown } | null)?.charts
   if (!Array.isArray(list)) return []
   return list.slice(0, MAX_CHARTS_PER_FILE).map((c): ChartRead => {
     const r = (c ?? {}) as Record<string, unknown>
-    const points = tableFromModel(r.table)
+    const points = dropTopZeros(tableFromModel(r.table))
     const last = points[points.length - 1]
     const page = typeof r.page === 'number' && Number.isInteger(r.page) && r.page > 0 && r.page < 2000 ? r.page : null
     return {
