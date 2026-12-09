@@ -4,6 +4,9 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { requireFieldSurveys } from '@/lib/construction-guard'
 import { type TestRow, type ItemRow, testTitle, stateInfo, overallResult, missingForFinish, ITEM_KINDS, FORMS, METHOD_BY, REASONS, CERT_TYPES, DEFAULT_SEND_TO } from '@/lib/containment-test'
 import { ContainmentItemCard } from '@/components/construction/containment-item-card'
+import { ContainmentJobFields } from '@/components/construction/containment-job-fields'
+import { resolveJobSites, fullAddress } from '@/lib/containment-test-sites'
+import { BRANDS } from '@/lib/service-tickets'
 import { TestSignature, FinishBox } from '@/components/construction/containment-finish'
 import { saveTestHeader, addTestItem, saveTestItem, deleteTestItem, saveSignature, finishTest, reopenTest, deleteTest } from '../actions'
 import { Droplets } from '@/components/icons/solar'
@@ -27,8 +30,11 @@ export default async function ContainmentTestPage({ params }: { params: Promise<
   if (profile.ownOnly && t.created_by !== profile.id) notFound()
   const [{ data: itemRows }, { data: jobs }] = await Promise.all([
     admin.from('con_containment_test_items').select('*').eq('test_id', id).order('sort_order'),
-    admin.from('con_jobs').select('id, site_number, gas_brand').eq('company_id', profile.company_id).neq('stage', 'complete').order('site_number'),
+    admin.from('con_jobs').select('id, site_id, site_number, gas_brand, facility_address').eq('company_id', profile.company_id).neq('stage', 'complete').order('site_number'),
   ])
+  const sites = await resolveJobSites(admin, profile.company_id, jobs ?? [])
+  const jobOptions = (jobs ?? []).map(j => { const r = sites.get(j.id); return { id: j.id, label: `${j.site_number}${j.gas_brand ? ` · ${j.gas_brand}` : ''}`, site_number: j.site_number ?? '', facility_name: r?.facility_name ?? '', address: r?.address ?? '', city: r?.city ?? '', zip: r?.zip ?? '', full_address: r ? fullAddress(r) : '' } })
+  const brands = [...new Set([...BRANDS, ...(jobs ?? []).map(j => j.gas_brand), t.facility_name].filter((b): b is string => !!b && !!b.trim()))]
   const items = (itemRows ?? []) as ItemRow[]
   const locked = t.status !== 'draft'
   const info = stateInfo(t.state)
@@ -53,9 +59,10 @@ export default async function ContainmentTestPage({ params }: { params: Promise<
         <summary className="px-4 py-3 text-sm font-semibold text-gray-800 cursor-pointer">Facility, owner and tester</summary>
         <form action={saveTestHeader.bind(null, id)} className="p-4 pt-0 grid grid-cols-2 sm:grid-cols-3 gap-2">
           <div><label className={lbl}>Form (from the site&apos;s state{t.state !== 'XX' ? `: ${t.state}` : ''})</label><select name="state" defaultValue={t.state === 'MD' ? 'MD' : 'OTHER'} disabled={locked} className={inp}>{FORMS.map(s => <option key={s.value} value={s.value}>{s.label} — {s.agency} form</option>)}</select></div>
-          <div className="sm:col-span-2"><label className={lbl}>Job</label><select name="job_id" defaultValue={t.job_id ?? ''} disabled={locked} className={inp}><option value="">— none —</option>{(jobs ?? []).map(j => <option key={j.id} value={j.id}>{j.site_number}{j.gas_brand ? ` · ${j.gas_brand}` : ''}</option>)}</select></div>
-          <HF t={t} locked={locked} name="site_number" label="Site #" /><HF t={t} locked={locked} name="facility_name" label="Facility name" /><HF t={t} locked={locked} name="facility_id" label={t.state === 'MD' ? 'MDE facility ID #' : 'State facility ID #'} />
-          <HF t={t} locked={locked} name="address" label="Street address" span /><HF t={t} locked={locked} name="city" label="City" /><HF t={t} locked={locked} name="zip" label="Zip" />
+          <ContainmentJobFields split jobs={jobOptions} brands={brands} locked={locked} inp={inp} jobLabel="Job (fills site, facility and address)" emptyLabel="— none —"
+            initial={{ job_id: t.job_id, site_number: t.site_number, facility_name: t.facility_name, address: t.address, city: t.city, zip: t.zip }}>
+            <HF t={t} locked={locked} name="facility_id" label={t.state === 'MD' ? 'MDE facility ID #' : 'State facility ID #'} />
+          </ContainmentJobFields>
           <HF t={t} locked={locked} name="test_date" label="Test date" type="date" />
           {t.state === 'MD' && <><HF t={t} locked={locked} name="weather" label="Weather" ph="Overcast" /><HF t={t} locked={locked} name="temperature" label="Temperature" ph="63 F" /></>}
           {t.state !== 'MD' && <><HF t={t} locked={locked} name="facility_contact" label="Facility contact" /><HF t={t} locked={locked} name="contact_phone" label="Contact phone" /></>}

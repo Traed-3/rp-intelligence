@@ -7,6 +7,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { canEditFieldSurveys, surveyOwnOnly } from '@/lib/field-surveys'
 import { type TestState, type ItemKind, detectState, isBucket, thresholdFor, computeChange, missingForFinish, nextDueFrom, testTitle, itemTitle, overallResult, stateInfo, ITEM_TEXT_FIELDS, HEADER_TEXT_FIELDS, ITEM_KINDS, DEFAULT_SEND_TO, type TestRow } from '@/lib/containment-test'
 import { loadTestBundle, renderTestPdf, testPdfFileName } from '@/lib/containment-test-pdf'
+import { resolveJobSites, fullAddress } from '@/lib/containment-test-sites'
 import { sendDocumentEmail } from '@/lib/email'
 
 const BUCKET = 'construction-docs'
@@ -43,13 +44,16 @@ export async function createTest(formData: FormData): Promise<void> {
   let siteNumber = str(formData.get('site_number')), facilityName = str(formData.get('facility_name')), address = str(formData.get('address'))
   let city: string | null = null, zip: string | null = null, siteState: string | null = null, siteId: string | null = null
   if (jobId) {
-    const { data: j } = await admin.from('con_jobs').select('site_id, site_number, gas_brand, facility_address, con_sites(id, address, city, state, zip, store_brand)').eq('id', jobId).eq('company_id', p.company_id).maybeSingle()
-    if (j) {
-      const site = j.con_sites as unknown as { id: string; address: string | null; city: string | null; state: string | null; zip: string | null; store_brand: string | null } | null
-      siteId = site?.id ?? j.site_id ?? null
-      siteNumber = siteNumber ?? j.site_number; facilityName = facilityName ?? site?.store_brand ?? j.gas_brand ?? null
-      address = address ?? site?.address ?? j.facility_address ?? null
-      city = site?.city ?? null; zip = site?.zip ?? null; siteState = site?.state ?? null
+    const { data: j } = await admin.from('con_jobs').select('id, site_id, site_number, gas_brand, facility_address').eq('id', jobId).eq('company_id', p.company_id).maybeSingle()
+    const r = j ? (await resolveJobSites(admin, p.company_id, [j])).get(j.id) : null
+    if (r) {
+      // The form shows the job's address on one line; when it was left as filled, keep the site's street / city / zip apart.
+      const same = (a: string | null, b: string) => !!a && a.replace(/[\s,]+/g, ' ').trim().toLowerCase() === b.replace(/[\s,]+/g, ' ').trim().toLowerCase()
+      if (same(address, fullAddress(r))) address = null
+      siteId = r.site_id
+      siteNumber = siteNumber ?? r.site_number; facilityName = facilityName ?? r.facility_name
+      if (address) siteState = r.state   // typed a different address: keep it whole, the site's state still helps pick the form
+      else { address = r.address; city = r.city; zip = r.zip; siteState = r.state }
     } else jobId = null   // not this company's job
   } else if (siteNumber) {
     const { data: site } = await admin.from('con_sites').select('id, address, city, state, zip, store_brand').eq('company_id', p.company_id).ilike('site_number', siteNumber).maybeSingle()
