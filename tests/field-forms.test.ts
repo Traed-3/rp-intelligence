@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { inches, dimWarnings, showIn } from '@/lib/twistlok'
 import { num, ullageGallons, opwCalc, droptubeWarnings, cutMarks, inFrac, maxShutoffGallons, splitTankLabel } from '@/lib/droptube'
-import { type ChartHit, parseChartTable, inchesAt, chartProblems, cleanPoints, chartNum, siteKey, pickChart, linkedSitesText } from '@/lib/tank-charts'
+import { type ChartHit, parseChartTable, inchesAt, chartProblems, cleanPoints, chartNum, siteKey, pickChart, linkedSitesText, outOfOrder } from '@/lib/tank-charts'
 import { chartsFromModel, tableFromModel } from '@/lib/tank-chart-read'
 import { PDFDocument } from 'pdf-lib'
 import { type OpwWarrantyRow, QUESTION_IDS, CHECK_LISTS as OPW_LISTS, cleanAnswers, cleanChecks, cleanTfa, missingForFinish, sectionsUsed, addressLines, opwWarrantyFileName } from '@/lib/opw-warranty'
@@ -81,6 +81,13 @@ describe('Tank charts', () => {
     expect(inchesAt(pts, 11260)).toEqual({ inches: 106, gallons: 11310 })
     expect(inchesAt(pts, 13000)).toBeNull()
     expect(inchesAt([], 11200)).toBeNull()
+  })
+  it('never answers with a typo line, and names it', () => {
+    const pts = parseChartTable('25 1200\n26 1260\n27 132\n28 1380\n29 1440\n30 9999\n31 1560\n32 1620').points
+    expect(outOfOrder(pts)).toEqual([[27, 132], [30, 9999]])
+    expect(inchesAt(pts, 140)).toEqual({ inches: 25, gallons: 1200 })
+    expect(inchesAt(pts, 9000)).toBeNull()
+    expect(chartProblems({ points: pts, capacity_gallons: 1620, diameter_in: 32 })[0]).toMatch(/27" = 132 gal, 30" = 9,999 gal/)
   })
   it('flags a table that does not fit the tank', () => {
     expect(chartProblems({ points: [[1, 10], [2, 8], [120, 12044]], capacity_gallons: 12044, diameter_in: 120 })).toHaveLength(1)
