@@ -12,6 +12,9 @@ export const TIME_ZONE = 'America/New_York'
 /** Who may fix, add, approve and delete time. construction_manager is here because the crews answer to him. */
 export const TIME_MANAGER_ROLES: readonly string[] = ['owner', 'manager', 'shop_manager', 'construction_manager', 'construction_superintendent']
 export const isTimeManager = (role: string | null | undefined) => TIME_MANAGER_ROLES.includes(role ?? '')
+/** Who may open the On the Clock board (/time/board): the time managers plus the construction admin (Peggy), who needs to see where the crews are but does not fix or approve time (Trae, 12/9/26). */
+export const CLOCK_BOARD_ROLES: readonly string[] = [...TIME_MANAGER_ROLES, 'construction_admin']
+export const canSeeClockBoard = (role: string | null | undefined) => CLOCK_BOARD_ROLES.includes(role ?? '')
 /** Who may open the payroll report (unchanged). */
 export const PAYROLL_ROLES: readonly string[] = ['owner', 'manager', 'shop_manager']
 

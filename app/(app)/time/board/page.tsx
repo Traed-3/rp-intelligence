@@ -6,8 +6,8 @@ import { PageHeader } from '@/components/ui/page-header'
 import { StatusPill } from '@/components/ui/status-pill'
 import { buttonVariants } from '@/components/ui/button'
 import { AutoRefresh } from '@/components/time/auto-refresh'
-import { addDaysTo, hoursSince, hoursText, isTimeManager, nyDateLabel, nyDay, nyRange, nyTime } from '@/lib/time-clock'
-import { buildBoard, doingOf, homeOf, isMoving, type BoardEntry } from '@/lib/clock-board'
+import { addDaysTo, hoursSince, hoursText, canSeeClockBoard, isTimeManager, nyDateLabel, nyDay, nyRange, nyTime } from '@/lib/time-clock'
+import { baseOf, buildBoard, doingOf, homeOf, isMoving, type BoardEntry } from '@/lib/clock-board'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,7 +32,7 @@ export default async function ClockBoardPage() {
   const { data: { user } } = await supabase.auth.getUser()
   const admin = createAdminClient()
   const { data: profile } = await admin.from('profiles').select('company_id, role').eq('id', user!.id).single()
-  if (!profile || !isTimeManager(profile.role)) redirect('/dashboard')
+  if (!profile || !canSeeClockBoard(profile.role)) redirect('/dashboard')
 
   const now = new Date(), today = nyDay(now)
   const day = nyRange(today, today), lately = nyRange(addDaysTo(today, -14), addDaysTo(today, -1))
@@ -46,7 +46,7 @@ export default async function ClockBoardPage() {
   const rows: BoardEntry[] = ([...(stillOpen ?? []), ...(todays ?? [])] as unknown as Raw[]).map(r => ({
     id: r.id, profile_id: r.profile_id, name: r.profiles?.full_name ?? 'Unknown', clock_in: r.clock_in, clock_out: r.clock_out, total_minutes: r.total_minutes,
     notes: r.notes, store_number: r.store_number, job_site: r.con_jobs?.site_number ?? null, job_id: r.con_job_id, needs_review: r.needs_review,
-    home: homeOf(r.profiles?.role),
+    home: homeOf(r.profiles?.role), base: baseOf(r.profiles?.role),
   }))
   const regulars = new Map<string, string>()
   for (const r of (recent ?? []) as unknown as { profile_id: string; profiles: { full_name: string | null; is_active: boolean | null } | null }[]) {
@@ -63,7 +63,7 @@ export default async function ClockBoardPage() {
         title="On the Clock"
         description={`Who is clocked in right now, where they are, and the last thing they logged. ${nyDateLabel(now)}, as of ${nyTime(now)}; refreshes every minute.`}
         crumbs={[{ label: 'Time Entries', href: '/time' }, { label: 'On the Clock' }]}
-        actions={<Link href="/time/approvals" className={buttonVariants({ variant: 'outline' })}>Fix &amp; Approve</Link>}
+        actions={isTimeManager(profile.role) ? <Link href="/time/approvals" className={buttonVariants({ variant: 'outline' })}>Fix &amp; Approve</Link> : undefined}
       />
 
       <div className="mb-6 grid gap-3 sm:grid-cols-3">

@@ -1307,11 +1307,13 @@ time - maybe thru a manager", plus his own reminder at 7 PM Mon-Fri, plus two we
 
 Trae, 12/8/26: "clock in the techs that are clocked in on their logs ... so we can get an idea of how the software would work
 if they were using it and how we can see whos clocked in and what they are doing", then "wheres my board".
-- `/time/board` (TIME_MANAGER_ROLES; menu: Human Resources -> On the Clock; buttons on /time and /time/approvals). Rules are
+- `/time/board` (`CLOCK_BOARD_ROLES` = the time managers + construction_admin, who may look but not fix or approve: Trae 12/9/26, Peggy; menu: Human Resources -> On the Clock; buttons on /time and /time/approvals). Rules are
   pure in lib/clock-board.ts (tests/clock-board.test.ts): `doingOf` (the newest log line and its time, from `notes`),
   `placeOf`, `isMoving`, `buildBoard`. People on the clock are grouped by site (biggest first), then On the road, Shop,
   No site logged; then Clocked out today; then Not in today (anyone with time in the last 14 days and none today).
   The page re-reads itself every minute (components/time/auto-refresh.tsx).
+  `homeOf(role)`: the construction admin is always under "Construction Office" (her office is in the construction department).
+  `baseOf(role)`: the shop crew is under Shop when their log names no site.
 - Until the crews clock in on the app, the shifts come from the truck logs: `~/rps-timeclock/live.py` on the Mac Studio
   (LaunchAgent com.trae.trucklog-live, 8:00 AM then every 30 min; com.trae.trucklog-live-final 10:45 PM). It opens a
   `source='truck_log'` shift from the day's first log line (`adjustment_note` 'Truck log live clock-in'), keeps `notes` as
