@@ -58,7 +58,7 @@ export const guide: WrittenGuide = {
     ], note: <>Finishing builds the ICON PDF with the photos and files it on the job. The office sends it to ICON: you do not email it yourself.</> },
 
     { id: 'tests', title: 'Hydrostatic and spill bucket tests: start one', steps: [
-      <>Press the <b>Hydrostatic Test Report</b> or the <b>Spill Bucket &amp; Overfill Tests</b> tile. Both open the same page, <b>Sump / UDC / Spill Bucket Tests</b>. You can also get there from Field Surveys with the green <b>Sump / UDC / Spill Bucket Tests</b> button.</>,
+      <>Press the <b>Hydrostatic Test Report</b> or the <b>Spill Bucket &amp; Overfill Tests</b> tile. Both open the same page, <b>Sump - UDC - Spill Bucket Hydro/Vacuum Test Reports</b>. You can also get there from Field Surveys with the green <b>Sump / UDC / Spill Bucket Tests</b> button.</>,
       <>In the <b>New test</b> box, pick the job under <b>Job (fills site, address and state)</b>, or type <b>Site #</b>, <b>Facility name</b> and <b>Address (street, city, ST zip)</b>.</>,
       <>Leave <b>Form</b> on <b>Auto from the site address</b>. A Maryland site prints on the MDE form. Every other state prints on the RPS hydro form.</>,
       <>Pick the <b>First item</b>, such as <b>Spill bucket</b>, <b>Stage I (vapor) bucket</b>, <b>Dispenser sump (UDC)</b> or <b>STP sump</b>, and its <b>Number / product</b>.</>,
