@@ -1,6 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { gmail, pooled, headerMap, b64url, UserError, type GMessage } from './gmail'
-import { mailboxFor, type Me, type Mailbox } from './access'
+import { mailboxFor, mayDelete, Forbidden, type Me, type Mailbox } from './access'
+import { logActivity } from './activity'
 import { walkParts, bodyText } from './sync'
 import { decodeWords, parseAddrs } from './parse'
 import { cleanRich, hasFormatting, textToHtml, pictureSrc } from './rich'
@@ -39,6 +40,37 @@ async function scheduledFor(who: Me, mailboxId: string, ids: string[]): Promise<
   if (!ids.length) return new Map()
   const { data } = await createAdminClient().from('rpmail_scheduled').select('draft_id, send_at').eq('profile_id', who.id).eq('mailbox_id', mailboxId).eq('status', 'waiting').in('draft_id', ids)
   return new Map((data ?? []).map(r => [r.draft_id as string, Date.parse(r.send_at as string)]))
+}
+
+const MSG_ID = /^[0-9a-f]{10,24}$/
+
+/**
+ * Delete a draft (Trae, 12/9/26: right-click a draft in Drafts, Delete). Its message goes to Trash, where Gmail (or Proton)
+ * keeps it 30 days: never a delete for good. A scheduled send of it is cancelled, since there is nothing left to send.
+ * Gives back the message's id, so Undo can bring the draft back. In a shared mailbox it needs the right to delete there.
+ */
+export async function draftTrash(who: Me, p: Record<string, unknown>) {
+  const box = await mailboxFor(who, p.mailbox)
+  if (!mayDelete(box)) throw new Forbidden(`You can read ${box.name} but not delete from it. An owner can change that in Settings, RPMail.`)
+  const id = draftId(p.draft)
+  const d = await gmail<GDraft>(box.id, 'drafts/' + id, { params: { format: 'metadata', metadataHeaders: ['Subject'] } }).catch(() => null)
+  const msg = d?.message?.id
+  if (!msg || !MSG_ID.test(msg)) throw new UserError('That draft is no longer there. It may have been sent or deleted somewhere else.')
+  await gmail(box.id, `messages/${msg}/trash`, { method: 'POST' })
+  await createAdminClient().from('rpmail_scheduled').update({ status: 'cancelled', error: 'The draft was deleted before the time came.' })
+    .eq('mailbox_id', box.id).eq('draft_id', id).eq('status', 'waiting')
+  await logActivity(who, 'trash', { box, detail: 'Draft: ' + decodeWords(headerMap(d?.message?.payload)['subject'] ?? '').slice(0, 150) })
+  return { message: msg }
+}
+
+/** Undo for draftTrash: the draft's message comes out of Trash and is a draft again. */
+export async function draftUntrash(who: Me, p: Record<string, unknown>) {
+  const box = await mailboxFor(who, p.mailbox)
+  if (!mayDelete(box)) throw new Forbidden(`You can read ${box.name} but not delete from it.`)
+  const msg = String(p.message ?? '')
+  if (!MSG_ID.test(msg)) throw new UserError('No such draft.')
+  await gmail(box.id, `messages/${msg}/untrash`, { method: 'POST' })
+  return { ok: true }
 }
 
 export async function getDraft(box: Mailbox, id: string): Promise<GMessage> {

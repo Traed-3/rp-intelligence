@@ -284,7 +284,8 @@ export class FakeGmail {
       this.fresh.set(account, [])
       return ok({ history: ids.length ? [{ messages: ids.map(id => ({ id })) }] : [], historyId: '100' })
     }
-    if (path === 'drafts' && method === 'GET') return ok({ drafts: (this.drafts.get(account) ?? []).map(d => ({ id: d.id, message: { id: d.msg, threadId: list.find(x => x.id === d.msg)?.threadId } })) })
+    // Like Gmail: a draft whose message is in Trash is not listed (includeSpamTrash is off).
+    if (path === 'drafts' && method === 'GET') return ok({ drafts: (this.drafts.get(account) ?? []).filter(d => !list.find(x => x.id === d.msg)?.labelIds.includes('TRASH')).map(d => ({ id: d.id, message: { id: d.msg, threadId: list.find(x => x.id === d.msg)?.threadId } })) })
     if ((m = path.match(/^drafts\/(r[0-9a-f]+)$/))) {
       const all = this.drafts.get(account) ?? [], d = all.find(x => x.id === m![1])
       const x = d && list.find(y => y.id === d.msg)

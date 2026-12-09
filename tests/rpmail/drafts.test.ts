@@ -3,7 +3,7 @@ import { world, addPerson, addBox, type Person } from './fakes'
 import { requireMe, mailboxFor, type Me } from '@/lib/rpmail/access'
 import { syncMailbox } from '@/lib/rpmail/sync'
 import { sendMail } from '@/lib/rpmail/mail-ops'
-import { draftList, draftOpen } from '@/lib/rpmail/drafts'
+import { draftList, draftOpen, draftTrash, draftUntrash } from '@/lib/rpmail/drafts'
 
 // Drafts saved to Gmail Drafts, opened again in RPMail to finish. A reopened draft is updated or sent in place, so
 // Gmail never ends up with a second copy, and it keeps the conversation and files it had.
@@ -63,6 +63,33 @@ describe('listing and opening drafts', () => {
     await expect(draftList(me, { mailbox: bobBox })).rejects.toThrow()
     await expect(draftOpen(me, { mailbox: box, draft: theirs.id })).rejects.toThrow(/no longer in Gmail/)
     await expect(draftOpen(me, { mailbox: box, draft: '../x' })).rejects.toThrow(/No such draft/)
+  })
+})
+
+describe('deleting a draft (right-click in Drafts, Trae 12/9/26)', () => {
+  it('moves the draft to Trash, never for good, cancels its scheduled send, and Undo brings it back', async () => {
+    const d = world.gmail.addDraft('ann@gmail.com', { to: 'pat@vendor.com', subject: 'Not needed', body: 'x' })
+    world.db.t('rpmail_scheduled').push({ id: 's1', profile_id: ann.id, mailbox_id: box, draft_id: d.id, status: 'waiting', send_at: new Date(Date.now() + 3_600_000).toISOString() })
+    const r = await draftTrash(me, { mailbox: box, draft: d.id })
+    expect((await draftList(me, { mailbox: box })).drafts.map(x => x.id)).not.toContain(d.id)         // gone from Drafts
+    expect(world.gmail.get('ann@gmail.com', r.message)!.labelIds).toContain('TRASH')                    // in Trash, still there
+    expect(world.db.t('rpmail_scheduled')[0].status).toBe('cancelled')                                  // nothing left to send
+    expect(world.db.t('rpmail_activity').some(a => a.kind === 'trash' && String(a.detail).includes('Not needed'))).toBe(true)
+    await draftUntrash(me, { mailbox: box, message: r.message })
+    expect((await draftList(me, { mailbox: box })).drafts.map(x => x.id)).toContain(d.id)             // Undo: a draft again
+  })
+
+  it('needs the right to delete in a shared mailbox, and never touches a mailbox the person does not have', async () => {
+    const b = world.gmail.addDraft('bob@gmail.com', { to: 'pat@vendor.com', subject: 'Bob draft', body: 'x' })
+    await expect(draftTrash(me, { mailbox: bobBox, draft: b.id })).rejects.toThrow()                      // Ann does not have Bob's mailbox
+    await expect(draftTrash(me, { mailbox: box, draft: 'rnosuchdraft' })).rejects.toThrow(/no longer there/)
+    // Bob, a manager, reads the office mailbox but was not given the right to delete there.
+    world.db.t('rpmail_access').push({ mailbox_id: shared, profile_id: bob.id, granted_by: ann.id, can_send: true, can_delete: false })
+    const d = world.gmail.addDraft('office@gmail.com', { to: 'pat@vendor.com', subject: 'Office draft', body: 'x' })
+    world.user = bob.id
+    const asBob = await requireMe()
+    await expect(draftTrash(asBob, { mailbox: shared, draft: d.id })).rejects.toThrow(/not delete/)
+    expect((await draftList(asBob, { mailbox: shared })).drafts.map(x => x.id)).toContain(d.id)
   })
 })
 

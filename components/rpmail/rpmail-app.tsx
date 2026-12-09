@@ -151,6 +151,7 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
   const [err, setErr] = useState(connectError ?? '')
   const [menu, setMenu] = useState<{ x: number; y: number; item: Item } | null>(null)
   const [boxMenu, setBoxMenu] = useState<{ x: number; y: number; box: BoxInfo } | null>(null)
+  const [draftMenu, setDraftMenu] = useState<{ x: number; y: number; item: Item } | null>(null)   // right-click on a line in Drafts
   const [help, setHelp] = useState(false)
   const [ask, asking] = useAsk()
   const [notifyOpen, setNotifyOpen] = useState(false)
@@ -624,7 +625,7 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
 
   // Keyboard shortcuts (press ? for the list). Off while typing in a box or writing a message.
   const keyState = useRef({ list: null as Item[] | null, sel, msg, compose: false, view, boxes, def: '', menus: false, pops: 0 })
-  useEffect(() => { keyState.current = { list, sel, msg, compose: !!compose, view, boxes, def: st?.prefs?.default_from ?? '', menus: !!(menu || boxMenu || help || notifyOpen || organize), pops: pops.length } })
+  useEffect(() => { keyState.current = { list, sel, msg, compose: !!compose, view, boxes, def: st?.prefs?.default_from ?? '', menus: !!(menu || boxMenu || draftMenu || help || notifyOpen || organize), pops: pops.length } })
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null
@@ -633,7 +634,7 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
         const k = keyState.current
         // Esc closes a menu first; with none open, it closes the message box on top (never behind a message being written).
         if (!k.menus && k.pops && !k.compose && !document.querySelector('[role=alertdialog]')) setPops(ps => { const top = Math.max(...ps.map(p => p.z)); return ps.filter(p => p.z !== top) })
-        setMenu(null); setBoxMenu(null); setHelp(false); setNotifyOpen(false); setOrganize(null); return
+        setMenu(null); setBoxMenu(null); setDraftMenu(null); setHelp(false); setNotifyOpen(false); setOrganize(null); return
       }
       if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return
       if (document.querySelector('[role=alertdialog]')) return   // an "are you sure?" box is open: no shortcut acts behind it
@@ -696,8 +697,22 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
     onPop: (it: Item) => openPop(quick(it) ?? it),
     onMenu: (e: React.MouseEvent, it: Item) => { e.preventDefault(); setBoxMenu(null); setMenu({ x: e.clientX, y: e.clientY, item: it }) } }
   const actions: Actions = { fileTo, markRead, markDone, plateAdd, star: toggleStar, label: applyLabel, block: blockFrom, snooze, reply: (m, all, fwd) => setCompose({ mode: fwd ? 'forward' : 'reply', mailbox: m.mailbox_id, id: m.id, all }) }
-  // In the Drafts list a line opens the draft to finish it; there is no menu or star (a draft is not a received message).
-  const draftRows = { onOpen: (it: Item) => setCompose({ mode: 'draft', mailbox: it.mailbox_id, draft: it.id }), onMenu: (e: React.MouseEvent) => e.preventDefault() }
+  // In the Drafts list a line opens the draft to finish it. Right-click gives its own small menu: open it, or delete it
+  // (Trae, 12/9/26). There is no star (a draft is not a received message).
+  const draftRows = { onOpen: (it: Item) => setCompose({ mode: 'draft', mailbox: it.mailbox_id, draft: it.id }),
+    onMenu: (e: React.MouseEvent, it: Item) => { e.preventDefault(); setMenu(null); setBoxMenu(null); setDraftMenu({ x: e.clientX, y: e.clientY, item: it }) } }
+  // Delete a draft: it leaves the list at once and goes to Trash (kept 30 days, never deleted for good); Undo brings it back.
+  const trashDraft = (it: Item) => void act(async () => {
+    setList(l => l ? { ...l, items: l.items.filter(x => !(x.mailbox_id === it.mailbox_id && x.id === it.id)) } : l)
+    say('Moving the draft to Trash...')
+    let r: { message: string }
+    try { r = await api<{ message: string }>('draft_trash', { mailbox: it.mailbox_id, draft: it.id }) }
+    catch (e) { void loadList(); throw e }                   // it did not move: the list shows it again
+    void loadList()
+    say('Draft moved to Trash (it is kept there 30 days).', () => void act(async () => {
+      await api('draft_untrash', { mailbox: it.mailbox_id, message: r.message }); await loadList(); say('The draft is back in Drafts.')
+    }))
+  })
 
   const newMessage = () => setCompose({ mode: 'new', mailbox: cur?.connected && cur.can_send ? cur.id : boxes.find(b => b.id === st.prefs?.default_from && b.connected && b.can_send)?.id ?? boxes.find(b => b.connected && b.can_send)?.id ?? '' })
   const canWrite = boxes.some(b => b.connected && b.can_send)
@@ -705,7 +720,7 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
   const endSearch = () => { searchRun.current = ''; setFound(null) }
   const goDash = () => { setView({ kind: 'dash' }); setSel(null); setMsg(null); endSearch() }
   const pickFolder = (id: string, f: Partial<Filter>) => { setFilter({ view: 'inbox', q: '', unread: false, att: false, ...f }); setView({ kind: 'box', id }); setSel(null); setMsg(null); endSearch() }
-  const closeMenus = () => { if (menu) setMenu(null); if (boxMenu) setBoxMenu(null) }
+  const closeMenus = () => { if (menu) setMenu(null); if (boxMenu) setBoxMenu(null); if (draftMenu) setDraftMenu(null) }
   const ownWindow = () => { if (!openMailWindow()) say('Your browser stopped the new window. Allow pop-ups for rpintelligence.app, then press it again.') }
   // Every mailbox, each searched with Gmail's own search. What Gmail found that RPMail did not hold yet comes in over a
   // few rounds; the list fills in as it does.
@@ -826,6 +841,12 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
             <MenuBtn onClick={() => void fileTo(menu.item, 'Trash')}>Delete</MenuBtn>
           </>}
           {!menu.item.sent && labelSet?.box === menu.item.mailbox_id && labelSet.can_edit && <MenuBtn onClick={() => void blockFrom(menu.item)}>Block this sender</MenuBtn>}
+        </div>
+      )}
+      {draftMenu && (
+        <div className="fixed z-50 rp-card py-1 text-sm shadow-lg" style={{ left: Math.min(draftMenu.x, window.innerWidth - 190), top: Math.min(draftMenu.y, window.innerHeight - 120) }}>
+          <MenuBtn onClick={() => draftRows.onOpen(draftMenu.item)}>Open to finish</MenuBtn>
+          {boxes.find(b => b.id === draftMenu.item.mailbox_id)?.can_delete !== false && <MenuBtn onClick={() => trashDraft(draftMenu.item)}>Delete</MenuBtn>}
         </div>
       )}
       {boxMenu && (() => { const b = boxMenu.box, i = boxes.findIndex(x => x.id === b.id); return (
