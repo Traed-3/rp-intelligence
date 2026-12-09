@@ -1108,7 +1108,7 @@ the shop. Trae, 11/24/26: "I want it to encompass the entire app."
 - RULE: RP Assist may only look into a part of the app the person could open as a page. `lib/assistant/access.ts`
   `canUseArea(who, area)` copies each page's own check (roleMayVisit, module blocks from profile_module_blocks,
   canReadConstruction, BILLING_READ_ROLES, canReadCompliance + the DQF access list). Areas: assets, tickets, shop,
-  construction, sites, service, billing, inventory, compliance, expenses, calendar, plate, time, payroll, mail. Techs / mechanics / shop never
+  construction, sites, service, billing, inventory, compliance, expenses, calendar, plate, time, payroll, mail, hydro_tests. Techs / mechanics / shop never
   get billing, compliance or expenses, and never see sell prices or markups (`canSeeSellPrices`).
 - Tools live in lib/assistant/tools/*.ts (maintenance, construction, service, office, everyday), one `ToolDef` each with
   its `area`. `lib/assistant/registry.ts`: `toolsFor(ctx)` hands the model ONLY the person's tools, and `runTool` checks
@@ -1198,6 +1198,20 @@ the shop. Trae, 11/24/26: "I want it to encompass the entire app."
     (`MAIL_EVENT`, handled in rpmail-app.tsx, nothing reloads); otherwise /rpmail?compose=<mailbox> or
     /rpmail?open=<mailbox>.<message>.
   - Tests: tests/assistant/actions.test.ts. A new tool that should DO something for the person: return a card, never act.
+- HYDRO TEST REPORTS (Trae, 12/9/26: "I want the RP Assist to be able to fill out a hydro test report and if it doesn't have
+  all the info I would like it to ask for the info it needs"). Area `hydro_tests` = exactly the test page's guard
+  (`canUseFieldSurveys` + roleMayVisit '/construction/surveys/tests'; Forms, so a Construction block does not remove it).
+  tools/hydro.ts: `hydro_test_lookup` (reads only: site, address, state / which form, the site's open job (two open = it
+  asks which), tester + phone, cert # and equipment from that tester's earlier tests (an MDE cert # only from a Maryland
+  test), facility ID / owner / contact from the site's last finished test, the sumps and buckets seen there before (last
+  test, else the latest Site Survey + ICON survey: structure only, never old readings), drafts already started there) and
+  `save_hydro_test` (writes; needs `canEditFieldSurveys`, as the page's actions; preview, then confirm:true; creates or
+  updates a DRAFT and its items, matching items by kind + number). Pure rules in lib/assistant/hydro-test.ts: "needed" =
+  `missingForFinish` less the signature, so it asks for exactly what Finish would refuse; `form_asks` = blank boxes the
+  state's form prints (MD = MDE form, every other state = RPS hydro form). IT NEVER SIGNS, FINISHES OR EMAILS: it puts an
+  Open card under the answer and the person signs and presses Finish on the test page. Own-only follows the page:
+  `surveyOwnOnly` (field_surveyor only; construction techs see every test there, as on the page). A finished test must be
+  reopened on the page first. Tests: tests/assistant/hydro-test.test.ts.
 - Still to do (plan agreed 11/24/26): (2) more changes with the same preview/confirm rule — add a My Plate to-do (own, or
   for someone when canAssignPlate), add a note to a job, post a daily update; never the master schedule or service-call
   status. (3) Answers that type out as they come (streaming), voice input on the phone.

@@ -13,6 +13,7 @@ import { canReadConstruction } from '@/lib/construction'
 import { BILLING_READ_ROLES } from '@/lib/billing'
 import { canReadCompliance } from '@/lib/compliance'
 import { PAYROLL_ROLES } from '@/lib/time-clock'
+import { canUseFieldSurveys } from '@/lib/field-surveys'
 
 export type AssistantWho = {
   userId: string
@@ -42,6 +43,7 @@ export type AssistantArea =
   | 'time'          // Time Entries: the person's OWN hours
   | 'payroll'       // Reports → Payroll: everyone's hours
   | 'mail'          // RPMail: write a message for the person to send
+  | 'hydro_tests'   // Forms → Hydrostatic Test Report (sump / UDC / spill bucket tests)
 
 const blocked = (who: AssistantWho, module: string) => who.blockedModules.includes(module)
 
@@ -85,6 +87,11 @@ export function canUseArea(who: AssistantWho, area: AssistantArea): boolean {
       return PAYROLL_ROLES.includes(role) && roleMayVisit(role, '/reports/payroll') && !blocked(who, 'reports_payroll')
     case 'mail':
       return who.mail === true && roleMayVisit(role, '/rpmail')
+    case 'hydro_tests':
+      // Same as the test pages: requireFieldSurveys (canUseFieldSurveys) behind the role lockdown. Forms is its own
+      // section, so a Construction module block does not take it away (lib/modules.ts moduleForPath). Filling one in
+      // also needs canEditFieldSurveys, checked on the tool (tools/hydro.ts), exactly like the page's actions.
+      return canUseFieldSurveys(gate) && roleMayVisit(role, '/construction/surveys/tests')
   }
 }
 
@@ -101,7 +108,7 @@ export const canAssignOthers = (who: AssistantWho) => canAssignPlate(who.role)
 export const TICKET_WRITE_ROLES: readonly string[] = ['owner', 'manager', 'shop_manager']
 export const canWriteTickets = (who: AssistantWho) => TICKET_WRITE_ROLES.includes(who.role) && canUseArea(who, 'tickets')
 
-export const ALL_AREAS: AssistantArea[] = ['assets', 'tickets', 'shop', 'construction', 'sites', 'service', 'billing', 'inventory', 'compliance', 'expenses', 'calendar', 'plate', 'time', 'payroll', 'mail']
+export const ALL_AREAS: AssistantArea[] = ['assets', 'tickets', 'shop', 'construction', 'sites', 'service', 'billing', 'inventory', 'compliance', 'expenses', 'calendar', 'plate', 'time', 'payroll', 'mail', 'hydro_tests']
 
 export function areasFor(who: AssistantWho): AssistantArea[] {
   return ALL_AREAS.filter(a => canUseArea(who, a))

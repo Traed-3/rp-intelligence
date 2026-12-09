@@ -6,6 +6,8 @@ import { safeAppPath } from '@/lib/assistant/links'
 import { assistantSuggestions } from '@/lib/assistant/suggestions'
 import { appGuide } from '@/lib/assistant/knowledge'
 import type { AssistantCtx } from '@/lib/assistant/types'
+import { canUseFieldSurveys, canEditFieldSurveys } from '@/lib/field-surveys'
+import { moduleForPath } from '@/lib/modules'
 
 // RP Assist may only look into a part of the app the person could open as a page. These tests pin that down
 // for every role in Settings → Users, so a change to the role rules can never quietly open a back door here.
@@ -27,6 +29,7 @@ const AREA_PAGE: Record<AssistantArea, string> = {
   assets: '/assets', tickets: '/tickets', shop: '/shop', construction: '/construction', sites: '/construction/sites',
   service: '/service', billing: '/billing', inventory: '/inventory/parts', compliance: '/compliance',
   expenses: '/expenses', calendar: '/calendar', plate: '/my', time: '/time', payroll: '/reports/payroll', mail: '/rpmail',
+  hydro_tests: '/construction/surveys/tests',
 }
 
 describe('RP Assist areas follow the page rules', () => {
@@ -103,6 +106,18 @@ describe('RP Assist areas follow the page rules', () => {
     }
   })
 
+  it('hydro test reports follow the test pages exactly', () => {
+    for (const role of [...ROLES, 'field_surveyor', 'estimator']) {
+      const page = canUseFieldSurveys({ id: 'x', role }) && roleMayVisit(role, '/construction/surveys/tests')
+      expect(canUseArea(who(role), 'hydro_tests'), role).toBe(page)
+    }
+    for (const role of ['service_tech', 'construction_tech', 'construction_manager', 'owner']) expect(canUseArea(who(role), 'hydro_tests'), role).toBe(true)
+    for (const role of ['mechanic', 'shop_employee', 'office_staff', 'parts_manager', 'shop_manager']) expect(canUseArea(who(role), 'hydro_tests'), role).toBe(false)
+    // Forms is its own section: a Construction block does not take the test pages away, so it does not take this away.
+    expect(moduleForPath('/construction/surveys/tests')).toBeNull()
+    expect(canUseArea(who('construction_tech', { blockedModules: ['construction'] }), 'hydro_tests')).toBe(true)
+  })
+
   it('a module block in Settings → Users takes the area away', () => {
     const blocks: [string, AssistantArea][] = [['construction', 'construction'], ['service_dispatch', 'service'], ['billing', 'billing'],
       ['inventory', 'inventory'], ['compliance', 'compliance'], ['maintenance', 'assets'], ['tickets', 'tickets'], ['shop', 'shop'],
@@ -132,11 +147,20 @@ describe('RP Assist tools', () => {
     }
   })
 
-  it('changes are only offered to owners, managers and shop managers', () => {
+  it('ticket changes are only offered to owners, managers and shop managers', () => {
     for (const role of ROLES) {
-      const writes = toolsFor(ctxFor(who(role))).filter(t => t.writes).map(t => t.name)
+      const writes = toolsFor(ctxFor(who(role))).filter(t => t.writes && t.area !== 'hydro_tests').map(t => t.name)
       if (['owner', 'manager', 'shop_manager'].includes(role)) expect(writes.length, role).toBeGreaterThan(0)
       else expect(writes, role).toEqual([])
+    }
+  })
+
+  it('a hydro test draft is only offered to people the test page lets fill one in', () => {
+    for (const role of [...ROLES, 'field_surveyor', 'estimator']) {
+      const names = toolsFor(ctxFor(who(role))).map(t => t.name)
+      const page = canUseFieldSurveys({ id: 'x', role }) && roleMayVisit(role, '/construction/surveys/tests')
+      expect(names.includes('hydro_test_lookup'), `${role} lookup`).toBe(page)
+      expect(names.includes('save_hydro_test'), `${role} save`).toBe(page && canEditFieldSurveys({ id: 'x', role }))
     }
   })
 
@@ -147,6 +171,10 @@ describe('RP Assist tools', () => {
       expect(answer, name).toMatch(/^Not allowed/)
     }
     expect(await runTool('no_such_tool', {}, tech)).toMatch(/^Unknown tool/)
+    for (const role of ['mechanic', 'shop_employee', 'office_staff'])
+      for (const name of ['hydro_test_lookup', 'save_hydro_test']) expect(await runTool(name, { site: '32311' }, ctxFor(who(role))), `${role} ${name}`).toMatch(/^Not allowed/)
+    // A viewer may look at tests (the page opens for them) but not fill one in (the page's actions refuse them).
+    expect(await runTool('save_hydro_test', { site: '32311', confirm: true }, ctxFor(who('viewer')))).toMatch(/^Not allowed/)
   })
 
   it('suggestions and the app guide only mention what the person can open', () => {
