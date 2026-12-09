@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Form saves that carry a photo: the default is 1 MB a request, and a phone photo the browser could not shrink is
+  // bigger than that ("Unexpected end of form", 12/9/26). Vercel itself stops a request at 4.5 MB.
+  experimental: { serverActions: { bodySizeLimit: '4mb' } },
   async redirects() {
     // Quotes and invoices moved from the Construction module to the shared Billing module.
     return [
