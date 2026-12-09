@@ -71,6 +71,19 @@ export function RpmailSettings() {
 
       <ListBoxes boxes={st.boxes} off={p.lists_off ?? []} save={(next, msg) => save({ lists_off: next }, msg)} />
 
+      {(st.removed ?? []).length > 0 && (
+        <Card title="Removed mailboxes" hint="You took these out of your RPMail (right-click a mailbox, Remove from my RPMail). They are not in your menu, dashboard, lists, search or notifications. Nothing in them was deleted, and you still have them: Put back brings one back.">
+          <ul className="divide-y divide-hairline rounded-md border border-border">
+            {(st.removed ?? []).map(b => (
+              <li key={b.id} className="flex items-center gap-2 px-3 py-2">
+                <span className="min-w-0 flex-1 truncate"><span className="font-medium text-foreground">{b.name}</span> <span className="text-muted-foreground">{b.address}</span></span>
+                <button className={btn('outline', 'xs')} onClick={() => void save({ removed: (p.removed ?? []).filter(x => x !== b.id) }, `${b.name} is back in your RPMail.`).then(load)}>Put back</button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       <PicsFrom list={p.pics_from ?? []} save={(next, msg) => save({ pics_from: next }, msg)} />
 
       <Card title="Sending">

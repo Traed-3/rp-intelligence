@@ -4,7 +4,7 @@ import { myMailboxes, mailboxFor, personalAddress, ensurePersonalMailbox, isMail
 import { LIST_COLS, toItem, getSignature, type Item } from './mail-ops'
 import { subjectKey, AUTO_RE } from './parse'
 import { getPrefs } from './extras'
-import { listMailboxes } from './prefs'
+import { listMailboxes, shownMailboxes } from './prefs'
 
 // RPMail: what the Dashboard shows. Everything is worked out from the index rows of the mailboxes this one person
 // may open, plus their own My Plate rows. Nobody else's mailbox or plate is ever read here.
@@ -62,9 +62,13 @@ export async function state(who: Me) {
   if (who.enabled && !note && !personalAddress(who) && !boxes.length) note = isMailAdmin(who.role)
     ? 'Your login is not a Gmail address, so you have no mailbox of your own here yet. To add one, set your Gmail address under your name in Settings, RPMail, or give yourself a shared mailbox there.'
     : 'Your login is not a Gmail address, so RPMail does not know which mailbox is yours. Ask an owner to set your Gmail address in Settings, RPMail.'
+  const prefs = await getPrefs(who)
+  const shown = shownMailboxes(boxes, prefs)
   return {
     enabled: who.enabled, name: who.name, role: who.role, googleReady: !!googleClient(), personalAddress: personalAddress(who), loginEmail: who.email,
-    boxes: who.enabled ? await boxInfos(who, boxes) : [], note, prefs: await getPrefs(who),
+    boxes: who.enabled ? await boxInfos(who, shown) : [], note, prefs,
+    // The mailboxes the person removed from their RPMail, so Settings can offer to put them back.
+    removed: boxes.filter(b => prefs.removed.includes(b.id)).map(b => ({ id: b.id, name: b.name, address: b.address })),
     // Which version of the site answered. A page that stays open (the mail window never reloads) compares it with the
     // one it started on, and offers a reload when RP Intelligence has been updated since.
     version: process.env.VERCEL_DEPLOYMENT_ID ?? process.env.VERCEL_GIT_COMMIT_SHA ?? '',
@@ -293,7 +297,7 @@ export async function overview(who: Me) {
   const counted = listMailboxes(boxes, prefs)
   const admin = createAdminClient()
   const [infos, needsRes, foryou, plate, movesRes, summary] = await Promise.all([
-    boxInfos(who, boxes),
+    boxInfos(who, shownMailboxes(boxes, prefs)),   // a mailbox the person removed from their RPMail has no tile and no menu entry
     admin.rpc('rpmail_needs', { p_profile: who.id, p_mailbox: null, p_limit: 120 }),
     forYou(who, counted, done),
     plateList(who, counted),

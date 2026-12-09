@@ -984,6 +984,10 @@ is never changed from here). PER USER, NEVER PER ROLE.
   never while the pointer is on the menu (`useAutoFold` in components/use-auto-fold.ts). RPMail Settings -> How RPMail looks.
   The main RP Intelligence menu has the same for its lists (Construction, Human Resources ...): `profiles.ui_prefs.navFold`,
   set on Settings -> Personalize -> Menu lists (`saveNavFold`; a layout save or reset keeps it, like textSize).
+  REMOVE FROM MY RPMAIL (Trae, 12/9/26): right-click a mailbox (menu or tile) -> "Remove from my RPMail…" (confirm, Undo).
+  `prefs.removed` (mailbox ids): left out of state/overview `boxes` (`shownMailboxes`), lists (`listMailboxes`), Search every
+  mailbox and new-mail notices. Access is NOT changed (`mailboxFor` still allows it); state returns `removed` for RPMail
+  Settings -> Removed mailboxes -> Put back. Deleting a shared mailbox for everyone stays an owner job in Settings -> RPMail.
   Opening a message marks its conversation read (12/4/26); one click shows it right of the list (container query,
   `@min-[520px]:`), double-click opens it in its own floating box (`PopBox`).
   Formatting (2026-11-23): the message box is components/rpmail/rich-editor.tsx (a contenteditable div driven by the browser's own editing

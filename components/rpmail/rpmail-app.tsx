@@ -30,7 +30,7 @@ import { setMailOpen, readOpenParam, MAIL_EVENT, type MailAsk } from '@/lib/assi
 
 export type Notify = { on: boolean; what: 'needs' | 'people' | 'all'; quiet_from: string; quiet_to: string; off: string[] }
 export type Group = { name: string; addrs: string[] }
-export type Prefs = { hidden: string[]; order: string[]; undo_secs?: number; notify?: Notify; sender_name?: string; default_from?: string; start?: string; density?: 'comfortable' | 'compact'; tz?: string; groups?: Group[]; lists_off?: string[]; pics_from?: string[]; fold_mins?: number }
+export type Prefs = { hidden: string[]; order: string[]; undo_secs?: number; notify?: Notify; sender_name?: string; default_from?: string; start?: string; density?: 'comfortable' | 'compact'; tz?: string; groups?: Group[]; lists_off?: string[]; pics_from?: string[]; fold_mins?: number; removed?: string[] }
 /** Lists drawn tighter (one line less per message) when the person chose Compact in Settings. */
 const Compact = createContext(false)
 /** Senders whose pictures from the internet always show for this person (Settings, or "Always show pictures from" under
@@ -39,7 +39,9 @@ const Pics = createContext<{ on: (addr: string) => boolean; set: (addr: string, 
 /** True inside the mail window (/mail): sign-ins come back to it, and links to the rest of RP Intelligence open in the main window. */
 const Win = createContext(false)
 const connectHref = (id: string, win: boolean) => `/api/rpmail/connect?mailbox=${id}${win ? '&back=mail' : ''}`
-export type State = { prefs?: Prefs; enabled: boolean; name: string; role: string; googleReady: boolean; personalAddress: string | null; loginEmail: string; boxes: BoxInfo[]; note: string | null; version?: string }
+export type State = { prefs?: Prefs; enabled: boolean; name: string; role: string; googleReady: boolean; personalAddress: string | null; loginEmail: string; boxes: BoxInfo[]; note: string | null; version?: string
+  /** Mailboxes the person removed from their RPMail (right-click, Remove from my RPMail): RPMail Settings puts them back. */
+  removed?: { id: string; name: string; address: string }[] }
 type PlateItem = { id: string; title: string; detail: string; kind: string; site_number: string | null; priority: number; due_date: string | null; status: string; waiting_on: string | null; mail: Item | null; mail_n: number }
 type SumItem = { mailbox_id: string; id: string; date: number; from_name: string; subject: string; site: string | null; po: string | null; snippet: string; why?: string; unread?: boolean }
 type Summary = { day: string; created: number; data: { since: number; boxes: { id: string; name: string; received: number; items: SumItem[]; more: number }[]; needs: SumItem[]; stale: SumItem[]; permits: SumItem[]; pos: SumItem[]; deadlines: SumItem[] } }
@@ -554,7 +556,8 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
 
   // Mailboxes in the order this person chose (ones they have not placed keep their usual spot at the end).
   const boxes = useMemo(() => {
-    const order = st?.prefs?.order ?? [], all = st?.boxes ?? []
+    // A mailbox the person removed from their RPMail leaves the screen at once (the server leaves it out from then on).
+    const order = st?.prefs?.order ?? [], gone = st?.prefs?.removed ?? [], all = (st?.boxes ?? []).filter(b => !gone.includes(b.id))
     const at = (id: string) => { const i = order.indexOf(id); return i < 0 ? 999 : i }
     return all.map((b, i) => ({ b, i })).sort((x, y) => at(x.b.id) - at(y.b.id) || x.i - y.i).map(x => x.b)
   }, [st])
@@ -603,6 +606,16 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
     if (i < 0 || j < 0 || j >= boxes.length) return
     dropBox(id, boxes[j].id, by > 0)
   }
+  // Remove from my RPMail (Trae, 12/9/26): the mailbox leaves this person's menu, dashboard, lists, search and
+  // notifications. Nothing in Gmail changes, their access stays, and nobody else's RPMail is touched. Undo, or Settings.
+  const removeBox = (b: BoxInfo) => void ask({ text: `Remove ${b.name} (${b.address}) from your RPMail? It leaves your menu, dashboard, lists, search and notifications. Nothing in the mailbox is deleted and nobody else's RPMail changes. You can put it back any time in RPMail Settings.`, yes: 'Remove it' }).then(ok => {
+    if (!ok) return
+    const before = st?.prefs?.removed ?? []
+    void savePrefs({ removed: [...new Set([...before, b.id])] }).then(() => refresh())   // Needs you and the other lists drop its mail
+    if (view.kind === 'box' && view.id === b.id) { setView({ kind: 'dash' }); setSel(null); setMsg(null) }
+    setPops(ps => ps.filter(p => p.mailbox !== b.id))
+    say(`${b.name} is removed from your RPMail. Put it back from RPMail Settings.`, () => { void savePrefs({ removed: before }).then(() => boot()).then(() => say(`${b.name} is back in your RPMail.`)) })
+  })
   const setHidden = (id: string, on: boolean) => {
     const next = new Set(hidden); if (on) next.add(id); else next.delete(id)
     void savePrefs({ hidden: [...next] })
@@ -826,6 +839,7 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
           {i > 0 && <MenuBtn onClick={() => moveBox(b.id, -1)}>Move earlier</MenuBtn>}
           {i >= 0 && i < boxes.length - 1 && <MenuBtn onClick={() => moveBox(b.id, 1)}>Move later</MenuBtn>}
           <MenuBtn onClick={() => setHidden(b.id, !hidden.has(b.id))}>{hidden.has(b.id) ? 'Put back on the dashboard' : 'Hide from the dashboard'}</MenuBtn>
+          <MenuBtn onClick={() => removeBox(b)}>Remove from my RPMail…</MenuBtn>
         </div>
       ) })()}
       {pops.map(p => {
