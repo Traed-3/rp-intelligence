@@ -169,7 +169,9 @@ export async function completeSurvey(id: string): Promise<void> {
   await admin.from('con_surveys').update({ status: 'complete', pdf_document_id: doc?.id ?? null, updated_at: new Date().toISOString() }).eq('id', id)
   // The email to ICON, in Trae's voice, ready on the plate. The app never sends mail.
   const draft = buildSurveyEmail({ site: bundle.survey.site_number ?? title, siteName: bundle.survey.site_name, address: bundle.survey.address, sumps: bundle.sumps.map(s => s.sump_label), request: 'quote' })
-  const { data: owner } = await admin.from('profiles').select('id').eq('company_id', p.company_id).eq('email', 'dodson3.trae@gmail.com').maybeSingle()
+  // The send-to-ICON task belongs on Trae's plate (ICON orders are his). His login moved to the Proton address; the old
+  // lookup found nobody and the task landed on the tech's own plate (SU-8001, 12/9/26). Falls back to whoever finished it.
+  const { data: owner } = await admin.from('profiles').select('id').eq('company_id', p.company_id).in('email', ['finance.trae@proton.me', 'dodson3.trae@gmail.com']).eq('is_active', true).order('created_at').limit(1).maybeSingle()
   await admin.from('con_tasks').upsert({
     company_id: p.company_id, owner_id: owner?.id ?? p.id, kind: 'order', site_number: bundle.survey.site_number, job_id: bundle.survey.job_id, priority: 2, status: 'open',
     title: `Send ${title} sump survey to ICON for part numbers`, detail: `Survey ${bundle.survey.survey_date} by ${bundle.survey.tech_name ?? 'tech'}: ${bundle.sumps.map(s => s.sump_label).join(', ')}. PDF is on the job under Documents.`,
