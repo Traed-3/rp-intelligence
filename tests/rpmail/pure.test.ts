@@ -161,3 +161,16 @@ describe('a person\'s own settings', () => {
     expect(hourIn('Pacific/Honolulu', at)).toBe(17)
   })
 })
+
+describe('pricing guard and vendors', () => {
+  const crew = new Set(['econstruction.rp@gmail.com'])
+  it('lets the ICON survey email go out from the Construction Department mailbox', () => {
+    expect(() => pricingGuard('econstruction.rp@gmail.com', ['techsupport@icontainment.com'], 'SU-8001 ICON Material Quote', crew)).not.toThrow()
+    expect(() => pricingGuard('econstruction.rp@gmail.com', ['techsupport@icontainment.com', 'orders@icontainment.com'], 'Quote - Order $459.00', crew)).not.toThrow()
+  })
+  it('still blocks pricing when anyone else is on it', () => {
+    expect(() => pricingGuard('econstruction.rp@gmail.com', ['techsupport@icontainment.com', 'someone@customer.com'], 'Material Quote', crew)).toThrow(/Blocked/)
+    expect(() => pricingGuard('econstruction.rp@gmail.com', ['someone@noticontainment.com'], 'Material Quote', crew)).toThrow(/Blocked/)
+    expect(() => pricingGuard('econstruction.rp@gmail.com', [], 'Material Quote', crew)).toThrow(/Blocked/)
+  })
+})
