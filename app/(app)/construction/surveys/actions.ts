@@ -89,7 +89,7 @@ export async function saveSump(surveyId: string, sumpId: string, formData: FormD
   const { admin, p } = await me(surveyId)
   let entries: SurveyEntry[] = []
   try { entries = JSON.parse((formData.get('entries') as string) || '[]') } catch { entries = [] }
-  entries = entries.filter(e => e && ['P', 'V', 'C'].includes(e.kind)).map(e => ({ kind: e.kind, n: Number(e.n) || 1, fitting: e.fitting || null, bolts: e.bolts ? Number(e.bolts) : null, pipe: e.pipe || null, od: e.od || null, notes: e.notes || null, ...(e.floor && FLOOR_KINDS.includes(e.kind) ? { floor: true } : {}) }))
+  entries = entries.filter(e => e && ['P', 'V', 'C'].includes(e.kind)).map(e => ({ kind: e.kind, n: Number(e.n) || 1, fitting: e.fitting || null, bolts: e.bolts ? Number(e.bolts) : null, pipe: e.pipe || null, od: e.od || null, notes: e.notes || null, ...(e.floor && FLOOR_KINDS.includes(e.kind) ? { floor: true } : {}), ...(e.fitting === 'bolted' && typeof e.bolt_span === 'string' && e.bolt_span.trim() ? { bolt_span: e.bolt_span.trim().slice(0, 40) } : {}) }))
   const worksheets = formData.getAll('worksheets').map(String).filter(w => ['fittings', 'lid', 'damage'].includes(w)) as Worksheet[]
   const lid: LidMeasure = { a: str(formData.get('lid_a')) ?? undefined, b: str(formData.get('lid_b')) ?? undefined, c: str(formData.get('lid_c')) ?? undefined, d: str(formData.get('lid_d')) ?? undefined, e: str(formData.get('lid_e')) ?? undefined }
   const leak = str(formData.get('active_leak'))
