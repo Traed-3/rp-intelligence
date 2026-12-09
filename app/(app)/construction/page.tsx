@@ -130,6 +130,9 @@ export default async function ConstructionDashboard() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 mb-6 min-w-0">
         {FOCUS_TILES.map(t => {
           const list = focus[t.key]
+          // In Progress lists every job (Trae, 12/9/26); the other tiles show the six oldest and link to the rest.
+          const showAll = t.key === 'in_progress'
+          const shown = showAll ? list : list.slice(0, 6)
           return (
             <section key={t.key} className="rp-card overflow-hidden flex flex-col min-w-0">
               <div className={`px-3 py-2 flex items-start justify-between gap-2 ${t.band}`}>
@@ -143,7 +146,7 @@ export default async function ConstructionDashboard() {
                 <p className="px-3 py-4 text-xs text-gray-400">Nothing here right now.</p>
               ) : (
                 <ul className="divide-y divide-gray-50 flex-1 min-w-0">
-                  {list.slice(0, 6).map(j => {
+                  {shown.map(j => {
                     const idle = daysSince(j.updated_at, today)
                     return (
                       <li key={j.id} className="min-w-0">
@@ -169,7 +172,7 @@ export default async function ConstructionDashboard() {
                 </Link>
               )}
               <Link href={`/construction/jobs?view=table&stage=${t.linkStage}`} className="px-3 py-1.5 text-[11px] font-medium text-blue-600 hover:text-blue-800 border-t border-gray-100">
-                {list.length > 6 ? `View all ${list.length} →` : 'Open the list →'}
+                {list.length > shown.length ? `View all ${list.length} →` : 'Open the list →'}
               </Link>
             </section>
           )
