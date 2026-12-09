@@ -38,6 +38,10 @@ export function nameFit(printed: string, onFile: string): 'strong' | 'partial' |
   return f.some(has) ? 'partial' : null
 }
 
+/** Was this name (a person or a requirement) written in that text? Letters and digits only, so punctuation and quotes don't matter. */
+const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
+export const namedIn = (text: string | undefined, name: string) => !!text && squash(name).length > 0 && squash(text).includes(squash(name))
+
 const normLicense = (s: unknown) => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 
 // ── Dates ────────────────────────────────────────────────────
@@ -205,13 +209,17 @@ export const dqfFileTools: ToolDef[] = [
           : 'Nothing is on file for this item, so nothing is replaced.',
         ...(warnings.length ? { warnings } : {}),
       }
-      // Never filed in the same question it was attached in: the person answers the preview first, so words inside the
-      // document can never file it by themselves.
-      if (input.confirm === true && ctx.attachedNow?.has(att.id)) {
-        return `NOT FILED YET: this file was attached in the person's latest message, so it can only be filed after they answer the preview. Show them this and ask them to confirm; call again with confirm:true only after their yes in their next message.\n${out(summary)}`
+      // Words inside a document must never file anything by themselves:
+      //  - nothing is confirmed while the person's latest message brings a new file (they answer a preview first), and
+      //  - the confirm must be for what they were shown: the answer they said yes to named this person and requirement.
+      if (input.confirm === true && ctx.attachedNow?.size) {
+        return `NOT FILED YET: the person's latest message attached a file, so nothing is filed in this question. Show them this preview and ask them to confirm; call again with confirm:true only after their yes in their next message.\n${out(summary)}`
+      }
+      if (input.confirm === true && !(namedIn(ctx.lastAnswer, e.full_name) && namedIn(ctx.lastAnswer, t.name))) {
+        return `NOT FILED YET: your last answer to the person did not show this filing (it must name "${e.full_name}" and "${t.name}" as written here). Show them this preview and ask them to confirm; call again with confirm:true only after their yes in their next message.\n${out(summary)}`
       }
       if (input.confirm !== true) {
-        return `READY (needs confirmation): file "${att.name}" as ${t.name} for ${e.full_name}. Show the person this in a few short lines (who, what, the dates, and what happens to what is on file now${warnings.length ? ', and every warning' : ''}) and ask them to confirm. Only after a yes in their next message, call file_dqf_document again with exactly the same details and confirm:true.\n${out(summary)}`
+        return `READY (needs confirmation): file "${att.name}" as ${t.name} for ${e.full_name}. Show the person this in a few short lines, naming the person and the requirement exactly as written here (who, what, the dates, and what happens to what is on file now${warnings.length ? ', and every warning' : ''}) and ask them to confirm. Only after a yes in their next message, call file_dqf_document again with exactly the same details and confirm:true.\n${out(summary)}`
       }
 
       // ── File it: the page's own routine ──

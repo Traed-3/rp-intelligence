@@ -33,8 +33,10 @@ export type AssistantCtx = AssistantWho & {
    * change tool except file_dqf_document runs (registry.ts runTool).
    */
   docSeen?: boolean
-  /** Attachments on the person's LATEST message: file_dqf_document never files these with confirm (it must be answered first). */
+  /** Attachments on the person's LATEST message: while there are any, file_dqf_document files nothing with confirm. */
   attachedNow?: Set<string>
+  /** RP Assist's answer just before the person's latest message (what they said yes to). file_dqf_document checks it named the filing. */
+  lastAnswer?: string
   /** Buttons and cards a tool wants shown under the answer (see ChatCard). The route sends them to the chat box. */
   cards: ChatCard[]
 }

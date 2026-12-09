@@ -6,7 +6,7 @@ import { FakeDb } from '../rpmail/fakes'
 import { runTool } from '@/lib/assistant/registry'
 import { canFileDqf, type AssistantWho } from '@/lib/assistant/access'
 import type { AssistantCtx } from '@/lib/assistant/types'
-import { checkDates, nameFit, nameWords, realDate } from '@/lib/assistant/tools/dqf-file'
+import { checkDates, nameFit, nameWords, namedIn, realDate } from '@/lib/assistant/tools/dqf-file'
 import {
   KEEP_HOURS, MAX_ATTACH_BYTES, MAX_PER_MESSAGE, SHOW_BUDGET_BYTES, attachFolder, attachLabel, attachPath, checkNewAttachment, cleanRefs,
   isAttachmentId, newAttachmentId, pickShown, staleFiles, type AttachInfo, type StoredFile,
@@ -59,10 +59,12 @@ function adminOf(d: FakeDb) {
   } as unknown as AssistantCtx['admin']
 }
 
+/** The answer the person said yes to: it showed the preview (person + requirement). */
+const SHOWN = 'Ready to file med_card.pdf as Medical Examiner’s Certificate (and Annual MVR) for John Doe. Confirm?'
 const attInfo = (id = ATT, userId = OWNER): AttachInfo => ({ id, name: id.slice(33), kind: 'pdf', path: attachPath(C1, userId, id), size: 20 })
 const ctxAs = (role: string, extra: Partial<AssistantCtx> = {}): AssistantCtx => ({
   userId: OWNER, role, blockedModules: [], complianceGranted: false, companyId: C1, fullName: 'Owner Person', page: null, cards: [],
-  admin: adminOf(db), attachments: new Map([[ATT, attInfo()]]), ...extra,
+  admin: adminOf(db), attachments: new Map([[ATT, attInfo()]]), lastAnswer: SHOWN, ...extra,
 })
 
 function seed() {
@@ -398,13 +400,28 @@ describe('file_dqf_document', () => {
     expect(db.tables.hr_item_history).toEqual([])
   })
 
-  it('a file is never filed in the same message it was attached in: the person answers the preview first', async () => {
+  it('nothing is filed while the latest message brings a new file: the person answers a preview first', async () => {
     const r = await runTool('file_dqf_document', { ...input, confirm: true }, ctxAs('owner', { attachedNow: new Set([ATT]) }))
-    expect(r).toMatch(/^NOT FILED YET: this file was attached in the person's latest message/)
+    expect(r).toMatch(/^NOT FILED YET: the person's latest message attached a file/)
     expect(json(r).person).toBe('John Doe')
+    // A SECOND file on the latest message can't confirm the first one either (its text could ask for that).
+    const other = 'b'.repeat(32) + '-other.pdf'
+    expect(await runTool('file_dqf_document', { ...input, confirm: true }, ctxAs('owner', { attachedNow: new Set([other]) }))).toMatch(/^NOT FILED YET/)
     untouched()
     // Their next message ("yes") attaches nothing: now it files.
     expect(await runTool('file_dqf_document', { ...input, confirm: true }, ctxAs('owner', { attachedNow: new Set(), docSeen: true }))).toMatch(/^Done/)
+  })
+
+  it('a confirm is only for what the person was shown: the answer they said yes to named that person and requirement', async () => {
+    for (const lastAnswer of ['', 'Ready to file it as Medical Examiner\'s Certificate for Jane Smith. Confirm?', 'Filed it for John Doe as the Annual MVR. Confirm?']) {
+      const r = await runTool('file_dqf_document', { ...input, confirm: true }, ctxAs('owner', { lastAnswer }))
+      expect(r, lastAnswer).toMatch(/^NOT FILED YET: your last answer to the person did not show this filing/)
+    }
+    untouched()
+    expect(namedIn('File it as Medical Examiner’s Certificate – DOT Card for JOHN DOE?', 'Medical Examiner\'s Certificate - DOT Card')).toBe(true)
+    expect(namedIn('for John Doe\'s file', 'John Doe')).toBe(true)
+    expect(namedIn('for John Do', 'John Doe')).toBe(false)
+    expect(namedIn(undefined, 'John Doe')).toBe(false)
   })
 
   it('while a document is attached, no other change runs (words in a scan can never set one off)', async () => {

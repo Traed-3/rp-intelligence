@@ -1235,8 +1235,10 @@ the shop. Trae, 11/24/26: "I want it to encompass the entire app."
     dates, and what was there (copy, dates, cert #) becomes an earlier copy in hr_item_history. Then an Open card for the
     person's file. The mail lock applies (writes: true). Instructions: prompt.ts "FILING AN ATTACHED DOCUMENT INTO DQF & CERTS".
   - HARD LOCKS for words inside a document (security review 12/9/26): while a document is shown in the chat (`ctx.docSeen`),
-    no change tool but file_dqf_document runs (registry.ts `runTool`); and a file attached on the person's LATEST message
-    (`ctx.attachedNow`) is never filed with confirm:true, so the person always answers the preview first. A file over 15 MB
+    no change tool but file_dqf_document runs (registry.ts `runTool`); while the person's LATEST message attaches any file
+    (`ctx.attachedNow`) nothing is filed with confirm:true; and confirm:true only works when RP Assist's previous answer
+    (`ctx.lastAnswer`, what the person said yes to) named that person AND that requirement (`namedIn`), so a document's text
+    can never file anything the person was not shown. A file over 15 MB
     (by its listed size) is never downloaded. The bucket itself has no size limit (shared with the DQF page's uploads).
   - CLEAN-UP of files never filed: the chip's X and New chat (DELETE /api/assistant/attachments), the person's own leftovers
     over 24 h on their next attach, and everyone's over 24 h in the daily DQF check (/api/compliance/check -> SQL function
