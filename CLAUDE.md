@@ -1041,6 +1041,9 @@ is never changed from here). PER USER, NEVER PER ROLE.
   window (`showInMain`), and Google sign-ins come back to /mail (`back=mail` sets a 15-minute `rpmail_back` cookie read by the OAuth
   callback). Dashboard blocks: `Tile` (status dot, read-only pill, numbers whose labels wrap word by word) and every block is draggable
   and closable; `prefs.order` / `prefs.hidden` take mailbox ids AND the keys in `TILE_KEYS` (prefs.ts): plate, jobs, needs, summary.
+  Mailboxes in the navy menu are dragged by their name row to reorder (Trae, 12/9/26; gold line = where it lands, saved at
+  once). `moveBoxTo` in lib/rpmail/order.ts moves only the mailbox ids and leaves the TILE_KEYS where they were (Move
+  earlier / later on a mailbox's menu uses it too; it used to drop the dashboard blocks' order).
   Try-out: add #window to the address (image-shim.tsx stands in for next/image; build.mjs copies the logo).
 - SEARCH EVERY MAILBOX (2026-11-25; an Anthropic email to finance.trae@ was filed by a Proton filter into RPS / Claude Anthropic, so it
   was Work Proton mail and not in any inbox, and the per-mailbox search in Personal Proton could not see it): lib/rpmail/search.ts.

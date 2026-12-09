@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
-import { PenSquare, RefreshCw, Paperclip, Check, Archive, Trash2, ShieldAlert, Reply, ReplyAll, Forward, MailOpen, ListPlus, ArrowLeft, ExternalLink, Signature, Unplug, Image as ImageIcon, Download, Star, Printer, Keyboard, MoreVertical, X, Tag, Tags, Ban, FileArchive, AlarmClock, Wand2, CircleHelp, Send, ChevronRight, AppWindow } from 'lucide-react'
+import { PenSquare, RefreshCw, Paperclip, Check, Archive, Trash2, ShieldAlert, Reply, ReplyAll, Forward, MailOpen, ListPlus, ArrowLeft, ExternalLink, Signature, Unplug, Image as ImageIcon, Download, Star, Printer, Keyboard, MoreVertical, X, Tag, Tags, Ban, FileArchive, AlarmClock, Wand2, CircleHelp, Send, ChevronRight, AppWindow, GripVertical } from 'lucide-react'
 import { Mail, LayoutDashboard, Inbox, Search, Bell, SlidersHorizontal, BellRing, Settings, Clock } from '@/components/icons/solar'
 import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -13,6 +13,7 @@ import type { Label } from '@/lib/rpmail/organize'
 import type { Found } from '@/lib/rpmail/search'
 import type { Rule } from '@/lib/rpmail/arrival'
 import { makeZip } from '@/lib/rpmail/zip'
+import { moveBoxTo } from '@/lib/rpmail/order'
 import { buildStack, startOpen, shownOf, isForward, htmlHasQuote, splitPlainQuote, shownText, ownPictures, wantsRemotePictures, frameHeight, messageDoc, hasUnread, asRead, popSpot } from '@/lib/rpmail/thread-view'
 import { PushToggle } from '@/app/(app)/settings/alerts/push-toggle'
 import { Compose, clearDraft, whenText, type ComposeStart, type Outgoing } from './compose'
@@ -590,11 +591,16 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
     window.addEventListener(MAIL_EVENT, on)
     return () => window.removeEventListener(MAIL_EVENT, on)
   }, [boxes, showMessage])
+  // Mailbox order: dragging in the mail window's menu, or Move earlier / later on a mailbox's menu. The dashboard blocks
+  // share the saved list and keep their places (moveBoxTo).
+  const dropBox = (id: string, target: string, after: boolean) => {
+    if (id === target) return
+    void savePrefs({ order: moveBoxTo(st?.prefs?.order ?? [], boxes.map(b => b.id), id, target, after) })
+  }
   const moveBox = (id: string, by: number) => {
-    const order = boxes.map(b => b.id), i = order.indexOf(id), j = i + by
-    if (i < 0 || j < 0 || j >= order.length) return
-    ;[order[i], order[j]] = [order[j], order[i]]
-    void savePrefs({ order })
+    const i = boxes.findIndex(b => b.id === id), j = i + by
+    if (i < 0 || j < 0 || j >= boxes.length) return
+    dropBox(id, boxes[j].id, by > 0)
   }
   const setHidden = (id: string, on: boolean) => {
     const next = new Set(hidden); if (on) next.add(id); else next.delete(id)
@@ -864,7 +870,7 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
     {windowed ? (
       <div className="flex h-dvh w-full overflow-hidden" onClick={closeMenus}>
         <MailSidebar boxes={boxes} view={view} filter={filter} needs={ov?.needs.length ?? 0} stamp={ov?.now ?? 0} newMessage={newMessage} canWrite={canWrite && !pending} writeTitle={writeTitle}
-          goDash={goDash} pick={pickFolder} onBoxMenu={onBoxMenu} />
+          goDash={goDash} pick={pickFolder} onBoxMenu={onBoxMenu} dropBox={dropBox} />
         <main className="rp-main flex-1 min-w-0 overflow-y-auto">
           <div className="p-3 sm:p-5 max-w-[1700px] mx-auto">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">{searchBox}{tools}</div>
@@ -942,9 +948,18 @@ function Count({ unread, total }: { unread?: number; total?: number }) {
  * The navy menu of the mail window: New message, Dashboard, then every mailbox with its folders (the views RPMail keeps,
  * and the mailbox's own labels or Proton folders as a tree with unread / total). Drawn like the main RP Intelligence menu.
  */
-function MailSidebar({ boxes, view, filter, needs, stamp, newMessage, canWrite, writeTitle, goDash, pick, onBoxMenu }: {
+function MailSidebar({ boxes, view, filter, needs, stamp, newMessage, canWrite, writeTitle, goDash, pick, onBoxMenu, dropBox }: {
   boxes: BoxInfo[]; view: View; filter: Filter; needs: number; stamp: number; newMessage: () => void; canWrite: boolean; writeTitle?: string
-  goDash: () => void; pick: (box: string, f: Partial<Filter>) => void; onBoxMenu: (e: React.MouseEvent, b: BoxInfo) => void }) {
+  goDash: () => void; pick: (box: string, f: Partial<Filter>) => void; onBoxMenu: (e: React.MouseEvent, b: BoxInfo) => void
+  /** Move mailbox `id` to just before (or after) mailbox `target`: the person's own order, saved. */
+  dropBox: (id: string, target: string, after: boolean) => void }) {
+  // Grab a mailbox by its name row and drop it where it should go (Trae, 12/9/26: "grab the accounts and move them in the
+  // order I want them"). A gold line shows where it will land. The order is this person's own and is saved at once.
+  const [dragging, setDragging] = useState('')
+  const [dropAt, setDropAt] = useState<{ id: string; after: boolean } | null>(null)
+  // Over the top half of a mailbox's name row = before it; the bottom half, or its folders below = after it.
+  const below = (e: React.DragEvent<HTMLLIElement>) => { const r = (e.currentTarget.querySelector('[data-box-row]') ?? e.currentTarget).getBoundingClientRect(); return e.clientY > r.top + r.height / 2 }
+  const endDrag = () => { setDragging(''); setDropAt(null) }
   // Which mailboxes are opened up, and which folders are folded shut: remembered in this browser.
   const [open, setOpen] = useState<Set<string>>(() => readSet('rpmail:tree:open', boxes.slice(0, 2).map(b => b.id)))
   const [shut, setShut] = useState<Set<string>>(() => readSet('rpmail:tree:shut'))
@@ -1005,8 +1020,18 @@ function MailSidebar({ boxes, view, filter, needs, stamp, newMessage, canWrite, 
           {boxes.map(b => {
             const opened = open.has(b.id), labels = folders[b.id] ?? []
             return (
-              <li key={b.id} onContextMenu={e => onBoxMenu(e, b)}>
-                <div className={cn(row(here(b.id) && filter.view === 'inbox' && !filter.label), '!py-1.5')} style={{ paddingLeft: 4 }}>
+              <li key={b.id} onContextMenu={e => onBoxMenu(e, b)} className={cn('relative', dragging === b.id && 'opacity-50')}
+                onDragOver={e => {
+                  if (!e.dataTransfer.types.includes(BOX_DRAG)) return
+                  e.preventDefault(); e.dataTransfer.dropEffect = 'move'
+                  const after = below(e)
+                  setDropAt(d => d?.id === b.id && d.after === after ? d : { id: b.id, after })
+                }}
+                onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropAt(d => d?.id === b.id ? null : d) }}
+                onDrop={e => { const id = e.dataTransfer.getData(BOX_DRAG); if (!id) return; e.preventDefault(); dropBox(id, b.id, below(e)); endDrag() }}>
+                {dropAt?.id === b.id && dragging !== b.id && <span aria-hidden className={cn('pointer-events-none absolute inset-x-1 z-10 h-0.5 rounded-full bg-gold', dropAt.after ? '-bottom-[5px]' : '-top-[5px]')} />}
+                <div className={cn(row(here(b.id) && filter.view === 'inbox' && !filter.label), '!py-1.5 cursor-grab active:cursor-grabbing')} style={{ paddingLeft: 4 }} data-box-row
+                  draggable onDragStart={e => { e.dataTransfer.setData(BOX_DRAG, b.id); e.dataTransfer.effectAllowed = 'move'; setDragging(b.id) }} onDragEnd={endDrag}>
                   {mark(here(b.id) && filter.view === 'inbox' && !filter.label)}
                   <button className="rounded p-0.5 text-gray-500 hover:text-foreground" aria-label={(opened ? 'Fold ' : 'Open ') + b.name} aria-expanded={opened} onClick={() => flip(open, b.id, setOpen, 'rpmail:tree:open')}><ChevronRight className={cn('size-3.5 transition-transform', opened && 'rotate-90')} /></button>
                   <button className="min-w-0 flex-1 text-left" onClick={() => pick(b.id, { view: 'inbox' })} title={b.address}>
@@ -1017,6 +1042,7 @@ function MailSidebar({ boxes, view, filter, needs, stamp, newMessage, canWrite, 
                     <span className="block truncate pl-4 text-[11px] text-gray-500 font-mono">{b.connected ? b.address : 'Not connected'}</span>
                   </button>
                   {b.unread > 0 && <span className="shrink-0 rounded-full bg-white/15 px-2 text-[11px] font-bold tabular-nums text-foreground">{b.unread}</span>}
+                  <span title="Drag to move this mailbox" className="shrink-0 text-gray-500 opacity-0 transition-opacity group-hover:opacity-100"><GripVertical aria-hidden className="size-3.5" /></span>
                 </div>
                 {opened && b.connected && (
                   <ul className="mt-0.5">
@@ -1098,6 +1124,8 @@ const nextMonday = () => atMorning(((8 - new Date().getDay()) % 7) || 7)
 
 /** What a dragged conversation carries, so a label can tell it is mail being dropped on it. */
 const DRAG = 'text/x-rpmail-id'
+/** What a mailbox dragged in the mail window's menu carries (moving it in the person's order). */
+const BOX_DRAG = 'text/x-rpmail-box'
 
 /** `onOpen` = one click (the message shows on the right); `onPop` = double-click (it opens in its own small box too). */
 type RowProps = { onOpen: (it: Item) => void; onMenu: (e: React.MouseEvent, it: Item) => void; onStar?: (it: Item) => void; onPop?: (it: Item) => void }

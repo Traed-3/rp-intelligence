@@ -4,6 +4,7 @@ import { headerMap } from '@/lib/rpmail/gmail'
 import { pricingGuard, cleanRecipients, buildRaw } from '@/lib/rpmail/mime'
 import { sanitizeHtml, groupThreads } from '@/lib/rpmail/mail-ops'
 import { mayGrant } from '@/lib/rpmail/access'
+import { moveBoxTo } from '@/lib/rpmail/order'
 
 describe('reading headers', () => {
   it('splits names and addresses, commas inside quotes included', () => {
@@ -121,6 +122,23 @@ describe('push device addresses', () => {
       expect(isPushEndpoint(ok), ok).toBe(true)
     for (const bad of ['http://web.push.apple.com/abc', 'https://169.254.169.254/latest', 'https://localhost/x', 'https://evil.com/fcm.googleapis.com', 'https://fcm.googleapis.com.evil.com/x', 'https://a@push.apple.com/x', 'https://web.push.apple.com:8443/x', 'nope', null])
       expect(isPushEndpoint(bad), String(bad)).toBe(false)
+  })
+})
+
+describe('moving a mailbox in the mail window menu (Trae, 12/9/26)', () => {
+  const boxes = ['a', 'b', 'c', 'd']
+  it('puts the mailbox just before or just after the one it was dropped on', () => {
+    expect(moveBoxTo(boxes, boxes, 'd', 'a', false)).toEqual(['d', 'a', 'b', 'c'])   // to the top
+    expect(moveBoxTo(boxes, boxes, 'a', 'd', true)).toEqual(['b', 'c', 'd', 'a'])    // to the bottom
+    expect(moveBoxTo(boxes, boxes, 'a', 'c', false)).toEqual(['b', 'a', 'c', 'd'])   // down, in front of c
+    expect(moveBoxTo(boxes, boxes, 'd', 'b', true)).toEqual(['a', 'b', 'd', 'c'])    // up, behind b
+    expect(moveBoxTo(boxes, boxes, 'b', 'b', true)).toEqual(boxes)                    // dropped on itself: nothing moves
+    expect(moveBoxTo(boxes, boxes, 'x', 'b', true)).toEqual(boxes)                    // not one of theirs: nothing moves
+  })
+  it('leaves the dashboard blocks where they were, and keeps mailboxes not saved yet', () => {
+    const saved = ['plate', 'a', 'needs', 'b', 'gone', 'c']   // d is new (not saved yet); 'gone' is a mailbox they lost
+    expect(moveBoxTo(saved, boxes, 'd', 'a', false)).toEqual(['plate', 'd', 'needs', 'a', 'gone', 'b', 'c'])
+    expect(moveBoxTo([], boxes, 'c', 'a', false)).toEqual(['c', 'a', 'b', 'd'])
   })
 })
 
