@@ -5,7 +5,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { StatusPill } from '@/components/ui/status-pill'
 import { buttonVariants } from '@/components/ui/button'
 import { FixFields, FormMessage } from '@/components/time/fix-form'
-import { PAYROLL_ROLES, addDaysTo, hoursText, isTimeManager, nyDateLabel, nyDay, nyRange, nyTime } from '@/lib/time-clock'
+import { PAYROLL_ROLES, addDaysTo, hoursText, canSeeClockBoard, isTimeManager, nyDateLabel, nyDay, nyRange, nyTime } from '@/lib/time-clock'
 import { requestTimeFix } from './actions'
 
 type Row = {
@@ -84,7 +84,7 @@ export default async function TimeEntriesPage({
             </Link>
           )}
           {isManager && fixCount === 0 && pendingCount === 0 && <Link href="/time/approvals" className={buttonVariants({ variant: 'outline' })}>Fix &amp; Approve</Link>}
-          {isManager && <Link href="/time/board" className={buttonVariants({ variant: 'outline' })}>On the Clock</Link>}
+          {canSeeClockBoard(profile?.role) && <Link href="/time/board" className={buttonVariants({ variant: 'outline' })}>On the Clock</Link>}
           {seesPayroll && <Link href="/reports/payroll" className={buttonVariants({ variant: 'outline' })}>Payroll report</Link>}
         </>}
       />

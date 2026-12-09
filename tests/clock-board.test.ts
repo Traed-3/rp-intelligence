@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildBoard, doingOf, homeOf, isMoving, placeOf, type BoardEntry } from '@/lib/clock-board'
+import { baseOf, buildBoard, doingOf, homeOf, isMoving, placeOf, type BoardEntry } from '@/lib/clock-board'
 
 const NOW = new Date('2026-12-08T20:00:00Z')                       // 3:00 PM Eastern
 const e = (o: Partial<BoardEntry> & { profile_id: string; name: string }): BoardEntry => ({
@@ -68,5 +68,17 @@ describe('the board', () => {
     expect(homeOf('field_tech')).toBeNull()
     expect(placeOf({ job_site: null, store_number: null, notes: 'Truck log live | Helping CLS (9:02 AM)', home: 'Construction Office' })).toBe('Construction Office')
     expect(placeOf({ job_site: null, store_number: '10654', notes: 'Truck log live | L shop to 10654 (9:02 AM)', home: 'Construction Office' })).toBe('Construction Office')
+  })
+
+  it('puts the shop crew at the shop when the log names no site, and lets the construction admin open the board', async () => {
+    expect(baseOf('shop_employee')).toBe('Shop')
+    expect(baseOf('field_tech')).toBeNull()
+    expect(placeOf({ job_site: null, store_number: null, notes: 'Truck log live | NN14 cab rust repair (9:06 AM)', base: 'Shop' })).toBe('Shop')
+    expect(placeOf({ job_site: null, store_number: '10654', notes: 'Truck log live | @ 10654 (9:06 AM)', base: 'Shop' })).toBe('10654')
+    expect(placeOf({ job_site: null, store_number: null, notes: 'Truck log live | L shop to 861 (9:06 AM)', base: 'Shop' })).toBe('On the road')
+    const { canSeeClockBoard, isTimeManager } = await import('@/lib/time-clock')
+    expect(canSeeClockBoard('construction_admin')).toBe(true)
+    expect(isTimeManager('construction_admin')).toBe(false)
+    expect(canSeeClockBoard('field_tech')).toBe(false)
   })
 })

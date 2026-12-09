@@ -14,6 +14,8 @@ export type BoardEntry = {
   notes: string | null; store_number: string | null; job_site: string | null; job_id: string | null; needs_review: boolean
   /** A fixed place for someone who works from a desk, whatever their log says. See homeOf. */
   home?: string | null
+  /** Where they are when the log names no site: the shop crew is at the shop. See baseOf. */
+  base?: string | null
 }
 export type Doing = { text: string; at: string | null }
 
@@ -34,16 +36,20 @@ export const ROAD = 'On the road', NO_SITE = 'No site logged', OFFICE = 'Constru
 export function homeOf(role: string | null | undefined): string | null {
   return role === 'construction_admin' ? OFFICE : null
 }
+/** The shop crew works at the shop unless the log puts them somewhere else, so a line like "NN14 cab rust repair" means Shop. */
+export function baseOf(role: string | null | undefined): string | null {
+  return role === 'shop_employee' || role === 'shop_manager' ? 'Shop' : null
+}
 const SHOP = /(?:^|[\s@])(?:the\s+)?shop\b/i
 /** Where the person is, for grouping: on the road, the job's site, the site named in the log, "Shop", or no site logged. */
-export function placeOf(e: Pick<BoardEntry, 'job_site' | 'store_number' | 'notes' | 'home'>): string {
+export function placeOf(e: Pick<BoardEntry, 'job_site' | 'store_number' | 'notes' | 'home' | 'base'>): string {
   if (e.home) return e.home
   const d = doingOf(e.notes)
   if (d && /^(?:@|at|arrived at|now at)\s*(?:the\s+)?shop\b/i.test(d.text)) return 'Shop'
   if (isMoving(e.notes)) return ROAD                       // "L 10654 to shop": they have left, wherever they are headed
   const site = (e.job_site ?? e.store_number ?? '').trim()
   if (site) return site
-  return d && SHOP.test(d.text) ? 'Shop' : NO_SITE
+  return d && SHOP.test(d.text) ? 'Shop' : e.base ?? NO_SITE
 }
 
 /** "On the way" when the newest line is a leaving line ("L shop to 46623", "Leaving 46623 heading to 22095"). */
