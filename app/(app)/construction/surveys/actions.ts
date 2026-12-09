@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { canEditFieldSurveys, surveyOwnOnly } from '@/lib/field-surveys'
-import { type SurveyEntry, type Worksheet, type LidMeasure, type SumpType, surveyTitle, composeSumpLabel, SURVEY_TYPES, SUMP_TYPES } from '@/lib/survey'
+import { type SurveyEntry, type Worksheet, type LidMeasure, type SumpType, surveyTitle, composeSumpLabel, SURVEY_TYPES, SUMP_TYPES, FLOOR_KINDS } from '@/lib/survey'
 import { renderSurveyPdf, loadSurveyBundle } from '@/lib/survey-pdf'
 import { resolveJobSites, fullAddress } from '@/lib/containment-test-sites'
 import { buildSurveyEmail } from '@/lib/order-email'
@@ -89,7 +89,7 @@ export async function saveSump(surveyId: string, sumpId: string, formData: FormD
   const { admin, p } = await me(surveyId)
   let entries: SurveyEntry[] = []
   try { entries = JSON.parse((formData.get('entries') as string) || '[]') } catch { entries = [] }
-  entries = entries.filter(e => e && ['P', 'V', 'C'].includes(e.kind)).map(e => ({ kind: e.kind, n: Number(e.n) || 1, fitting: e.fitting || null, bolts: e.bolts ? Number(e.bolts) : null, pipe: e.pipe || null, od: e.od || null, notes: e.notes || null }))
+  entries = entries.filter(e => e && ['P', 'V', 'C'].includes(e.kind)).map(e => ({ kind: e.kind, n: Number(e.n) || 1, fitting: e.fitting || null, bolts: e.bolts ? Number(e.bolts) : null, pipe: e.pipe || null, od: e.od || null, notes: e.notes || null, ...(e.floor && FLOOR_KINDS.includes(e.kind) ? { floor: true } : {}) }))
   const worksheets = formData.getAll('worksheets').map(String).filter(w => ['fittings', 'lid', 'damage'].includes(w)) as Worksheet[]
   const lid: LidMeasure = { a: str(formData.get('lid_a')) ?? undefined, b: str(formData.get('lid_b')) ?? undefined, c: str(formData.get('lid_c')) ?? undefined, d: str(formData.get('lid_d')) ?? undefined, e: str(formData.get('lid_e')) ?? undefined }
   const leak = str(formData.get('active_leak'))

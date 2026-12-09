@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { Plus, Trash2, Camera } from 'lucide-react'
-import { type SumpRow, type SurveyEntry, type EntryKind, type PhotoRow, type SumpType, ENTRY_KINDS, FITTINGS, BOLT_COUNTS, PIPE_OPTIONS, OD_OPTIONS, NOTE_OPTIONS, SUMP_LOCATIONS, SUMP_MATERIALS, SUMP_PROFILES, WORKSHEETS, LID_FIELDS, SUMP_TYPES, composeSumpLabel, entryRef } from '@/lib/survey'
+import { type SumpRow, type SurveyEntry, type EntryKind, type PhotoRow, type SumpType, ENTRY_KINDS, FITTINGS, BOLT_COUNTS, PIPE_OPTIONS, OD_OPTIONS, NOTE_OPTIONS, SUMP_LOCATIONS, SUMP_MATERIALS, SUMP_PROFILES, WORKSHEETS, LID_FIELDS, SUMP_TYPES, FLOOR_KINDS, FLOOR_LABEL, composeSumpLabel, entryRef } from '@/lib/survey'
 
 const inp = 'w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-card'
 const sel = inp
@@ -47,11 +47,19 @@ export function SurveySumpCard({ sump, photos, locked, saveAction, deleteAction,
   const [saveErr, setSaveErr] = useState<string | null>(null)
 
   const upd = (i: number, patch: Partial<SurveyEntry>) => { setEntries(rows => rows.map((r, j) => (j === i ? { ...r, ...patch } : r))); setDirty(true) }
+  // A new row starts as a copy of the first row of its kind (Trae 12/9/26): the lines into one sump are usually the
+  // same boot, pipe and size, so the tech only changes what differs. It takes the lowest number not in use.
   const add = (kind: EntryKind) => {
     const max = ENTRY_KINDS.find(k => k.kind === kind)!.max
-    const n = entries.filter(e => e.kind === kind).length + 1
-    if (n > max) return
-    setEntries(rows => [...rows, { kind, n, fitting: null, bolts: null, pipe: null, od: null, notes: null }]); setDirty(true)
+    const same = entries.filter(e => e.kind === kind)
+    if (same.length >= max) return
+    const used = new Set(same.map(e => e.n))
+    let n = 1; while (used.has(n)) n++
+    const first = [...same].sort((x, y) => x.n - y.n)[0]
+    const row: SurveyEntry = first
+      ? { kind, n, fitting: first.fitting, bolts: first.bolts, pipe: first.pipe, od: first.od, notes: first.notes, ...(first.floor ? { floor: true } : {}) }
+      : { kind, n, fitting: null, bolts: null, pipe: null, od: null, notes: null }
+    setEntries(rows => [...rows, row]); setDirty(true)
   }
   const remove = (i: number) => { const k = entries[i].kind; setEntries(rows => rows.filter((_, j) => j !== i).map(r => r)); setDirty(true); void k }
   const toggleWs = (w: string) => { setWorksheets(ws => (ws.includes(w) ? ws.filter(x => x !== w) : [...ws, w])); setDirty(true) }
@@ -117,15 +125,18 @@ export function SurveySumpCard({ sump, photos, locked, saveAction, deleteAction,
         </div>
 
         {worksheets.includes('fittings') && ENTRY_KINDS.map(k => {
-          const rows = entries.map((e, i) => ({ e, i })).filter(x => x.e.kind === k.kind)
+          const rows = entries.map((e, i) => ({ e, i })).filter(x => x.e.kind === k.kind).sort((x, y) => x.e.n - y.e.n)
           return (
             <div key={k.kind}>
-              <div className="flex items-center justify-between mb-1"><span className="text-sm font-semibold text-gray-800">{k.label}</span>{!locked && rows.length < k.max && <button type="button" onClick={() => add(k.kind)} className="text-xs text-blue-600 inline-flex items-center gap-1"><Plus className="w-3.5 h-3.5" /> add {k.kind}{rows.length + 1}</button>}</div>
+              <div className="flex items-center justify-between mb-1"><span className="text-sm font-semibold text-gray-800">{k.label}</span>{!locked && rows.length < k.max && <button type="button" onClick={() => add(k.kind)} className="text-xs text-blue-600 inline-flex items-center gap-1"><Plus className="w-3.5 h-3.5" /> add {k.kind === 'P' ? 'product line' : k.kind === 'V' ? 'vapor / vent line' : 'conduit'}{rows.length ? ` (copies ${entryRef(rows[0].e)})` : ''}</button>}</div>
               {rows.length === 0 && <p className="text-xs text-gray-400">None.</p>}
               <div className="space-y-2">
                 {rows.map(({ e, i }) => (
                   <div key={`${e.kind}${e.n}`} className="rounded-lg border border-gray-200 p-2 grid grid-cols-2 sm:grid-cols-6 gap-2 items-end">
-                    <div className="col-span-2 sm:col-span-1"><span className="text-xs font-bold text-gray-700">{entryRef(e)}</span></div>
+                    <div className="col-span-2 sm:col-span-1 flex sm:block items-center gap-3">
+                      <span className="text-xs font-bold text-gray-700">{entryRef(e)}</span>
+                      {FLOOR_KINDS.includes(e.kind) && <label className="sm:mt-1 flex items-center gap-1.5 text-xs text-gray-700"><input type="checkbox" disabled={locked} checked={!!e.floor} onChange={ev => upd(i, { floor: ev.target.checked })} className="size-4" />{FLOOR_LABEL}</label>}
+                    </div>
                     <div><label className={lbl}>Fitting</label><select disabled={locked} value={e.fitting ?? ''} onChange={ev => upd(i, { fitting: (ev.target.value || null) as SurveyEntry['fitting'] })} className={sel}><option value="">—</option>{FITTINGS.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}</select></div>
                     <div><label className={lbl}># bolts</label><select disabled={locked || e.fitting !== 'bolted'} value={e.bolts ?? ''} onChange={ev => upd(i, { bolts: ev.target.value ? Number(ev.target.value) : null })} className={sel}><option value="">—</option>{BOLT_COUNTS.map(b => <option key={b} value={b}>{b}</option>)}</select></div>
                     <div className="col-span-2 sm:col-span-1"><label className={lbl}>Pipe mfr & size</label><select disabled={locked} value={PIPE_OPTIONS.includes(e.pipe ?? '') ? e.pipe ?? '' : e.pipe ? 'Other' : ''} onChange={ev => upd(i, { pipe: ev.target.value === 'Other' ? (e.pipe && !PIPE_OPTIONS.includes(e.pipe) ? e.pipe : 'Other') : ev.target.value || null })} className={sel}><option value="">—</option>{PIPE_OPTIONS.map(p => <option key={p} value={p}>{p}</option>)}</select>{(e.pipe === 'Other' || (e.pipe && !PIPE_OPTIONS.includes(e.pipe))) && <input disabled={locked} placeholder="what pipe" value={e.pipe === 'Other' ? '' : e.pipe ?? ''} onChange={ev => upd(i, { pipe: ev.target.value || 'Other' })} className={`${inp} mt-1`} />}</div>

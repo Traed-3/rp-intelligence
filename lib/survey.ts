@@ -8,7 +8,13 @@
 
 export type EntryKind = 'P' | 'V' | 'C'
 export type Fitting = 'bolted' | 'thread_nut' | 'other'
-export type SurveyEntry = { kind: EntryKind; n: number; fitting: Fitting | null; bolts: number | null; pipe: string | null; od: string | null; notes: string | null }
+/** `floor` = the line comes up through the sump floor, not a side wall (product and vapor / vent lines; Trae 12/9/26). ICON's sheet has no box for it, so the PDF leads the row's notes with it. */
+export type SurveyEntry = { kind: EntryKind; n: number; fitting: Fitting | null; bolts: number | null; pipe: string | null; od: string | null; notes: string | null; floor?: boolean }
+/** Entry kinds that can come through the floor. */
+export const FLOOR_KINDS: readonly EntryKind[] = ['P', 'V']
+export const FLOOR_LABEL = 'Floor penetration'
+/** The row's notes as printed: "Floor penetration" first when it is one. */
+export const entryNotes = (e: Pick<SurveyEntry, 'notes' | 'floor'> | null | undefined) => [e?.floor ? FLOOR_LABEL : null, e?.notes].filter(Boolean).join('. ')
 export type LidMeasure = { a?: string; b?: string; c?: string; d?: string; e?: string }
 export type Worksheet = 'fittings' | 'lid' | 'damage'
 
