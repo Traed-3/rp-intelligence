@@ -41,7 +41,7 @@ beforeEach(() => {
 
 /** Every action that takes a mailbox, aimed at a mailbox + message that are not the caller's. */
 const everyAction = (mailbox: string, id: string, draft = 'r' + id): [method: 'GET' | 'POST', op: string, data: Record<string, unknown>][] => [
-  ['GET', 'messages', { mailbox }], ['GET', 'messages', { mailbox, view: 'all', q: 'private' }], ['GET', 'message', { mailbox, id }], ['GET', 'attachment', { mailbox, id, i: 0 }], ['GET', 'draft_prep', { mailbox, id }], ['GET', 'drafts', { mailbox }], ['GET', 'draft_open', { mailbox, draft }],
+  ['GET', 'messages', { mailbox }], ['GET', 'messages', { mailbox, view: 'all', q: 'private' }], ['GET', 'message', { mailbox, id }], ['GET', 'attachment', { mailbox, id, i: 0 }], ['GET', 'draft_prep', { mailbox, id }], ['GET', 'drafts', { mailbox }], ['GET', 'draft_open', { mailbox, draft }], ['POST', 'draft_untrash', { mailbox, message: id }],
   ['POST', 'sync', { mailbox }], ['POST', 'mark', { mailbox, id }], ['POST', 'file', { mailbox, id, dest: 'Trash' }],
   ['POST', 'done', { mailbox, id }], ['POST', 'star', { mailbox, id }], ['POST', 'bulk', { mailbox, ids: [id], action: 'Trash' }], ['POST', 'signature', { mailbox, text: 'x' }],
   ['POST', 'send', { mailbox, mode: 'new', to: 'x@example.com', subject: 'hi', body: 'hi', confirmed: true }],
@@ -51,7 +51,7 @@ const everyAction = (mailbox: string, id: string, draft = 'r' + id): [method: 'G
   ['GET', 'blocks', { mailbox }], ['POST', 'block', { mailbox, addr: 'someone@example.com' }],
   ['GET', 'rules', { mailbox }], ['POST', 'rule_save', { mailbox, match: { from: 'someone@example.com' }, action: { archive: true } }], ['POST', 'rule_delete', { mailbox, id: '00000000-0000-4000-8000-000000000000' }],
   ['POST', 'snooze', { mailbox, id, until: Date.now() + 3_600_000 }],
-  ['POST', 'plate_add', { mailbox, id }], ['POST', 'disconnect', { mailbox }],
+  ['POST', 'plate_add', { mailbox, id }], ['POST', 'draft_trash', { mailbox, draft }], ['POST', 'disconnect', { mailbox }],
 ]
 
 describe('one person cannot reach another person\'s mailbox', () => {

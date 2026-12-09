@@ -5,7 +5,7 @@ import { syncMailbox } from '@/lib/rpmail/sync'
 import { state, overview } from '@/lib/rpmail/overview'
 import { notifyTest } from '@/lib/rpmail/background'
 import { plateDone, plateAdd } from '@/lib/rpmail/overview'
-import { draftList, draftOpen } from '@/lib/rpmail/drafts'
+import { draftList, draftOpen, draftTrash, draftUntrash } from '@/lib/rpmail/drafts'
 import { listMessages, readMessage, readAttachment, markRead, fileMessage, undoMove, markDone, setSignature, draftPrep, sendMail } from '@/lib/rpmail/mail-ops'
 import { setPrefs, doneList, setStar, bulk } from '@/lib/rpmail/extras'
 import { labelList, labelSave, labelDelete, labelApply, blockList, blockSender, ruleList, ruleSave, ruleDelete } from '@/lib/rpmail/organize'
@@ -89,6 +89,8 @@ const POSTS: Record<string, { any?: boolean; run: (who: Me, b: B) => Promise<unk
   send: { run: (who, b) => sendMail(who, b) },
   schedule: { run: (who, b) => scheduleMail(who, b) },
   schedule_cancel: { run: (who, b) => scheduleCancel(who, b) },
+  draft_trash: { run: (who, b) => draftTrash(who, b) },
+  draft_untrash: { run: (who, b) => draftUntrash(who, b) },
   schedule_now: { run: (who, b) => scheduleNow(who, b) },
   plate_done: { run: (who, b) => plateDone(who, b) },
   plate_add: { run: (who, b) => plateAdd(who, b) },

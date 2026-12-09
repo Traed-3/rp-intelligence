@@ -28,6 +28,7 @@ const msgs: M[] = [
   { id: 'e1', t: 'T5', name: 'Solo Tech', addr: 'solo@rp.com', to: ME, date: now - 9 * H, subject: 'Truck Q17 back in service', inbox: true, unread: true, text: 'Q17 is back from the shop.' },
 ]
 // Drafts saved in Gmail Drafts. Sending one takes it off this list, as Gmail does.
+const trashedDrafts: typeof drafts = []
 const drafts = [
   { id: 'r1', date: now - 26 * H, to: 'bo@county.gov', subject: 'Inspection window for SU-4710', text: 'Bo, can we move the inspection to Thursday?', html: '<div>Bo, can we move the inspection to <b>Thursday</b>?</div>', files: [{ i: 0, name: 'site-plan.pdf', size: 210_000 }] },
   { id: 'r2', date: now - 3 * H, to: '', subject: '', text: 'Notes for Monday', html: '<div>Notes for Monday</div><ul><li>Order drop tubes</li></ul>', files: [] as { i: number; name: string; size: number }[] },
@@ -87,6 +88,9 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   if (op === 'contacts') return json({ contacts: [] })
   const waitingFor = (id: string) => scheduled.find(x => x.draft_id === id && x.status === 'waiting')?.send_at ?? null
   if (op === 'drafts') return json({ drafts: drafts.map(d => ({ id: d.id, thread_id: d.id, date: d.date, to: d.to, subject: d.subject, snippet: d.text.slice(0, 80), scheduled_at: waitingFor(d.id) })) })
+  // Delete a draft (to Trash) and Undo, as the real ones do: the draft leaves Drafts and comes back.
+  if (op === 'draft_trash') { const i = drafts.findIndex(x => x.id === body.draft); if (i < 0) return json({ error: 'That draft is no longer there.' }, 400); trashedDrafts.push(drafts.splice(i, 1)[0]); return json({ message: 'm' + body.draft }) }
+  if (op === 'draft_untrash') { const i = trashedDrafts.findIndex(x => 'm' + x.id === body.message); if (i >= 0) drafts.push(trashedDrafts.splice(i, 1)[0]); return json({ ok: true }) }
   if (op === 'draft_open') { const d = drafts.find(x => x.id === q.get('draft')); return d ? json({ draft: d.id, to: d.to, cc: '', subject: d.subject, html: d.html, reply: false, attachments: d.files, scheduled_at: waitingFor(d.id) }) : json({ error: 'That draft is no longer in Gmail.' }, 400) }
   if (op === 'search_all') { const w = (q.get('q') ?? '').toLowerCase().split(/\s+/).filter(Boolean); return json({ messages: msgs.filter(m => w.every(x => (m.subject + ' ' + m.name + ' ' + m.addr + ' ' + m.text).toLowerCase().includes(x))).map(m => ({ ...item(m), where: m.inbox ? 'Inbox' : m.sent ? 'Sent' : 'RPS / Claude Anthropic' })), left: 0, missed: [] }) }
   if (op === 'scheduled') return json({ scheduled: scheduled.map(x => ({ ...x, mailbox_id: q.get('mailbox') ?? BOX })) })
