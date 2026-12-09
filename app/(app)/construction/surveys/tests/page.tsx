@@ -3,6 +3,9 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { requireFieldSurveys } from '@/lib/construction-guard'
 import { testTitle, ITEM_KINDS, FORMS } from '@/lib/containment-test'
 import { createTest } from './actions'
+import { ContainmentJobFields } from '@/components/construction/containment-job-fields'
+import { resolveJobSites, fullAddress } from '@/lib/containment-test-sites'
+import { BRANDS } from '@/lib/service-tickets'
 import { Droplets } from '@/components/icons/solar'
 import { TitleIcon } from '@/components/ui/title-icon'
 
@@ -16,8 +19,21 @@ export default async function ContainmentTestsPage() {
   const admin = createAdminClient()
   const [{ data: tests }, { data: jobs }] = await Promise.all([
     (() => { const q = admin.from('con_containment_tests').select('id, site_number, facility_name, state, test_date, tester_name, status, updated_at').eq('company_id', profile.company_id); return (profile.ownOnly ? q.eq('created_by', profile.id) : q).order('updated_at', { ascending: false }).limit(80) })(),
-    admin.from('con_jobs').select('id, site_number, gas_brand, work_order_number, con_sites(state)').eq('company_id', profile.company_id).neq('stage', 'complete').order('site_number'),
+    admin.from('con_jobs').select('id, site_id, site_number, gas_brand, facility_address, work_order_number').eq('company_id', profile.company_id).neq('stage', 'complete').order('site_number'),
   ])
+  const sites = await resolveJobSites(admin, profile.company_id, jobs ?? [])
+  // A site that was tested before keeps the facility name used then.
+  const priorName = new Map<string, string>()
+  for (const t of tests ?? []) if (t.site_number && t.facility_name && !priorName.has(t.site_number.toUpperCase())) priorName.set(t.site_number.toUpperCase(), t.facility_name)
+  const jobOptions = (jobs ?? []).map(j => {
+    const r = sites.get(j.id)
+    const facility = priorName.get((j.site_number ?? '').toUpperCase()) ?? r?.facility_name ?? ''
+    return {
+      id: j.id, site_number: j.site_number ?? '', facility_name: facility, address: r?.address ?? '', city: r?.city ?? '', zip: r?.zip ?? '', full_address: r ? fullAddress(r) : '',
+      label: `${j.site_number}${j.gas_brand ? ` · ${j.gas_brand}` : ''}${r?.state ? ` · ${r.state}` : ''}${profile.fullAccess && j.work_order_number ? ` · ${j.work_order_number}` : ''}`,
+    }
+  })
+  const brands = [...new Set([...BRANDS, ...(jobs ?? []).map(j => j.gas_brand), ...(tests ?? []).map(t => t.facility_name)].filter((b): b is string => !!b && !!b.trim()))]
   const results = new Map<string, { n: number; fail: boolean }>()
   if (tests?.length) {
     const { data: items } = await admin.from('con_containment_test_items').select('test_id, result').in('test_id', tests.map(t => t.id))
@@ -59,12 +75,7 @@ export default async function ContainmentTestsPage() {
         <div className="rp-card overflow-hidden">
           <div className="px-4 py-2.5 text-xs font-semibold uppercase tracking-wide bg-emerald-600 text-white">New test</div>
           <form action={createTest} className="p-4 space-y-3">
-            <div><label className={lbl}>Job (fills site, address and state)</label><select name="job_id" defaultValue="" className={inp}><option value="">— no job, type the site —</option>{(jobs ?? []).map(j => { const st = (j.con_sites as unknown as { state: string | null } | null)?.state; return <option key={j.id} value={j.id}>{j.site_number}{j.gas_brand ? ` · ${j.gas_brand}` : ''}{st ? ` · ${st}` : ''}{profile.fullAccess && j.work_order_number ? ` · ${j.work_order_number}` : ''}</option> })}</select></div>
-            <div className="grid grid-cols-2 gap-2">
-              <div><label className={lbl}>Site #</label><input name="site_number" placeholder="11009" className={inp} /></div>
-              <div><label className={lbl}>Facility name</label><input name="facility_name" placeholder="Global Exxon" className={inp} /></div>
-            </div>
-            <div><label className={lbl}>Address (street, city, ST zip)</label><input name="address" placeholder="6971 Baltimore Annapolis Blvd, Brooklyn, MD 21225" className={inp} /></div>
+            <ContainmentJobFields jobs={jobOptions} brands={brands} inp={inp} jobLabel="Job (fills site, facility and address)" emptyLabel="— no job, type the site —" />
             <div><label className={lbl}>Form</label><select name="state" defaultValue="" className={inp}><option value="">Auto from the site address (Maryland → MDE, any other state → RPS)</option>{FORMS.map(s => <option key={s.value} value={s.value}>{s.label} — {s.agency} form</option>)}</select></div>
             <div className="grid grid-cols-2 gap-2">
               <div><label className={lbl}>First item</label><select name="kind" defaultValue="udc" className={inp}>{ITEM_KINDS.map(k => <option key={k.value} value={k.value}>{k.label}</option>)}</select></div>
