@@ -1,6 +1,6 @@
 import { MarkOrigin } from '@/components/origin-back'
 import Link from 'next/link'
-import { ClipboardCheck, ClipboardList, Droplets, FileBadge, Fuel, HardHat, Package, Receipt, ShieldCheck, Truck, TriangleAlert, type AppIcon } from '@/components/icons/solar'
+import { CalendarCheck, ClipboardCheck, ClipboardList, Droplets, FileBadge, Fuel, HardHat, Package, Receipt, ShieldCheck, Truck, TriangleAlert, type AppIcon } from '@/components/icons/solar'
 import { requireFieldSurveys } from '@/lib/construction-guard'
 import { TitleIcon } from '@/components/ui/title-icon'
 
@@ -20,6 +20,7 @@ const TILES: Tile[] = [
   { href: '/forms/droptube', icon: Fuel, title: 'Droptube Installation', body: 'The droptube procedure step by step: measure, tank chart, mark, assemble, verify. Records A, B and 93% ullage, with the photos for management.' },
   { href: '/forms/tank-charts', icon: Fuel, title: 'Tank Charts', body: 'Look up a tank chart by the tank\'s max gallons or diameter, and add the ones you find. The droptube form reads the 93% inches from these.' },
   { href: '/forms/jsa', icon: HardHat, title: 'JSA: Job Safety Analysis', body: 'Before work starts: pick the JSA sheets for today\'s work, go over the hazards, controls and PPE, and the whole crew signs on the phone.' },
+  { href: '/forms/daily-update', icon: CalendarCheck, title: 'Daily Project Update', body: 'End of the day on a job: what was done, what is left, the crew and hours, and the photos. Saves on the job and emails the update to the Construction Department.' },
   { href: '/forms/job-ticket', icon: ClipboardList, title: 'Job Ticket', body: 'The day\'s work on a job: crew hours, materials, your signature, then the manager signs on your phone or theirs.' },
   { href: '/forms/pre-trip', icon: Truck, title: 'Pre-Trip Inspection', body: 'Daily truck and trailer walk-around. Mark each line OK, Remark or N/A; finish makes the PDF.' },
   { href: '/expenses/new?from=forms', icon: Receipt, title: 'Submit a Receipt', body: 'Snap the receipt and the app fills in the amount, vendor and card. Pick the truck, job or Shop Stock and send it to the office.' },

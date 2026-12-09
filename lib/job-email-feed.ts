@@ -17,6 +17,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { listMessages, getMessage, getThread, getAttachment, listAttachments, header, parseAddress, extractText, connectedInboxes } from '@/lib/billing-gmail-client'
 import { stripQuoted, INBOX_BUCKET, type ThreadReply } from '@/lib/billing-inbox-sync'
 import { backfillFieldTicketsForJob } from '@/lib/field-ticket-gmail-match'
+import { DAILY_UPDATE_HEADER } from '@/lib/daily-project-update'
 
 const DOCS_BUCKET = 'construction-docs'
 const MAX_PHOTO_BYTES = 12 * 1024 * 1024
@@ -28,6 +29,8 @@ const MAX_TICKET_JOBS_PER_PASS = 3
 const PHOTO_MIME = /^image\/(jpeg|jpg|png|heic|heif|webp)$/i
 const PHOTO_EXT = /\.(jpe?g|png|heic|heif|webp)$/i
 const RPS_TECH = /@rappahannockpetroleum\.com$|\.rp@gmail\.com$|^econstruction\.rp@gmail\.com$/i
+/** The last line of an update emailed by the app (lib/daily-project-update.ts `updateBody`). */
+const FORM_UPDATE_MARK = /Sent from RP Intelligence, Forms > Daily Project Update/i
 const NOISE_SUBJECT = /action required|work order|status updates|shared folders|returns spreadsheet|packing slip|invoice/i
 
 type Budget = { deadline: number }
@@ -94,6 +97,9 @@ export async function syncTechUpdates(opts: { sinceDays?: number; budget?: Budge
       const subject = header(msg, 'Subject')
       const from = parseAddress(header(msg, 'From'))
       if (NOISE_SUBJECT.test(subject) || !RPS_TECH.test(from.email) || !/update/i.test(subject)) { out.skipped++; continue }
+      // An update filed in Forms -> Daily Project Update is already on the job when its email lands here (or is
+      // forwarded on by the office): never file it a second time.
+      if (header(msg, DAILY_UPDATE_HEADER) || FORM_UPDATE_MARK.test(extractText(msg))) { out.skipped++; continue }
       const keys = siteKeysFromSubject(subject)
       const job = await findJobForKeys(admin, keys)
       if (!job) { out.unmatched.push(subject); continue }
