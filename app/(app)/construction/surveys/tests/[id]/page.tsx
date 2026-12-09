@@ -1,5 +1,6 @@
 import { OriginBack } from '@/components/origin-back'
 import Link from 'next/link'
+import { KeepForm } from '@/components/keep-form'
 import { notFound } from 'next/navigation'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { requireFieldSurveys } from '@/lib/construction-guard'
@@ -59,7 +60,7 @@ export default async function ContainmentTestPage({ params }: { params: Promise<
 
       <details className="rp-card" open={!locked && (!t.facility_id || (t.state === 'MD' && !t.tester_cert))}>
         <summary className="px-4 py-3 text-sm font-semibold text-gray-800 cursor-pointer">Facility, owner and tester</summary>
-        <form action={saveTestHeader.bind(null, id)} className="p-4 pt-0 grid grid-cols-2 sm:grid-cols-3 gap-2">
+        <KeepForm action={saveTestHeader.bind(null, id)} className="p-4 pt-0 grid grid-cols-2 sm:grid-cols-3 gap-2">
           <div><label className={lbl}>Form (from the site&apos;s state{t.state !== 'XX' ? `: ${t.state}` : ''})</label><select name="state" defaultValue={t.state === 'MD' ? 'MD' : 'OTHER'} disabled={locked} className={inp}>{FORMS.map(s => <option key={s.value} value={s.value}>{s.label} — {s.agency} form</option>)}</select></div>
           <ContainmentJobFields split jobs={jobOptions} brands={brands} locked={locked} inp={inp} jobLabel="Job (fills site, facility and address)" emptyLabel="— none —"
             initial={{ job_id: t.job_id, site_number: t.site_number, facility_name: t.facility_name, address: t.address, city: t.city, zip: t.zip }}>
@@ -86,7 +87,7 @@ export default async function ContainmentTestPage({ params }: { params: Promise<
           </>}
           <div className="col-span-2 sm:col-span-3"><label className={lbl}>Comments (prints in the form&apos;s comments box)</label><textarea name="comments" rows={2} defaultValue={t.comments ?? ''} disabled={locked} className={inp} /></div>
           {!locked && <div className="col-span-2 sm:col-span-3"><button className="rounded-lg bg-foreground text-background px-4 py-2 text-sm font-semibold">Save facility and tester</button></div>}
-        </form>
+        </KeepForm>
       </details>
 
       {items.map(it => (

@@ -51,7 +51,7 @@ export function ContainmentItemCard({ item, state, locked, saveAction, deleteAct
 
   return (
     <div className={`rounded-2xl border bg-card shadow-sm overflow-hidden ${result === 'fail' ? 'border-red-300' : result === 'pass' ? 'border-emerald-300' : 'border-gray-200'}`}>
-      <form action={fd => start(async () => { setErr(null); try { await saveAction(fd); setDirty(false); setSaved(true) } catch (e) { setErr(e instanceof Error ? e.message : 'Save failed') } })} className="p-4 space-y-4">
+      <form onSubmit={ev => { ev.preventDefault(); if (pending) return; const fd = new FormData(ev.currentTarget); start(async () => { setErr(null); try { await saveAction(fd); setDirty(false); setSaved(true) } catch (e) { setErr(e instanceof Error ? e.message : 'Save failed') } }) }} className="p-4 space-y-4">
         <input type="hidden" name="kind" value={kind} />
         <div className="flex flex-wrap items-end gap-2">
           <div className="w-52"><label className={lbl}>What is being tested</label>
