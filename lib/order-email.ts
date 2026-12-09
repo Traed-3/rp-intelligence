@@ -48,7 +48,7 @@ export type OrderDraftInput = {
   note?: string | null
 }
 
-export type OrderDraft = { to: string; cc: string[]; subject: string; body: string }
+export type OrderDraft = { to: string; cc: string[]; subject: string; body: string; bcc?: string[] }
 
 export function buildOrderDraft(i: OrderDraftInput): OrderDraft {
   const v = ORDER_VENDORS[i.vendor] ?? ORDER_VENDORS.other
@@ -73,22 +73,18 @@ export function buildOrderDraft(i: OrderDraftInput): OrderDraft {
 }
 
 export function mailtoHref(d: OrderDraft): string {
-  const q = new URLSearchParams({ cc: d.cc.join(','), subject: d.subject, body: d.body })
+  const q = new URLSearchParams({ ...(d.cc.length ? { cc: d.cc.join(',') } : {}), ...(d.bcc?.length ? { bcc: d.bcc.join(',') } : {}), subject: d.subject, body: d.body })
   return `mailto:${encodeURIComponent(d.to)}?${q.toString().replace(/\+/g, '%20')}`
 }
 
 /**
- * The survey email, the way Trae sends them: "Gary & Team: The following attachment is the survey forms and pics of entry
- * fittings needed. Please let me know if you have any questions." To tech support with orders copied, Shannon + econstruction CC.
+ * The survey email to ICON, by Trae's ICON rules (10/5/26, restated 12/9/26): to tech support only for a quote (orders@
+ * added for a quote + order), econstruction blind-copied, subject "<site> ICON Material Quote", "Icon Team:" and the fixed
+ * two sentences. No name at the bottom: the Gmail signature of the Construction Department mailbox signs it.
  */
 export function buildSurveyEmail(i: { site: string; siteName?: string | null; address?: string | null; sumps: string[]; request: 'quote' | 'order' }): OrderDraft {
-  const where = [i.siteName, i.address].filter(Boolean).join(', ')
-  const subject = `${i.site} ICON Material ${i.request === 'order' ? 'Quote - Order' : 'Quote Request'}${i.sumps.length ? ` (${i.sumps.join(', ')})` : ''}`
-  const body = [
-    IS_DEMO ? 'Support Team:' : 'Gary & Team:',
-    '',
-    `The following attachment is the survey forms and pics of the entry fittings needed at ${i.site}${where ? ` (${where})` : ''}${i.sumps.length ? `: ${i.sumps.join(', ')}` : ''}. Please put together the part numbers and pricing${i.request === 'order' ? ' so we can place the order' : ''}. Let me know if you have any questions and thank you for your help!`,
-    // No name at the bottom (Trae 12/9/26): the Gmail signature of the mailbox it is sent from signs it.
-  ].join('\n')
-  return { to: `${ORDER_VENDORS.icon_support.to}, ${ORDER_VENDORS.icon.to}`, cc: ORDER_CC, subject, body }
+  const subject = `${i.site} ICON Material Quote${i.request === 'order' ? ' - Order' : ''}`
+  const body = ['Icon Team:', '', 'The following attachment is the survey forms and pics of entry fittings needed.  Please let me know if you have any questions.'].join('\n')
+  const to = i.request === 'order' ? `${ORDER_VENDORS.icon_support.to}, ${ORDER_VENDORS.icon.to}` : ORDER_VENDORS.icon_support.to
+  return { to, cc: [], bcc: IS_DEMO ? [] : ['econstruction.rp@gmail.com'], subject, body }
 }

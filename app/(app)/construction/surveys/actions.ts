@@ -2,6 +2,7 @@
 
 import { sendDocumentEmail } from '@/lib/email'
 import { FORMS_COPY_TO } from '@/lib/forms-copy'
+import { createIconDraft, removeIconDraft } from '@/lib/survey-icon-draft'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
@@ -169,15 +170,23 @@ export async function completeSurvey(id: string): Promise<void> {
     category: 'photos', doc_type: 'icon_survey', review_status: 'filed', uploaded_by: p.id, imported_by: 'field_survey', imported_at: new Date().toISOString(),
   }).select('id').single()
   await admin.from('con_surveys').update({ status: 'complete', pdf_document_id: doc?.id ?? null, updated_at: new Date().toISOString() }).eq('id', id)
-  // The email to ICON, in Trae's voice, ready on the plate. The app never sends mail.
+  // The email to ICON, by the ICON rules, ready on the plate. Nothing is sent to ICON from here.
   const draft = buildSurveyEmail({ site: bundle.survey.site_number ?? title, siteName: bundle.survey.site_name, address: bundle.survey.address, sumps: bundle.sumps.map(s => s.sump_label), request: 'quote' })
   // The send-to-ICON task belongs on Trae's plate (ICON orders are his). His login moved to the Proton address; the old
   // lookup found nobody and the task landed on the tech's own plate (SU-8001, 12/9/26). Falls back to whoever finished it.
   const { data: owner } = await admin.from('profiles').select('id').eq('company_id', p.company_id).in('email', ['finance.trae@proton.me', 'dodson3.trae@gmail.com']).eq('is_active', true).order('created_at').limit(1).maybeSingle()
+  // The same email goes into econstruction's Drafts with the PDF attached, ready for Trae to send. A survey that was
+  // reopened and finished again replaces its earlier draft instead of leaving two. Never blocks finishing.
+  const { data: before } = await admin.from('con_tasks').select('action').eq('company_id', p.company_id).eq('source_key', `survey|${id}`)
+  for (const row of before ?? []) {
+    const old = (row.action as { gmail_draft?: { id?: string } } | null)?.gmail_draft?.id
+    if (old) await removeIconDraft(p.company_id, old)
+  }
+  const made = await createIconDraft(p.company_id, draft, { name: fileName, data: pdf })
   await admin.from('con_tasks').upsert({
     company_id: p.company_id, owner_id: owner?.id ?? p.id, kind: 'order', site_number: bundle.survey.site_number, job_id: bundle.survey.job_id, priority: 2, status: 'open',
     title: `Send ${title} sump survey to ICON for part numbers`, detail: `Survey ${bundle.survey.survey_date} by ${bundle.survey.tech_name ?? 'tech'}: ${bundle.sumps.map(s => s.sump_label).join(', ')}. PDF is on the job under Documents.`,
-    source: 'signal', source_key: `survey|${id}`, action: { type: 'order_email', vendor: 'icon_support', draft, draft_status: 'drafted', drafted_at: new Date().toISOString(), attachments: [{ bucket: BUCKET, path, name: fileName }], survey_id: id },
+    source: 'signal', source_key: `survey|${id}`, action: { type: 'order_email', vendor: 'icon_support', draft, draft_status: 'drafted', drafted_at: new Date().toISOString(), attachments: [{ bucket: BUCKET, path, name: fileName }], survey_id: id, ...(made.ok ? { gmail_draft: made.draft } : { gmail_draft_error: made.error.slice(0, 200) }) },
   }, { onConflict: 'company_id,owner_id,source_key' })
   // A copy of the finished PDF goes to the Construction Department mailbox (Trae 12/9/26). No pricing in a survey.
   // It never blocks finishing: the PDF is already on the job and on the plate card.
