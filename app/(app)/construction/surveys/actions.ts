@@ -43,9 +43,20 @@ export async function createSurvey(formData: FormData): Promise<void> {
   const surveyType = str(formData.get('survey_type')) ?? 'icon_fittings'
   const chosen = SURVEY_TYPES.find(t => t.value === surveyType)
   if (!chosen || !chosen.ready) throw new Error(`${chosen?.label ?? surveyType} is not ready yet`)
+  const surveyDate = str(formData.get('survey_date')) ?? new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' })
+  // Start pressed again while the first press was still loading (12/9/26: 38 blank drafts for one site in a minute
+  // on a slow phone connection): open the draft this person just started for the same site instead of making another.
+  {
+    let q = admin.from('con_surveys').select('id').eq('company_id', p.company_id).eq('created_by', p.id).eq('status', 'draft').eq('survey_type', surveyType).eq('survey_date', surveyDate)
+      .gte('created_at', new Date(Date.now() - 2 * 60_000).toISOString())
+    q = site ? q.eq('site_number', site) : q.is('site_number', null)
+    q = jobId ? q.eq('job_id', jobId) : q.is('job_id', null)
+    const { data: recent } = await q.order('created_at', { ascending: false }).limit(1).maybeSingle()
+    if (recent) redirect(`/construction/surveys/${recent.id}`)
+  }
   const { data, error } = await admin.from('con_surveys').insert({
     company_id: p.company_id, job_id: jobId, survey_type: surveyType, site_number: site, site_name: siteName, address,
-    survey_date: str(formData.get('survey_date')) ?? new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }),
+    survey_date: surveyDate,
     tech_name: str(formData.get('tech_name')) ?? p.full_name, tech_phone: str(formData.get('tech_phone')) ?? p.phone, tech_email: str(formData.get('tech_email')) ?? p.email,
     created_by: p.id,
   }).select('id').single()
