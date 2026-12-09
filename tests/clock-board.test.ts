@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildBoard, doingOf, isMoving, placeOf, type BoardEntry } from '@/lib/clock-board'
+import { buildBoard, doingOf, homeOf, isMoving, placeOf, type BoardEntry } from '@/lib/clock-board'
 
 const NOW = new Date('2026-12-08T20:00:00Z')                       // 3:00 PM Eastern
 const e = (o: Partial<BoardEntry> & { profile_id: string; name: string }): BoardEntry => ({
@@ -61,5 +61,12 @@ describe('the board', () => {
     const b = buildBoard([e({ profile_id: 'x', name: 'X', clock_out: '2026-12-08T16:00:00Z' }), e({ profile_id: 'x', name: 'X', clock_in: '2026-12-08T17:00:00Z' })], [], NOW)
     expect(b.on.flatMap(g => g.people).length).toBe(1)
     expect(b.out.length).toBe(0)
+  })
+
+  it('keeps someone with a desk at their office, whatever the log says', () => {
+    expect(homeOf('construction_admin')).toBe('Construction Office')
+    expect(homeOf('field_tech')).toBeNull()
+    expect(placeOf({ job_site: null, store_number: null, notes: 'Truck log live | Helping CLS (9:02 AM)', home: 'Construction Office' })).toBe('Construction Office')
+    expect(placeOf({ job_site: null, store_number: '10654', notes: 'Truck log live | L shop to 10654 (9:02 AM)', home: 'Construction Office' })).toBe('Construction Office')
   })
 })

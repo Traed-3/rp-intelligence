@@ -12,6 +12,8 @@ import { nyDay } from '@/lib/time-clock'
 export type BoardEntry = {
   id: string; profile_id: string; name: string; clock_in: string; clock_out: string | null; total_minutes: number | null
   notes: string | null; store_number: string | null; job_site: string | null; job_id: string | null; needs_review: boolean
+  /** A fixed place for someone who works from a desk, whatever their log says. See homeOf. */
+  home?: string | null
 }
 export type Doing = { text: string; at: string | null }
 
@@ -24,10 +26,18 @@ export function doingOf(notes: string | null | undefined): Doing | null {
   return { text: m[1].trim(), at: m[2] ?? null }
 }
 
-export const ROAD = 'On the road', NO_SITE = 'No site logged'
+export const ROAD = 'On the road', NO_SITE = 'No site logged', OFFICE = 'Construction Office'
+/**
+ * People who are always at the same desk. Peggy (construction admin) works from her office in the construction
+ * department and is always there (Trae, 12/9/26), so she never belongs under "No site logged" or a site her log mentions.
+ */
+export function homeOf(role: string | null | undefined): string | null {
+  return role === 'construction_admin' ? OFFICE : null
+}
 const SHOP = /(?:^|[\s@])(?:the\s+)?shop\b/i
 /** Where the person is, for grouping: on the road, the job's site, the site named in the log, "Shop", or no site logged. */
-export function placeOf(e: Pick<BoardEntry, 'job_site' | 'store_number' | 'notes'>): string {
+export function placeOf(e: Pick<BoardEntry, 'job_site' | 'store_number' | 'notes' | 'home'>): string {
+  if (e.home) return e.home
   const d = doingOf(e.notes)
   if (d && /^(?:@|at|arrived at|now at)\s*(?:the\s+)?shop\b/i.test(d.text)) return 'Shop'
   if (isMoving(e.notes)) return ROAD                       // "L 10654 to shop": they have left, wherever they are headed
@@ -60,7 +70,7 @@ export function buildBoard(entries: BoardEntry[], regulars: { profile_id: string
   for (const e of [...mine].sort((a, b) => a.clock_in.localeCompare(b.clock_in))) (e.clock_out ? closed : open).set(e.profile_id, e)
   const groups = new Map<string, BoardEntry[]>()
   for (const e of open.values()) groups.set(placeOf(e), [...(groups.get(placeOf(e)) ?? []), e])
-  const rank = (p: string) => p === ROAD ? 1 : p === 'Shop' ? 2 : p === NO_SITE ? 3 : 0
+  const rank = (p: string) => p === ROAD ? 1 : p === 'Shop' ? 2 : p === OFFICE ? 3 : p === NO_SITE ? 4 : 0
   const on = [...groups.entries()]
     .map(([place, people]) => ({ place, people: people.sort((a, b) => a.name.localeCompare(b.name)) }))
     .sort((a, b) => rank(a.place) - rank(b.place) || b.people.length - a.people.length || a.place.localeCompare(b.place, undefined, { numeric: true }))

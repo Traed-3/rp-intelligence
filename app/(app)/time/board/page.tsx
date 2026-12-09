@@ -7,16 +7,16 @@ import { StatusPill } from '@/components/ui/status-pill'
 import { buttonVariants } from '@/components/ui/button'
 import { AutoRefresh } from '@/components/time/auto-refresh'
 import { addDaysTo, hoursSince, hoursText, isTimeManager, nyDateLabel, nyDay, nyRange, nyTime } from '@/lib/time-clock'
-import { buildBoard, doingOf, isMoving, type BoardEntry } from '@/lib/clock-board'
+import { buildBoard, doingOf, homeOf, isMoving, type BoardEntry } from '@/lib/clock-board'
 
 export const dynamic = 'force-dynamic'
 
 type Raw = {
   id: string; profile_id: string; clock_in: string; clock_out: string | null; total_minutes: number | null; notes: string | null
   store_number: string | null; needs_review: boolean; con_job_id: string | null
-  profiles: { full_name: string | null } | null; con_jobs: { site_number: string | null } | null
+  profiles: { full_name: string | null; role: string | null } | null; con_jobs: { site_number: string | null } | null
 }
-const COLS = 'id, profile_id, clock_in, clock_out, total_minutes, notes, store_number, needs_review, con_job_id, profiles!time_clock_entries_profile_id_fkey(full_name), con_jobs(site_number)'
+const COLS = 'id, profile_id, clock_in, clock_out, total_minutes, notes, store_number, needs_review, con_job_id, profiles!time_clock_entries_profile_id_fkey(full_name, role), con_jobs(site_number)'
 
 function Stat({ n, label, tone }: { n: number; label: string; tone: 'success' | 'neutral' | 'warning' }) {
   return (
@@ -46,6 +46,7 @@ export default async function ClockBoardPage() {
   const rows: BoardEntry[] = ([...(stillOpen ?? []), ...(todays ?? [])] as unknown as Raw[]).map(r => ({
     id: r.id, profile_id: r.profile_id, name: r.profiles?.full_name ?? 'Unknown', clock_in: r.clock_in, clock_out: r.clock_out, total_minutes: r.total_minutes,
     notes: r.notes, store_number: r.store_number, job_site: r.con_jobs?.site_number ?? null, job_id: r.con_job_id, needs_review: r.needs_review,
+    home: homeOf(r.profiles?.role),
   }))
   const regulars = new Map<string, string>()
   for (const r of (recent ?? []) as unknown as { profile_id: string; profiles: { full_name: string | null; is_active: boolean | null } | null }[]) {
