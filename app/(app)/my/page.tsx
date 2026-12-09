@@ -1,3 +1,4 @@
+import { ICON_DRAFTS_URL } from '@/lib/survey-icon-draft'
 import Link from 'next/link'
 import { mayPriceQuoteLine, hidesPricing } from '@/lib/role-access'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -496,7 +497,7 @@ function Tickets({ refs, urls }: { refs: TicketRef[]; urls: TicketUrls }) {
 
 /** The control that handles the need from the row: price a quote line, draft the order mail, or just answer and close. */
 function Resolver({ t, vendorQuoteOnly = false }: { t: TaskRow; vendorQuoteOnly?: boolean }) {
-  const a = (t.action ?? {}) as { type?: string; vendor?: OrderVendorKey; draft?: OrderDraft; draft_status?: string; site_name?: string; address?: string; work_order?: string; takeoff?: string; items?: string; attachments?: { name: string }[]; survey_id?: string }
+  const a = (t.action ?? {}) as { type?: string; vendor?: OrderVendorKey; draft?: OrderDraft; draft_status?: string; gmail_draft?: { id: string; mailbox: string }; gmail_draft_error?: string; site_name?: string; address?: string; work_order?: string; takeoff?: string; items?: string; attachments?: { name: string }[]; survey_id?: string }
   const input = 'rounded border border-gray-300 px-1.5 py-0.5 text-[11px]'
   if (a.type === 'quote_line_price') {
     return (
@@ -523,13 +524,15 @@ function Resolver({ t, vendorQuoteOnly = false }: { t: TaskRow; vendorQuoteOnly?
         {d ? (
           <>
             <div className="font-semibold text-emerald-900">Order email drafted{a.draft_status === 'sent' ? ' · sent' : ''}</div>
-            <div className="text-gray-700"><b>To</b> {d.to} · <b>Cc</b> {d.cc.join(', ')}</div>
+            {a.gmail_draft && <div className="text-emerald-900">The draft is in <b>{a.gmail_draft.mailbox}</b> Drafts with the PDF attached. <a href={ICON_DRAFTS_URL} target="_blank" rel="noopener" className="text-blue-600 hover:underline">Open Drafts</a>, check it and send it from there.</div>}
+            {a.gmail_draft_error && <div className="text-red-700">The draft could not be put in econstruction Drafts ({a.gmail_draft_error}). Use the buttons below.</div>}
+            <div className="text-gray-700"><b>To</b> {d.to}{d.cc.length ? <> · <b>Cc</b> {d.cc.join(', ')}</> : null}{d.bcc?.length ? <> · <b>Bcc</b> {d.bcc.join(', ')}</> : null}</div>
             <div className="text-gray-700"><b>Subject</b> {d.subject}</div>
             {a.attachments?.length ? <div className="text-gray-700"><b>Attach</b> {a.attachments.map(x => x.name).join(', ')}{a.survey_id && <> · <a href={`/api/construction/surveys/${a.survey_id}/pdf`} target="_blank" rel="noopener" className="text-blue-600 hover:underline">open PDF</a></>} <span className="text-gray-400">(Proton push attaches it; mail link cannot)</span></div> : null}
             <pre className="whitespace-pre-wrap font-sans text-gray-700 bg-card rounded border border-emerald-100 p-2 max-h-48 overflow-auto">{d.body}</pre>
             <div className="flex flex-wrap items-center gap-1.5">
               <a href={mailtoHref(d)} className="px-2 py-0.5 rounded bg-emerald-600 text-white hover:bg-emerald-600/90">Open in mail</a>
-              <CopyButton text={`To: ${d.to}\nCc: ${d.cc.join(', ')}\nSubject: ${d.subject}\n\n${d.body}`} label="Copy email" />
+              <CopyButton text={`To: ${d.to}${d.cc.length ? `\nCc: ${d.cc.join(', ')}` : ''}${d.bcc?.length ? `\nBcc: ${d.bcc.join(', ')}` : ''}\nSubject: ${d.subject}\n\n${d.body}`} label="Copy email" />
               <form action={markOrderSent.bind(null, t.id)} className="flex items-center gap-1"><input name="who" defaultValue={`${PO_CONTACT_NAME} (PO#)`} className={`${input} w-28`} /><button className="px-2 py-0.5 rounded border border-emerald-300 text-emerald-800 hover:bg-emerald-100">I sent it → waiting</button></form>
             </div>
             <details><summary className="cursor-pointer text-gray-500">Edit and redraft</summary><OrderForm t={t} a={a} input={input} /></details>
