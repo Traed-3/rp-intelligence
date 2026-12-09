@@ -32,7 +32,7 @@ export const ORDER_CC = IS_DEMO ? ['purchasing@demo.rpintelligence.app'] : ['spa
 export const SHIP_TO = IS_DEMO
   ? 'Summit Petroleum Services, 100 Demo Way, Maple Hill, VA 22000, ATTN: Receiving'
   : 'Rappahannock Petroleum, 225 Ritter Rd., Winchester, VA 22602, ATTN: Starsky Dodson'
-const SIGNER = IS_DEMO ? ['Alex Morgan', 'Summit Petroleum Services'] : ['Trae Dodson', 'Rappahannock Petroleum']
+// No typed name at the bottom of any email drafted here (Trae 12/9/26): the Gmail signature of the mailbox it is sent from signs it.
 
 export type OrderDraftInput = {
   vendor: OrderVendorKey
@@ -69,7 +69,6 @@ export function buildOrderDraft(i: OrderDraftInput): OrderDraft {
   ]
   if (i.note) lines.push('', i.note.trim())
   if (i.askPo !== false) lines.push('', IS_DEMO ? 'Taylor, can we get a PO# for this? Thank you!' : 'Shannon, can we get a PO# for this? Thank you!')
-  lines.push('', ...SIGNER)
   return { to: (i.to || v.to).trim(), cc: ORDER_CC, subject, body: lines.join('\n') }
 }
 
