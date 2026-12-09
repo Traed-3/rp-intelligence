@@ -108,7 +108,7 @@ export class FakeDb {
   tables: Record<string, Row[]> = {}
   serial = 0
   vault = new Map<string, string>()            // mailbox id -> refresh token (stands in for Supabase Vault)
-  files = new Map<string, { data: Buffer; type: string }>()   // the rpmail-outbox bucket
+  files = new Map<string, { data: Buffer; type: string; created_at?: string }>()   // the storage buckets (rpmail-outbox, hr-compliance)
   stale = new Set<string>()                    // outbox paths the database would call older than two days
   client = {
     from: (t: string) => new Query(this, t),
@@ -118,6 +118,19 @@ export class FakeDb {
       download: async (path: string) => { const f = this.files.get(path); return f ? { data: new Blob([new Uint8Array(f.data)], { type: f.type }), error: null } : { data: null, error: { message: 'not found' } } },
       upload: async (path: string, data: Buffer, o?: { contentType?: string }) => { this.files.set(path, { data: Buffer.from(data), type: o?.contentType ?? 'application/octet-stream' }); return { data: { path }, error: null } },
       remove: async (paths: string[]) => { for (const p of paths) this.files.delete(p); return { data: null, error: null } },
+      // Files directly in a folder (not in folders under it), the way Supabase lists them.
+      list: async (folder: string) => {
+        const pre = folder.replace(/\/$/, '') + '/'
+        const data = [...this.files].filter(([p]) => p.startsWith(pre) && !p.slice(pre.length).includes('/'))
+          .map(([p, f]) => ({ name: p.slice(pre.length), created_at: f.created_at ?? new Date().toISOString(), metadata: { size: f.data.length } }))
+        return { data, error: null }
+      },
+      move: async (from: string, to: string) => {
+        const f = this.files.get(from)
+        if (!f) return { data: null, error: { message: 'Object not found' } }
+        this.files.delete(from); this.files.set(to, f)
+        return { data: { message: 'Successfully moved' }, error: null }
+      },
     }) },
   }
   t(name: string) { return (this.tables[name] ??= []) }

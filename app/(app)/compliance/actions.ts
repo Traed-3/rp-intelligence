@@ -8,6 +8,7 @@ import { DEPARTMENTS, HR_BUCKET, parseDaysList, parseEmailList } from '@/lib/com
 import { runComplianceCheck, sendTestEmail, type CheckResult } from '@/lib/compliance-notices'
 import { SPH_TYPE_NAME, isNoPriorDotNote, noPriorDotNote } from '@/lib/compliance-forms'
 import { todayET } from '@/lib/compliance'
+import { ensureItem, fileOnItem, keepEarlierCopy, newItemPath } from '@/lib/compliance-files'
 
 export type ActionState = { ok?: boolean; error?: string; message?: string }
 
@@ -69,17 +70,6 @@ export async function updateEmployee(id: string, _prev: ActionState, fd: FormDat
   return { ok: true, message: 'Saved.' }
 }
 
-async function ensureItem(admin: ReturnType<typeof createAdminClient>, companyId: string, employeeId: string, typeId: string) {
-  const { data: emp } = await admin.from('hr_employees').select('id').eq('id', employeeId).eq('company_id', companyId).single()
-  const { data: type } = await admin.from('hr_requirement_types').select('id').eq('id', typeId).eq('company_id', companyId).single()
-  if (!emp || !type) return null
-  const { data: existing } = await admin.from('hr_employee_items').select('*').eq('employee_id', employeeId).eq('type_id', typeId).maybeSingle()
-  if (existing) return existing
-  const { data: created } = await admin.from('hr_employee_items')
-    .insert({ company_id: companyId, employee_id: employeeId, type_id: typeId, status: 'missing' }).select('*').single()
-  return created
-}
-
 /** Save one requirement on one employee. A new expiry date or card replaces the old one, which goes to history. */
 export async function saveItem(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const me = await complianceCaller(true)
@@ -99,12 +89,7 @@ export async function saveItem(_prev: ActionState, fd: FormData): Promise<Action
 
   const renewed = (item.expiration_date && expiration_date && item.expiration_date !== expiration_date)
     || (item.issued_date && issued_date && item.issued_date !== issued_date)
-  if (renewed) {
-    await admin.from('hr_item_history').insert({
-      company_id: me.company_id, item_id: item.id, issued_date: item.issued_date, expiration_date: item.expiration_date,
-      cert_number: item.cert_number, document_path: item.document_path, document_name: item.document_name, replaced_by: me.id,
-    })
-  }
+  if (renewed) await keepEarlierCopy(admin, me.company_id, item, me.id)
   const { error } = await admin.from('hr_employee_items').update({
     status, issued_date, expiration_date,
     cert_number: str(fd, 'cert_number'),
@@ -192,8 +177,7 @@ export async function prepareUpload(employeeId: string, typeId: string, filename
   const admin = createAdminClient()
   const item = await ensureItem(admin, me.company_id, employeeId, typeId)
   if (!item) return { error: 'Not found.' }
-  const safe = filename.replace(/[^\w.\-]+/g, '_').slice(-80) || 'document'
-  const path = `${me.company_id}/${employeeId}/${typeId}/${Date.now()}-${safe}`
+  const path = newItemPath(me.company_id, employeeId, typeId, filename)
   const { data, error } = await admin.storage.from(HR_BUCKET).createSignedUploadUrl(path)
   if (error || !data) return { error: error?.message ?? 'Could not start upload.' }
   return { path, token: data.token, itemId: item.id }
@@ -206,19 +190,10 @@ export async function attachDocument(itemId: string, path: string, name: string)
   const admin = createAdminClient()
   const { data: item } = await admin.from('hr_employee_items').select('*').eq('id', itemId).eq('company_id', me.company_id).single()
   if (!item) return { error: 'Not found.' }
-  // Only accept the exact folder prepareUpload issued for THIS item (no traversal, no other employee's files).
-  const prefix = `${me.company_id}/${item.employee_id}/${item.type_id}/`
-  const rest = path.slice(prefix.length)
-  if (!path.startsWith(prefix) || !/^\d+-[\w.\-]+$/.test(rest) || rest.includes('..')) return { error: 'Bad path.' }
-  if (item.document_path) {
-    await admin.from('hr_item_history').insert({
-      company_id: me.company_id, item_id: item.id, issued_date: item.issued_date, expiration_date: item.expiration_date,
-      cert_number: item.cert_number, document_path: item.document_path, document_name: item.document_name, replaced_by: me.id,
-    })
-  }
-  await admin.from('hr_employee_items').update({
-    document_path: path, document_name: name.slice(0, 200), status: item.status === 'missing' ? 'on_file' : item.status,
-  }).eq('id', item.id)
+  // Only the exact folder prepareUpload issued for THIS item (no traversal, no other employee's files); the copy that was
+  // there is kept as an earlier copy. Same routine RP Assist files through (lib/compliance-files.ts).
+  const res = await fileOnItem(admin, me.company_id, item, me.id, { path, name })
+  if (res.error) return { error: res.error }
   revalidatePath(`/compliance/employees/${item.employee_id}`)
   return { ok: true, message: 'Uploaded.' }
 }

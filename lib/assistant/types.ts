@@ -1,6 +1,7 @@
 import type Anthropic from '@anthropic-ai/sdk'
 import type { createAdminClient } from '@/lib/supabase/admin'
 import type { AssistantArea, AssistantWho } from './access'
+import type { AttachInfo } from './attachments'
 
 /** Everything a look-up gets to work with. `admin` bypasses row security, so every query MUST filter on companyId. */
 export type AssistantCtx = AssistantWho & {
@@ -22,6 +23,20 @@ export type AssistantCtx = AssistantWho & {
   said?: string
   /** Addresses find_email_address returned in this question. */
   foundAddrs?: Set<string>
+  /**
+   * Documents the person attached in this chat that are still waiting in their own folder (route.ts, loadAttachments).
+   * Only these can be filed (tools/dqf-file.ts), and one is taken off the moment it is filed.
+   */
+  attachments?: Map<string, AttachInfo>
+  /**
+   * An attached document was shown to Claude in this question. A document is other people's writing, so (like mail) no
+   * change tool except file_dqf_document runs (registry.ts runTool).
+   */
+  docSeen?: boolean
+  /** Attachments on the person's LATEST message: while there are any, file_dqf_document files nothing with confirm. */
+  attachedNow?: Set<string>
+  /** RP Assist's answer just before the person's latest message (what they said yes to). file_dqf_document checks it named the filing. */
+  lastAnswer?: string
   /** Buttons and cards a tool wants shown under the answer (see ChatCard). The route sends them to the chat box. */
   cards: ChatCard[]
 }

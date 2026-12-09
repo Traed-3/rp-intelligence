@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { canUseArea, areasFor, canSeeSellPrices, canSeeSiteDetails, ALL_AREAS, type AssistantWho, type AssistantArea } from '@/lib/assistant/access'
+import { canUseArea, areasFor, canSeeSellPrices, canSeeSiteDetails, canFileDqf, ALL_AREAS, type AssistantWho, type AssistantArea } from '@/lib/assistant/access'
 import { ALL_TOOLS, toolsFor, runTool } from '@/lib/assistant/registry'
 import { roleMayVisit, isFieldRole } from '@/lib/role-access'
 import { safeAppPath } from '@/lib/assistant/links'
@@ -149,7 +149,7 @@ describe('RP Assist tools', () => {
 
   it('ticket changes are only offered to owners, managers and shop managers', () => {
     for (const role of ROLES) {
-      const writes = toolsFor(ctxFor(who(role))).filter(t => t.writes && t.area !== 'hydro_tests').map(t => t.name)
+      const writes = toolsFor(ctxFor(who(role))).filter(t => t.writes && t.area !== 'hydro_tests' && t.name !== 'file_dqf_document').map(t => t.name)
       if (['owner', 'manager', 'shop_manager'].includes(role)) expect(writes.length, role).toBeGreaterThan(0)
       else expect(writes, role).toEqual([])
     }
@@ -164,9 +164,21 @@ describe('RP Assist tools', () => {
     }
   })
 
+  it('filing an attached document into DQF & Certs is only offered to people who can write on the DQF page', () => {
+    for (const role of [...ROLES, 'field_surveyor', 'estimator']) {
+      for (const granted of [false, true]) {
+        const w = who(role, { complianceGranted: granted })
+        const names = toolsFor(ctxFor(w)).map(t => t.name)
+        expect(names.includes('file_dqf_document'), `${role}${granted ? ' (on DQF list)' : ''}`).toBe(canFileDqf(w))
+        expect(names.includes('dqf_filing_lookup'), `${role}${granted ? ' (on DQF list)' : ''} lookup`).toBe(canFileDqf(w))
+      }
+    }
+    for (const role of ['service_tech', 'construction_tech', 'mechanic', 'shop_employee']) expect(canFileDqf(who(role, { complianceGranted: true })), role).toBe(false)
+  })
+
   it('a tool outside the person\'s areas is refused without touching the database', async () => {
     const tech = ctxFor(who('service_tech'))
-    for (const name of ['find_invoices', 'dqf_attention', 'find_expenses', 'get_job', 'complete_ticket', 'payroll_hours', 'get_form', 'write_email', 'find_email_address']) {
+    for (const name of ['find_invoices', 'dqf_attention', 'find_expenses', 'get_job', 'complete_ticket', 'payroll_hours', 'get_form', 'write_email', 'find_email_address', 'dqf_filing_lookup', 'file_dqf_document']) {
       const answer = await runTool(name, {}, tech)
       expect(answer, name).toMatch(/^Not allowed/)
     }

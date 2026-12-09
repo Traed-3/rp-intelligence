@@ -5,6 +5,7 @@ import AppNav from '@/components/app-nav'
 import { NotificationBell } from '@/components/notifications/notification-bell'
 import { AskRps } from '@/components/assistant/ask-rps'
 import { assistantSuggestions } from '@/lib/assistant/suggestions'
+import { canFileDqf } from '@/lib/assistant/access'
 import { hasComplianceGrant } from '@/lib/compliance-guard'
 import { isSurveyOnly, DEFAULT_NEW_USER_ROLE } from '@/lib/field-surveys'
 import { hasRpmail } from '@/lib/rpmail/has'
@@ -71,7 +72,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </main>
 
       {/* In-app AI assistant */}
-      {!surveyOnly && <AskRps userId={user.id} mail={!!mailOn?.enabled} suggestions={assistantSuggestions({ userId: user.id, role: profile?.role ?? DEFAULT_NEW_USER_ROLE, blockedModules, complianceGranted, mail: !!mailOn?.enabled })} />}
+      {!surveyOnly && <AskRps userId={user.id} mail={!!mailOn?.enabled}
+        // Attach a document for RP Assist to file into DQF & Certs: same rule the server checks (canFileDqf).
+        attach={canFileDqf({ userId: user.id, role: profile?.role ?? DEFAULT_NEW_USER_ROLE, blockedModules, complianceGranted })}
+        suggestions={assistantSuggestions({ userId: user.id, role: profile?.role ?? DEFAULT_NEW_USER_ROLE, blockedModules, complianceGranted, mail: !!mailOn?.enabled })} />}
     </div>
   )
 }

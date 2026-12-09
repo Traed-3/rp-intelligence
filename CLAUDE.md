@@ -1212,6 +1212,39 @@ the shop. Trae, 11/24/26: "I want it to encompass the entire app."
   Open card under the answer and the person signs and presses Finish on the test page. Own-only follows the page:
   `surveyOwnOnly` (field_surveyor only; construction techs see every test there, as on the page). A finished test must be
   reopened on the page first. Tests: tests/assistant/hydro-test.test.ts.
+- DQF FILING FROM AN ATTACHMENT (Trae, 12/9/26: "have rp assist add documents to DQF & Certs tracker by attaching or pasting
+  doc into rp assist and asking it to put it where it belongs"). WHO: `canFileDqf` in lib/assistant/access.ts = the DQF page's
+  write right (`canWriteCompliance`, the DQF access list included) + no DQF module block. Techs, mechanics and shop logins never.
+  The (app) layout passes `attach` to the chat with the same rule; the server checks again on every call.
+  - ATTACHING (components/assistant/ask-rps.tsx): paperclip button (PDF or picture; the phone offers the camera), paste a picture
+    into the message box, or drag a file onto the chat. Up to 3 per message, 15 MB each, no HEIC. POST /api/assistant/attachments
+    gives a one-time signed upload ticket and the browser sends the file STRAIGHT to the private `hr-compliance` bucket under
+    `_assist/<company>/<person>/<32 hex>-<safe name>` (so Vercel's 4.5 MB body limit never applies). The chat keeps only the
+    reference {id, name, kind, size} on the message in sessionStorage, never the file. Rules: lib/assistant/attachments.ts (pure,
+    client-safe); server half lib/assistant/attachments-server.ts (everything inside the person's own folder only).
+  - READING: app/api/assistant/route.ts loads the files named in the chat that are still in the person's folder
+    (`loadAttachments`): the newest 3 (18 MB) go to Claude as document / image blocks (pictures shrunk to 2000 px JPEG for
+    Claude only; PDFs checked for %PDF- and at most 100 pages); older ones are named, not re-sent. `ctx.attachments` = the
+    ONLY files that can be filed in that question. A file Claude refuses gives a plain 422 instead of breaking the chat.
+  - FILING: lib/assistant/tools/dqf-file.ts. `dqf_filing_lookup` (reads: attachments waiting, who the printed name could be
+    (`nameFit`), license number only COMPARED, never sent back, that person's items, every requirement) and `file_dqf_document`
+    (writes: preview first, then confirm:true; `checkDates` refuses a missing / impossible / future date and asks instead of
+    guessing; warnings for an expired document, an older copy than the one on file, a former employee, not a DOT driver).
+    Filing = lib/compliance-files.ts, the ONE routine the DQF page's upload also uses (`ensureItem`, `newItemPath`, `fileOnItem`,
+    `keepEarlierCopy`): the file is MOVED from _assist into <company>/<employee>/<requirement>/, the item goes on file with the
+    dates, and what was there (copy, dates, cert #) becomes an earlier copy in hr_item_history. Then an Open card for the
+    person's file. The mail lock applies (writes: true). Instructions: prompt.ts "FILING AN ATTACHED DOCUMENT INTO DQF & CERTS".
+  - HARD LOCKS for words inside a document (security review 12/9/26): while a document is shown in the chat (`ctx.docSeen`),
+    no change tool but file_dqf_document runs (registry.ts `runTool`); while the person's LATEST message attaches any file
+    (`ctx.attachedNow`) nothing is filed with confirm:true; and confirm:true only works when RP Assist's previous answer
+    (`ctx.lastAnswer`, what the person said yes to) named that person AND that requirement (`namedIn`), so a document's text
+    can never file anything the person was not shown. A file over 15 MB
+    (by its listed size) is never downloaded. The bucket itself has no size limit (shared with the DQF page's uploads).
+  - CLEAN-UP of files never filed: the chip's X and New chat (DELETE /api/assistant/attachments), the person's own leftovers
+    over 24 h on their next attach, and everyone's over 24 h in the daily DQF check (/api/compliance/check -> SQL function
+    `assist_attachments_stale`, migration supabase/migrations/assist_attachments_stale.sql, APPLIED 2026-12-09 via Supabase MCP).
+    Nothing about a document's text or numbers is logged.
+  - Tests: tests/assistant/dqf-file.test.ts (FakeDb storage now has `list` and `move`).
 - Still to do (plan agreed 11/24/26): (2) more changes with the same preview/confirm rule — add a My Plate to-do (own, or
   for someone when canAssignPlate), add a note to a job, post a daily update; never the master schedule or service-call
   status. (3) Answers that type out as they come (streaming), voice input on the phone.

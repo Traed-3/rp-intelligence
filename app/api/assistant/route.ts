@@ -10,6 +10,9 @@ import type { AssistantCtx } from '@/lib/assistant/types'
 import { cleanMailOpen } from '@/lib/assistant/mail-context'
 import { IS_DEMO } from '@/lib/demo'
 import { clearOutOfCredit, noteOutOfCredit } from '@/lib/anthropic-credit'
+import { canFileDqf } from '@/lib/assistant/access'
+import { cleanRefs, type AttachRef } from '@/lib/assistant/attachments'
+import { loadAttachments } from '@/lib/assistant/attachments-server'
 
 // A question can take several look-ups in a row; give it room.
 export const maxDuration = 120
@@ -59,16 +62,41 @@ export async function POST(request: NextRequest) {
   }
 
   // Only plain user / assistant text from the browser; trimmed so an old, long chat cannot grow without limit.
-  const incoming = Array.isArray(body.messages) ? body.messages : []
-  const history: Anthropic.Beta.BetaMessageParam[] = incoming
-    .filter((m: any) => (m?.role === 'user' || m?.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
+  // A user message may also carry references to files the person attached (ids only, never the file).
+  type Incoming = { role: 'user' | 'assistant'; content: string; attachments?: unknown }
+  const incoming: unknown[] = Array.isArray(body.messages) ? body.messages : []
+  const rows: { role: 'user' | 'assistant'; content: string; refs: AttachRef[] }[] = incoming
+    .filter((m): m is Incoming => { const r = m as Partial<Incoming> | null; return (r?.role === 'user' || r?.role === 'assistant') && typeof r.content === 'string' && !!r.content.trim() })
     .slice(-MAX_HISTORY)
-    .map((m: any) => ({ role: m.role, content: String(m.content).slice(0, MAX_MESSAGE_CHARS) }))
-  while (history.length && history[0].role !== 'user') history.shift()
-  if (!history.length || history[history.length - 1].role !== 'user') return NextResponse.json({ error: 'No message.' }, { status: 400 })
+    .map(m => ({ role: m.role, content: m.content.slice(0, MAX_MESSAGE_CHARS), refs: m.role === 'user' ? cleanRefs(m.attachments) : [] }))
+  while (rows.length && rows[0].role !== 'user') rows.shift()
+  if (!rows.length || rows[rows.length - 1].role !== 'user') return NextResponse.json({ error: 'No message.' }, { status: 400 })
 
   // What the person typed themselves (never an answer, never a look-up result): the addresses they gave.
-  ctx.said = history.filter(m => m.role === 'user').map(m => String(m.content)).join('\n').toLowerCase()
+  ctx.said = rows.filter(m => m.role === 'user').map(m => m.content).join('\n').toLowerCase()
+
+  // Attached documents: only for someone who may file into DQF & Certs (canFileDqf), and only files in their own waiting
+  // folder. The newest are handed to Claude as a document / image block in the message that attached them.
+  const order = canFileDqf(ctx) ? rows.flatMap(r => r.refs.map(x => x.id)) : []
+  const att = order.length
+    ? await loadAttachments(admin, profile.company_id, profile.id, order).catch(() => null)
+    : null
+  ctx.attachments = att?.available ?? new Map()
+  ctx.docSeen = !!att?.shown
+  ctx.attachedNow = new Set(rows[rows.length - 1].refs.map(x => x.id))
+  ctx.lastAnswer = rows.length > 1 && rows[rows.length - 2].role === 'assistant' ? rows[rows.length - 2].content : ''
+  const placed = new Set<string>()   // a file named on two messages is put on the first only
+  const history: Anthropic.Beta.BetaMessageParam[] = rows.map(r => {
+    const blocks = att ? r.refs.filter(x => !placed.has(x.id) && placed.add(x.id)).flatMap(x => att.blocks.get(x.id) ?? []) : []
+    return blocks.length ? { role: 'user', content: [...blocks, { type: 'text', text: r.content }] } : { role: r.role, content: r.content }
+  })
+  // Documents are big: cache the conversation up to the question, so each look-up round re-reads it cheaply.
+  if (att?.shown) {
+    const last = history[history.length - 1]
+    if (typeof last.content === 'string') last.content = [{ type: 'text', text: last.content }]
+    const end = last.content[last.content.length - 1]
+    if (end.type === 'text') end.cache_control = { type: 'ephemeral' }
+  }
 
   const tools = toolsFor(ctx)
   const apiTools = toApiTools(tools)
@@ -126,6 +154,10 @@ export async function POST(request: NextRequest) {
     if (e instanceof Anthropic.BadRequestError && /credit balance/i.test(e.message)) {
       await noteOutOfCredit('RP Assist')
       return NextResponse.json({ error: 'RP Assist is paused: the company\'s Anthropic API credit has run out. An owner needs to add credit (platform.claude.com → Billing).' }, { status: 503 })
+    }
+    // A file Claude refuses would stop every later question in this chat too, so say how to get past it.
+    if (e instanceof Anthropic.BadRequestError && att?.shown) {
+      return NextResponse.json({ error: 'RP Assist could not read the attached file. Press New chat (the arrow at the top) and attach it again as a PDF or a photo, or upload it on the item in DQF & Certs.' }, { status: 422 })
     }
     if (e instanceof Anthropic.APIError) return NextResponse.json({ error: `RP Assist could not answer (${e.status ?? 'error'}). Try again.` }, { status: 502 })
     return NextResponse.json({ error: 'Assistant error. Try again.' }, { status: 500 })
