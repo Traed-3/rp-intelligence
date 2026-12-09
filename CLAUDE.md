@@ -742,6 +742,10 @@ Instructions / Step 1 page three times; the copy kept has it once).
     job `tank-chart-read-pending` (every 3 min, 4 charts) is PAUSED (cron.alter_job(23, active := false)); credit was added 12/7/26
     but the job was left paused on purpose (469 unread, Opus reads; ask Trae before turning it on). Unschedule it once `left`
     reaches 0. Since 12/8/26 a chart refused for credit goes back to `unread` instead of `failed` (see CLAUDE CREDIT OUTAGE).
+  TYPO LINES (12/9/26): `outOfOrder` (lib/tank-charts.ts) = a line out of order with 2+ of its 4 nearest lines; `inchesAt`
+  never answers with one and the chart page lists them (Sheetz's own sheets have several, e.g. 27" = 132 gal). The reader
+  drops lines that print 0 past the full mark (`dropTopZeros`). Charts made from spreadsheet cells hold the exact cell
+  values (note "Table taken straight from the workbook cells"); the 12/3 load is listed in ~/Documents/Claude/Tank Charts Found.
   Not done: the chart is not printed on the droptube PDF; no bulk delete; a read file over 12 charts has to be split.
 - Tables `twistlok_surveys`, `droptube_installs` (migration supabase/migrations/twistlok_droptube_forms.sql, APPLIED
   2026-11-30 via Supabase MCP), service-role only like the other Forms tables. Measurements are text so "36 1/2" stays as typed.
