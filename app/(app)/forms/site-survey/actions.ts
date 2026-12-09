@@ -10,6 +10,7 @@ import { canReadConstruction } from '@/lib/construction'
 import { type SiteSurveyRow, type SurveyPhoto, type SitePlan, type PlanElement, blankData, cleanData, cleanPlan, planFromSurvey, newId, surveyTitle, surveyCounts, fmtDate, surveyFileName, sectionByKey, SITE_SURVEY_PATH, siteHits, type SiteHit } from '@/lib/site-survey'
 import { SITE_SURVEY_BUCKET, loadSiteSurvey, renderSiteSurveyPdf } from '@/lib/site-survey-pdf'
 import { AERIAL_SPANS, geocode, parseLatLng, fetchAerial, boardToLatLng, scanAerial } from '@/lib/site-survey-aerial'
+import { formsCopyFd } from '@/lib/forms-copy'
 import { sendDocumentEmail } from '@/lib/email'
 
 const TABLE = 'site_surveys'
@@ -280,6 +281,9 @@ export async function finishSurvey(id: string): Promise<FinishResult> {
     if (missing.length) return { ok: false, missing }
     const { error } = await admin.from(TABLE).update({ status: 'complete', completed_at: now(), updated_at: now() }).eq('id', id).eq('company_id', p.company_id)
     if (error) return { ok: false, error: error.message }
+    // A copy of the finished PDF goes to the Construction Department mailbox. It never blocks finishing.
+    const copy = formsCopyFd()
+    if (copy) await emailSurvey(id, null, copy).catch(() => null)
     touch(id)
     return { ok: true }
   } catch (e) { return { ok: false, error: msg(e) } }

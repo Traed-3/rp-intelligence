@@ -7,6 +7,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { canEditFieldSurveys } from '@/lib/field-surveys'
 import { type CrewLine, type JobTicketRow, MAX_CREW, loadJobTicket, missingForSubmit, seesAllJobTickets, canSignAsManager, fmtDate, crewHours, jobTicketFileName } from '@/lib/job-tickets'
 import { renderJobTicketPdf } from '@/lib/job-ticket-pdf'
+import { formsCopyFd } from '@/lib/forms-copy'
 import { sendDocumentEmail } from '@/lib/email'
 
 const TABLE = 'job_tickets'
@@ -138,6 +139,9 @@ export async function saveManagerSignature(id: string, dataUrl: string, name?: s
       manager_title: title?.trim().slice(0, 80) || (asSelf ? 'Manager' : null),
       manager_profile_id: asSelf ? p.id : null, status: 'signed', updated_at: now(),
     }).eq('id', id).eq('company_id', p.company_id)
+    // Signed = finished: a copy of the PDF goes to the Construction Department mailbox. It never blocks signing.
+    const copy = formsCopyFd()
+    if (copy) await emailJobTicket(id, null, copy).catch(() => null)
     touch(id)
     return {}
   } catch (e) { return { error: e instanceof Error ? e.message : String(e) } }

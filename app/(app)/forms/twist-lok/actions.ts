@@ -9,6 +9,7 @@ import { canReadConstruction } from '@/lib/construction'
 import { type TwistlokRow, type SumpType, DIMS, RPS_CONTACT, PCI, missingForFinish, dimWarnings, storeLine, showIn, fmtDate, twistlokFileName } from '@/lib/twistlok'
 import { loadTwistlok, renderTwistlokPdf } from '@/lib/twistlok-pdf'
 import { siteByNumber } from '@/lib/form-sites'
+import { formsCopyFd } from '@/lib/forms-copy'
 import { sendDocumentEmail } from '@/lib/email'
 
 const TABLE = 'twistlok_surveys'
@@ -87,6 +88,9 @@ export async function submitSurvey(id: string, _prev: SubmitResult | null, formD
       if (missing.length) { touch(id); return { ok: false, saved: true, missing } }
       const { error: e2 } = await admin.from(TABLE).update({ status: 'complete', completed_at: new Date().toISOString() }).eq('id', id).eq('company_id', p.company_id)
       if (e2) return { ok: false, error: e2.message }
+      // A copy of the finished PDF goes to the Construction Department mailbox. It never blocks finishing.
+      const copy = formsCopyFd()
+      if (copy) await emailSurvey(id, null, copy).catch(() => null)
     }
     touch(id)
     return { ok: true, saved: true }
