@@ -25,6 +25,7 @@ export type Dispatch = {
   sort_order: number
   dispatched_at: string | null
   dispatched_by: string | null
+  created_at: string
   updated_at: string
 }
 
