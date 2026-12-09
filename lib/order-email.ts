@@ -89,8 +89,7 @@ export function buildSurveyEmail(i: { site: string; siteName?: string | null; ad
     IS_DEMO ? 'Support Team:' : 'Gary & Team:',
     '',
     `The following attachment is the survey forms and pics of the entry fittings needed at ${i.site}${where ? ` (${where})` : ''}${i.sumps.length ? `: ${i.sumps.join(', ')}` : ''}. Please put together the part numbers and pricing${i.request === 'order' ? ' so we can place the order' : ''}. Let me know if you have any questions and thank you for your help!`,
-    '',
-    ...SIGNER,
+    // No name at the bottom (Trae 12/9/26): the Gmail signature of the mailbox it is sent from signs it.
   ].join('\n')
   return { to: `${ORDER_VENDORS.icon_support.to}, ${ORDER_VENDORS.icon.to}`, cc: ORDER_CC, subject, body }
 }
