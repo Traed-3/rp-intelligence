@@ -4,6 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { requireFieldSurveys } from '@/lib/construction-guard'
 import { testTitle, ITEM_KINDS, FORMS } from '@/lib/containment-test'
 import { createTest } from './actions'
+import { PendingButton } from '@/components/expenses/pending-button'
 import { ContainmentJobFields } from '@/components/construction/containment-job-fields'
 import { resolveJobSites, fullAddress } from '@/lib/containment-test-sites'
 import { BRANDS } from '@/lib/service-tickets'
@@ -83,7 +84,7 @@ export default async function ContainmentTestsPage() {
               <div><label className={lbl}>Number / product</label><input name="label" list="first-item-num" placeholder="1/2, RUL" className={inp} /><datalist id="first-item-num">{[...new Set(ITEM_KINDS.flatMap(k => k.numbers))].map(n => <option key={n} value={n} />)}</datalist></div>
             </div>
             <div><label className={lbl}>Test date</label><input name="test_date" type="date" defaultValue={new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' })} className={inp} /></div>
-            <button className="w-full rounded-lg bg-emerald-600 text-white py-2.5 text-sm font-semibold hover:bg-emerald-600/90">Start test</button>
+            <PendingButton busy="Starting…" className="w-full rounded-lg bg-emerald-600 text-white py-2.5 text-sm font-semibold hover:bg-emerald-600/90 disabled:opacity-60">Start test</PendingButton>
           </form>
         </div>
       </div>

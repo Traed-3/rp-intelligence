@@ -9,6 +9,7 @@ import { resolveJobSites, fullAddress } from '@/lib/containment-test-sites'
 import { BRANDS } from '@/lib/service-tickets'
 import { ClipboardCheck } from '@/components/icons/solar'
 import { TitleIcon } from '@/components/ui/title-icon'
+import { PendingButton } from '@/components/expenses/pending-button'
 
 export const dynamic = 'force-dynamic'
 const inp = 'w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 bg-card'
@@ -39,10 +40,8 @@ export default async function SurveysPage() {
           <h1 className="rp-title"><TitleIcon icon={ClipboardCheck} tone="gold" />ICON Fittings Survey</h1>
           <p className="text-sm text-gray-500 mt-0.5">ICON sump survey worksheets, filled on the phone, photos through the camera, PDF built here.</p>
         </div>
-        <div className="flex items-center gap-3">
-          <Link href="/construction/surveys/tests" className="rounded-lg bg-emerald-600 text-white px-3 py-2 text-sm font-semibold hover:bg-emerald-600/90">💧 Sump / UDC / Spill Bucket Tests →</Link>
-          <OriginBack construction={profile.fullAccess} />
-        </div>
+        {/* No link to the hydro tests here (Trae 12/9/26): the green button sent people to the wrong form. Tests are their own tile on Forms. */}
+        <OriginBack construction={profile.fullAccess} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -83,7 +82,7 @@ export default async function SurveysPage() {
               <div><label className={lbl}>Tech phone</label><input name="tech_phone" defaultValue={me?.phone ?? ''} className={inp} /></div>
               <div><label className={lbl}>Tech email</label><input name="tech_email" defaultValue={me?.email ?? ''} className={inp} /></div>
             </div>
-            <button className="w-full rounded-lg bg-primary text-primary-foreground py-2.5 text-sm font-semibold hover:bg-primary/90">Start survey</button>
+            <PendingButton busy="Starting…" className="w-full rounded-lg bg-primary text-primary-foreground py-2.5 text-sm font-semibold hover:bg-primary/90 disabled:opacity-60">Start survey</PendingButton>
           </form>
         </div>
       </div>
