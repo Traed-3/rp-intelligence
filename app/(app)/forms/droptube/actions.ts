@@ -13,6 +13,7 @@ import {
 import { loadDroptube, renderDroptubePdf } from '@/lib/droptube-pdf'
 import { siteByNumber } from '@/lib/form-sites'
 import { syncInstallChartLink } from '@/lib/tank-chart-sites'
+import { formsCopyFd } from '@/lib/forms-copy'
 import { sendDocumentEmail } from '@/lib/email'
 
 const TABLE = 'droptube_installs'
@@ -92,6 +93,9 @@ export async function submitInstall(id: string, _prev: SubmitResult | null, form
       if (missing.length) { touch(id); return { ok: false, saved: true, missing } }
       const { error: e2 } = await admin.from(TABLE).update({ status: 'complete', completed_at: new Date().toISOString() }).eq('id', id).eq('company_id', p.company_id)
       if (e2) return { ok: false, error: e2.message }
+      // A copy of the finished PDF goes to the Construction Department mailbox. It never blocks finishing.
+      const copy = formsCopyFd()
+      if (copy) await emailInstall(id, null, copy).catch(() => null)
     }
     touch(id)
     return { ok: true, saved: true }

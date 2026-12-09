@@ -8,6 +8,7 @@ import { canEditFieldSurveys } from '@/lib/field-surveys'
 import { canReadConstruction } from '@/lib/construction'
 import { type AccidentRow, type AccidentPhoto, type AccidentValue, ACCIDENT_FIELDS, ACCIDENT_NOTIFY, MAX_PHOTOS, isShown, missingForFinish, accidentFlags, accidentFileName, fmtDate } from '@/lib/accident'
 import { ACCIDENT_BUCKET, loadAccident, renderAccidentPdf } from '@/lib/accident-pdf'
+import { FORMS_COPY_TO } from '@/lib/forms-copy'
 import { sendDocumentEmail } from '@/lib/email'
 
 const TABLE = 'accident_reports'
@@ -96,7 +97,7 @@ export async function submitReport(id: string, _prev: SubmitResult | null, formD
       // screen shows that it did not go (emailed_at stays empty) with a button to send it again.
       await admin.from(TABLE).update({ emailed_to: null, emailed_at: null }).eq('id', id).eq('company_id', p.company_id)
       const fresh = await loadAccident(admin, id, p.company_id)
-      if (fresh) await sendReport(admin, fresh, [...ACCIDENT_NOTIFY], p.email, !!row!.emailed_at).catch(() => null)
+      if (fresh) await sendReport(admin, fresh, [...ACCIDENT_NOTIFY, ...(FORMS_COPY_TO ? [FORMS_COPY_TO] : [])], p.email, !!row!.emailed_at).catch(() => null)
     }
     touch(id)
     return { ok: true, saved: true }

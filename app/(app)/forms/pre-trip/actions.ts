@@ -8,6 +8,7 @@ import { canEditFieldSurveys } from '@/lib/field-surveys'
 import { canReadConstruction } from '@/lib/construction'
 import { type Mark, type PretripKind, type PretripRow, pretripItems, missingForFinish, remarkItems, itemShort, kindLabel, fmtDate, pretripFileName } from '@/lib/pretrip'
 import { loadPretrip, renderPretripPdf } from '@/lib/pretrip-pdf'
+import { formsCopyFd } from '@/lib/forms-copy'
 import { sendDocumentEmail } from '@/lib/email'
 
 const TABLE = 'pretrip_inspections'
@@ -85,6 +86,9 @@ export async function submitInspection(id: string, _prev: SubmitResult | null, f
       if (missing.length) { touch(id); return { ok: false, saved: true, missing } }
       const { error: e2 } = await admin.from(TABLE).update({ status: 'complete', completed_at: new Date().toISOString() }).eq('id', id).eq('company_id', p.company_id)
       if (e2) return { ok: false, error: e2.message }
+      // A copy of the finished PDF goes to the Construction Department mailbox. It never blocks finishing.
+      const copy = formsCopyFd()
+      if (copy) await emailInspection(id, null, copy).catch(() => null)
     }
     touch(id)
     return { ok: true, saved: true }

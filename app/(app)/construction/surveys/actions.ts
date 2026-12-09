@@ -1,5 +1,7 @@
 'use server'
 
+import { sendDocumentEmail } from '@/lib/email'
+import { FORMS_COPY_TO } from '@/lib/forms-copy'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
@@ -177,6 +179,16 @@ export async function completeSurvey(id: string): Promise<void> {
     title: `Send ${title} sump survey to ICON for part numbers`, detail: `Survey ${bundle.survey.survey_date} by ${bundle.survey.tech_name ?? 'tech'}: ${bundle.sumps.map(s => s.sump_label).join(', ')}. PDF is on the job under Documents.`,
     source: 'signal', source_key: `survey|${id}`, action: { type: 'order_email', vendor: 'icon_support', draft, draft_status: 'drafted', drafted_at: new Date().toISOString(), attachments: [{ bucket: BUCKET, path, name: fileName }], survey_id: id },
   }, { onConflict: 'company_id,owner_id,source_key' })
+  // A copy of the finished PDF goes to the Construction Department mailbox (Trae 12/9/26). No pricing in a survey.
+  // It never blocks finishing: the PDF is already on the job and on the plate card.
+  if (FORMS_COPY_TO && pdf.length <= 22 * 1024 * 1024) {
+    const s = bundle.survey
+    await sendDocumentEmail({
+      to: [FORMS_COPY_TO], subject: `${s.site_number ?? title} ICON Fittings Survey - ${s.survey_date}`,
+      body: [`Attached is the ICON fittings survey for ${title}${s.address ? `, ${s.address}` : ''}.`, '', `Sumps: ${bundle.sumps.map(x => x.sump_label).join(', ') || 'none'}`, `Photos: ${bundle.photos.length}`, `Surveyed ${s.survey_date} by ${s.tech_name ?? 'tech'}.`].join('\n'),
+      attachment: { filename: fileName, content: pdf }, replyTo: p.email,
+    }).catch(() => null)
+  }
   touch(id); revalidatePath('/my')
   if (bundle.survey.job_id) revalidatePath(`/construction/jobs/${bundle.survey.job_id}`)
 }

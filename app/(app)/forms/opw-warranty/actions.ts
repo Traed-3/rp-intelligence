@@ -9,6 +9,7 @@ import { canReadConstruction } from '@/lib/construction'
 import { type OpwWarrantyRow, CHECK_LISTS, OPW, RPS_CONTRACTOR, cleanAnswers, cleanChecks, cleanTfa, missingForFinish, sectionsUsed, storeLine, fmtDate, opwWarrantyFileName } from '@/lib/opw-warranty'
 import { loadOpwWarranty, renderOpwWarrantyPdf } from '@/lib/opw-warranty-pdf'
 import { siteByNumber } from '@/lib/form-sites'
+import { formsCopyFd } from '@/lib/forms-copy'
 import { sendDocumentEmail } from '@/lib/email'
 
 const TABLE = 'opw_warranty_forms'
@@ -92,6 +93,9 @@ export async function submitWarranty(id: string, _prev: SubmitResult | null, for
       if (missing.length) { touch(id); return { ok: false, saved: true, missing } }
       const { error: e2 } = await admin.from(TABLE).update({ status: 'complete', completed_at: new Date().toISOString() }).eq('id', id).eq('company_id', p.company_id)
       if (e2) return { ok: false, error: e2.message }
+      // A copy of the finished PDF goes to the Construction Department mailbox. It never blocks finishing.
+      const copy = formsCopyFd()
+      if (copy) await emailWarranty(id, null, copy).catch(() => null)
     }
     touch(id)
     return { ok: true, saved: true }
