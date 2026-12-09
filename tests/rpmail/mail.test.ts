@@ -313,6 +313,16 @@ describe('settings a person makes for themselves', () => {
     expect((await overview(me)).needs.map(n => n.id)).toContain(office)
   })
 
+  it('keeps the time after which opened mailboxes fold back up; never unless chosen (Trae, 12/9/26)', async () => {
+    expect((await getPrefs(me)).fold_mins).toBe(0)
+    await setPrefs(me, { fold_mins: 10 })
+    expect((await getPrefs(me)).fold_mins).toBe(10)
+    await setPrefs(me, { undo_secs: 5 })                                       // saving something else keeps it
+    expect((await getPrefs(me)).fold_mins).toBe(10)
+    await setPrefs(me, { fold_mins: 7 })                                       // not one of the choices: never
+    expect((await getPrefs(me)).fold_mins).toBe(0)
+  })
+
   it('keeps the senders whose pictures always show, for this person only (Trae, 12/4/26)', async () => {
     expect((await getPrefs(me)).pics_from).toEqual([])                         // nobody until the person picks someone
     await setPrefs(me, { pics_from: [' Pat@Vendor.com ', 'pat@vendor.com', 'not-an-address', 42, 'x'.repeat(330) + '@a.com', 'news@shop.com'] })

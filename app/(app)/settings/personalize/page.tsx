@@ -8,6 +8,7 @@ import { arrange, cardStyleOf, loadUiPrefs, MAX_TABS } from '@/lib/ui-prefs'
 import { PageHeader } from '@/components/ui/page-header'
 import { hasRpmail } from '@/lib/rpmail/has'
 import { PersonalizeEditor } from './editor'
+import { NavFoldPicker } from './nav-fold'
 import { SlidersHorizontal } from '@/components/icons/solar'
 import { TitleIcon } from '@/components/ui/title-icon'
 
@@ -48,6 +49,7 @@ export default async function PersonalizePage() {
         crumbs={isAdmin ? [{ label: 'Settings', href: '/settings' }, { label: 'Personalize' }] : undefined}
       />
       <PersonalizeEditor cards={cards} menu={menu} tabChoices={choices} tabs={picked} standardTabs={standard} maxTabs={MAX_TABS} cardStyle={cardStyleOf(prefs)} />
+      <NavFoldPicker start={prefs.navFold ?? 0} />
     </div>
   )
 }

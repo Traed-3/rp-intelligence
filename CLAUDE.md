@@ -979,6 +979,11 @@ is never changed from here). PER USER, NEVER PER ROLE.
   the internet stay hidden by default (tracking). `pics_from` (sender addresses, lower case) = senders whose pictures always
   show for THAT PERSON: "Always show pictures from <addr>" / "Stop showing them" under a message (`Pics` context in
   rpmail-app.tsx flips the same switch as Show pictures), and Settings -> "Pictures in mail" (list, Remove, type one in).
+  FOLD (Trae, 12/9/26): `fold_mins` (lib/auto-fold.ts FOLD_CHOICES, 0 = never, the standard) folds an opened mailbox's
+  folders in the mail window's navy menu back up that many minutes after it was last used (opened / a folder picked);
+  never while the pointer is on the menu (`useAutoFold` in components/use-auto-fold.ts). RPMail Settings -> How RPMail looks.
+  The main RP Intelligence menu has the same for its lists (Construction, Human Resources ...): `profiles.ui_prefs.navFold`,
+  set on Settings -> Personalize -> Menu lists (`saveNavFold`; a layout save or reset keeps it, like textSize).
   Opening a message marks its conversation read (12/4/26); one click shows it right of the list (container query,
   `@min-[520px]:`), double-click opens it in its own floating box (`PopBox`).
   Formatting (2026-11-23): the message box is components/rpmail/rich-editor.tsx (a contenteditable div driven by the browser's own editing

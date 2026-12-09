@@ -57,7 +57,7 @@ const box = () => ({ id: BOX, name: 'Ann', address: ME, kind: 'personal', crew_r
 const OFFICE = '22222222-2222-4222-8222-222222222222'
 const office = () => ({ ...box(), id: OFFICE, name: 'Office', address: 'office@example.com', kind: 'shared', inbox: 4, unread: 1, signature: '', signature_html: null, can_delete: false })
 // Add ?off=1 to the address to start with the Office mailbox left out of the lists (to see the dashboard's note).
-const prefs: Record<string, unknown> = { hidden: [], order: [], undo_secs: 0, lists_off: location.search.includes('off=1') ? [OFFICE] : [], pics_from: location.search.includes('pics=1') ? ['newsletter@shop.com'] : [] }
+const prefs: Record<string, unknown> = { hidden: [], order: [], undo_secs: 0, lists_off: location.search.includes('off=1') ? [OFFICE] : [], pics_from: location.search.includes('pics=1') ? ['newsletter@shop.com'] : [], fold_mins: location.search.includes('fold=1') ? 1 : 0 }
 const state = () => ({ enabled: true, name: 'Ann Owner', role: 'owner', googleReady: true, personalAddress: ME, loginEmail: ME, boxes: [box(), office()], note: null, prefs })
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } })
 
