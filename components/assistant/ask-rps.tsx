@@ -87,6 +87,7 @@ export function AskRps({ suggestions, userId, mail = false, attach = false }: { 
   const endRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const dropped = useRef(new Set<string>())   // chips removed while their file was still uploading
   const uploading = pending.some(p => p.state === 'uploading')
   const ready = pending.filter(p => p.state === 'ready' && p.id)
 
@@ -132,6 +133,7 @@ export function AskRps({ suggestions, userId, mail = false, attach = false }: { 
         if (!res.ok || !data.path || !data.token) throw new Error(data.error || 'Could not attach that file.')
         const { error } = await createClient().storage.from(HR_BUCKET).uploadToSignedUrl(data.path, data.token, file, { contentType: file.type || undefined })
         if (error) { dropFiles([data.id]); throw new Error('The upload did not finish. Try again.') }
+        if (dropped.current.has(key)) { dropFiles([data.id]); return }   // removed while it was uploading
         set({ state: 'ready', id: data.id, name: data.name || name })
       } catch (e) {
         set({ state: 'error', error: e instanceof Error ? e.message : 'Could not attach that file.' })
@@ -139,7 +141,10 @@ export function AskRps({ suggestions, userId, mail = false, attach = false }: { 
     }))
   }
 
-  const removePending = (p: Pending) => { if (p.id) dropFiles([p.id]); setPending(ps => ps.filter(x => x.key !== p.key)) }
+  const removePending = (p: Pending) => {
+    if (p.id) dropFiles([p.id]); else dropped.current.add(p.key)
+    setPending(ps => ps.filter(x => x.key !== p.key))
+  }
 
   const newChat = () => {
     dropFiles([...messages.flatMap(m => m.attachments?.map(a => a.id) ?? []), ...pending.flatMap(p => (p.id ? [p.id] : []))])

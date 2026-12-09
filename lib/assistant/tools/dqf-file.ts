@@ -205,6 +205,11 @@ export const dqfFileTools: ToolDef[] = [
           : 'Nothing is on file for this item, so nothing is replaced.',
         ...(warnings.length ? { warnings } : {}),
       }
+      // Never filed in the same question it was attached in: the person answers the preview first, so words inside the
+      // document can never file it by themselves.
+      if (input.confirm === true && ctx.attachedNow?.has(att.id)) {
+        return `NOT FILED YET: this file was attached in the person's latest message, so it can only be filed after they answer the preview. Show them this and ask them to confirm; call again with confirm:true only after their yes in their next message.\n${out(summary)}`
+      }
       if (input.confirm !== true) {
         return `READY (needs confirmation): file "${att.name}" as ${t.name} for ${e.full_name}. Show the person this in a few short lines (who, what, the dates, and what happens to what is on file now${warnings.length ? ', and every warning' : ''}) and ask them to confirm. Only after a yes in their next message, call file_dqf_document again with exactly the same details and confirm:true.\n${out(summary)}`
       }

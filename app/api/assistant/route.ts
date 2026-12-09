@@ -82,6 +82,8 @@ export async function POST(request: NextRequest) {
     ? await loadAttachments(admin, profile.company_id, profile.id, order).catch(() => null)
     : null
   ctx.attachments = att?.available ?? new Map()
+  ctx.docSeen = !!att?.shown
+  ctx.attachedNow = new Set(rows[rows.length - 1].refs.map(x => x.id))
   const placed = new Set<string>()   // a file named on two messages is put on the first only
   const history: Anthropic.Beta.BetaMessageParam[] = rows.map(r => {
     const blocks = att ? r.refs.filter(x => !placed.has(x.id) && placed.add(x.id)).flatMap(x => att.blocks.get(x.id) ?? []) : []

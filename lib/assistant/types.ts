@@ -28,6 +28,13 @@ export type AssistantCtx = AssistantWho & {
    * Only these can be filed (tools/dqf-file.ts), and one is taken off the moment it is filed.
    */
   attachments?: Map<string, AttachInfo>
+  /**
+   * An attached document was shown to Claude in this question. A document is other people's writing, so (like mail) no
+   * change tool except file_dqf_document runs (registry.ts runTool).
+   */
+  docSeen?: boolean
+  /** Attachments on the person's LATEST message: file_dqf_document never files these with confirm (it must be answered first). */
+  attachedNow?: Set<string>
   /** Buttons and cards a tool wants shown under the answer (see ChatCard). The route sends them to the chat box. */
   cards: ChatCard[]
 }

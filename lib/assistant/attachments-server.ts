@@ -75,6 +75,7 @@ async function forClaude(buf: Buffer): Promise<Buffer> {
 
 /** Read one waiting file into a block for Claude, or a plain-words reason it can't be shown. */
 async function readOne(admin: Admin, f: AttachInfo): Promise<Block | string> {
+  if (f.size > MAX_ATTACH_BYTES) return `it is over ${Math.round(MAX_ATTACH_BYTES / 1e6)} MB`   // checked before downloading
   const { data, error } = await store(admin).download(f.path)
   if (error || !data) return 'it could not be read from storage just now'
   if (data.size > MAX_ATTACH_BYTES) return `it is over ${Math.round(MAX_ATTACH_BYTES / 1e6)} MB`
@@ -112,6 +113,8 @@ export async function loadAttachments(admin: Admin, companyId: string, userId: s
   const shown = pickShown(ids, stored)
   const read = new Map<string, Block | string>()
   await Promise.all([...shown].map(async id => read.set(id, await readOne(admin, available.get(id)!))))
+  // A file over the limit (uploaded past the size check) is named with the reason, never downloaded.
+  for (const [id, f] of available) if (f.size > MAX_ATTACH_BYTES) read.set(id, `it is over ${Math.round(MAX_ATTACH_BYTES / 1e6)} MB`)
   for (const id of ids) {
     const label = attachLabel(id)
     const r = read.get(id)

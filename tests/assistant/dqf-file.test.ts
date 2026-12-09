@@ -151,10 +151,11 @@ describe('attachment rules', () => {
 
   it('Claude is shown the newest three still stored, within the byte budget; files over a day old are swept', () => {
     const f = (name: string, size = 100, created_at: string | null = null): [string, StoredFile] => [name, { name, size, created_at }]
-    const stored = new Map([f('1'), f('2'), f('3'), f('4'), f('big', SHOW_BUDGET_BYTES)])
+    const stored = new Map([f('1'), f('2'), f('3'), f('4'), f('b1', SHOW_BUDGET_BYTES / 1.8), f('b2', SHOW_BUDGET_BYTES / 1.8)])
     expect([...pickShown(['1', '2', '3', '4'], stored)]).toEqual(['4', '3', '2'])
     expect([...pickShown(['1', 'gone', '2'], stored)]).toEqual(['2', '1'])
-    expect([...pickShown(['1', 'big'], stored)]).toEqual(['big'])          // the newest alone is still shown
+    expect([...pickShown(['1', 'b1', 'b2'], stored)]).toEqual(['b2', '1'])  // b1 would go over the byte budget
+    expect([...pickShown(['1', 'huge'], new Map([f('1'), f('huge', MAX_ATTACH_BYTES + 1)]))]).toEqual(['1'])   // over the limit: never shown
     const now = Date.parse('2026-12-09T12:00:00Z')
     expect(staleFiles([
       { name: 'old', size: 1, created_at: new Date(now - (KEEP_HOURS + 1) * 3_600_000).toISOString() },
@@ -258,6 +259,23 @@ describe('reading the document: names and dates', () => {
     expect(checkDates({ no_issued_date: true, expiration_date: '2027-01-01' }, exp, today).errors).toEqual([])
     expect(checkDates({ issued_date: '2026-11-20' }, set, today).errors[0]).toMatch(/no expiration date/)
     expect(checkDates({ issued_date: '2026-11-20', expiration_date: '2027-01-01' }, none, today).errors[0]).toMatch(/does not run out/)
+  })
+})
+
+describe('a file over the size limit is never downloaded', () => {
+  beforeEach(seed)
+
+  it('is named with the reason from its listed size, without a download', async () => {
+    const big = '7'.repeat(32) + '-big.pdf'
+    db.files.set(attachPath(C1, OWNER, big), { data: Buffer.alloc(MAX_ATTACH_BYTES + 1), type: 'application/pdf' })
+    const downloads: string[] = []
+    const admin = adminOf(db) as unknown as { storage: { from: (b: string) => Record<string, unknown> } }
+    const realFrom = admin.storage.from
+    admin.storage = { from: (b: string) => { const s = realFrom(b); return { ...s, download: async (p: string) => { downloads.push(p); return (s.download as (p: string) => unknown)(p) } } } }
+    const r = await loadAttachments(admin as unknown as AssistantCtx['admin'], C1, OWNER, [big])
+    expect(downloads).toEqual([])
+    expect(r.shown).toBe(0)
+    expect((r.blocks.get(big)?.[0] as { text: string }).text).toMatch(/cannot be shown: it is over 15 MB/)
   })
 })
 
@@ -378,6 +396,21 @@ describe('file_dqf_document', () => {
     expect(await runTool('file_dqf_document', { ...input, confirm: true }, ctxAs('owner'))).toMatch(/^Not filed: the attached file could not be moved/)
     expect(db.tables.hr_employee_items.find(i => i.id === 'item-med')).toMatchObject({ document_path: OLD_PATH })
     expect(db.tables.hr_item_history).toEqual([])
+  })
+
+  it('a file is never filed in the same message it was attached in: the person answers the preview first', async () => {
+    const r = await runTool('file_dqf_document', { ...input, confirm: true }, ctxAs('owner', { attachedNow: new Set([ATT]) }))
+    expect(r).toMatch(/^NOT FILED YET: this file was attached in the person's latest message/)
+    expect(json(r).person).toBe('John Doe')
+    untouched()
+    // Their next message ("yes") attaches nothing: now it files.
+    expect(await runTool('file_dqf_document', { ...input, confirm: true }, ctxAs('owner', { attachedNow: new Set(), docSeen: true }))).toMatch(/^Done/)
+  })
+
+  it('while a document is attached, no other change runs (words in a scan can never set one off)', async () => {
+    const ctx = ctxAs('owner', { docSeen: true })
+    for (const name of ['complete_ticket', 'save_hydro_test']) expect(await runTool(name, { confirm: true }, ctx), name).toMatch(/^Not done: a document is attached in this chat/)
+    expect(await runTool('dqf_filing_lookup', { name: 'John Doe' }, ctx)).toMatch(/John Doe/)   // reading still works
   })
 
   it('techs never get it, and nothing is filed in a question where mail was read', async () => {

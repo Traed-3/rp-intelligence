@@ -118,7 +118,7 @@ export function pickShown(order: string[], stored: Map<string, StoredFile>): Set
   let bytes = 0
   for (const id of [...new Set(order)].reverse()) {
     const f = stored.get(id)
-    if (!f) continue
+    if (!f || f.size > MAX_ATTACH_BYTES) continue   // too big to show: never downloaded
     if (shown.size >= MAX_SHOWN) break
     if (bytes + f.size > SHOW_BUDGET_BYTES && shown.size) continue
     bytes += f.size
