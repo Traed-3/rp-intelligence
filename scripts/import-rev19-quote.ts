@@ -2,13 +2,17 @@
  * Load a REV19 workbook (parsed by scripts/parse-rev19-workbook.py) into Billing
  * as a quote, priced by the same lib/rev19 engine the app uses.
  *
- *   python3 scripts/parse-rev19-workbook.py "<workbook>.xlsx" > /tmp/quote.json
+ *   python3 scripts/parse-rev19-workbook.py "<work-up>.xlsx" > /tmp/quote.json        # a REV19 work-up
+ *   python3 scripts/parse-rp-quote-workbook.py "<quote>.xlsx" > /tmp/quote.json       # or a customer Quote sheet with no work-up
  *   npx tsx scripts/import-rev19-quote.ts /tmp/quote.json            # dry run: prints the face + checks the workbook total
  *   npx tsx scripts/import-rev19-quote.ts /tmp/quote.json --apply    # writes con_quotes + con_quote_line_items
  *
  * Flags:  --reprice  swap each material line's cost for the catalog's current cost where the
  *                    part is known (receipt / vendor quote / book), flag the rest VERIFY
  *         --force    write even when the total no longer matches the workbook (expected after --reprice)
+ *         --replace  first delete the draft this script wrote earlier from the same workbook (same source_file
+ *                    and site, still a draft starting quote), so re-running after a price change does not
+ *                    leave two copies. A quote that has been sent, approved or turned into a job is never touched.
  *
  * Customer, rate card (by labor rate), signer (by name) and catalog parts (by
  * part number) are matched by lookup; anything that does not match is left
@@ -40,18 +44,27 @@ type Parsed = {
 
 const money = (n: number) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD' })
 const title = (s: string | null) => s ? s.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()) : null
-const isoDate = (s: string | null) => { if (!s) return null; const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return m ? `${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}` : s }
+const isoDate = (s: string | null) => {
+  if (!s) return null
+  const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/)
+  if (m) return `${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`
+  const iso = s.match(/^(\d{4}-\d{2}-\d{2})/)      // a date cell arrives as 2026-12-08 or 2026-12-08 00:00:00
+  return iso ? iso[1] : null                        // anything else ("BID DUE DATE NEEDED") is not a date
+}
+// "GLOBAL PARTNERS LP" on a workbook is the customer "Global Partners"; "SUNOCO" is "Sunoco LP".
+const coName = (s: string) => s.toLowerCase().replace(/[.,]/g, '').replace(/\b(lp|llc|inc|co|corp|company)\b/g, '').replace(/\s+/g, ' ').trim()
 
 async function main() {
   const [file, ...flags] = process.argv.slice(2)
-  if (!file) { console.error('usage: npx tsx scripts/import-rev19-quote.ts <quote.json> [--apply] [--reprice] [--force]'); process.exit(1) }
-  const apply = flags.includes('--apply'), reprice = flags.includes('--reprice'), force = flags.includes('--force')
+  if (!file) { console.error('usage: npx tsx scripts/import-rev19-quote.ts <quote.json> [--apply] [--reprice] [--force] [--replace]'); process.exit(1) }
+  const apply = flags.includes('--apply'), reprice = flags.includes('--reprice'), force = flags.includes('--force'), replace = flags.includes('--replace')
   const q: Parsed = JSON.parse(readFileSync(file, 'utf-8'))
 
   // ── lookups ────────────────────────────────────────────────────────────────
   const notes: string[] = []
   const { data: customers } = await sb.from('con_customers').select('id, name').eq('company_id', COMPANY_ID)
-  const customer = customers?.find(c => c.name.toLowerCase().includes((q.header.customer ?? '').toLowerCase())) ?? null
+  const want = coName(q.header.customer ?? '')
+  const customer = (want ? customers?.find(c => coName(c.name) === want) ?? customers?.find(c => coName(c.name).includes(want) || want.includes(coName(c.name))) : null) ?? null
   if (!customer) notes.push(`customer "${q.header.customer}" not found — set it in the app`)
 
   const { data: cards } = await sb.from('billing_rate_cards').select('id, name, labor_rate').eq('company_id', COMPANY_ID)
@@ -130,7 +143,7 @@ async function main() {
   const h = q.header
   const row = {
     company_id: COMPANY_ID, customer_id: customer?.id ?? null, department: 'construction', status: 'draft', is_starting_quote: true,
-    attn: q.attn, store_label: h.site_number, site_number: h.site_number, facility_address: h.facility_address, city_state_zip: h.city_state_zip,
+    attn: q.attn, store_label: h.store_label ?? h.site_number, site_number: h.site_number, facility_address: h.facility_address, city_state_zip: h.city_state_zip,
     project_description: q.project_description, scope_rows: q.scope_rows, csr_number: h.csr_number, proposal_date: isoDate(h.proposal_date), bid_due: isoDate(h.bid_due),
     project_manager: title(h.project_manager), construction_manager: title(h.construction_manager), foreman: title(h.foreman), compiled_by: title(h.compiled_by),
     signer_id: signer?.id ?? null, prepared_by: [h.signer_name, signer?.job_title ?? h.signer_title].filter(Boolean).join(', ') || null, rate_card_id: card?.id ?? null,
@@ -141,6 +154,17 @@ async function main() {
     grand_total: totals.grand_total, contingency_amount: totals.contingency_amount, profit_overhead_amount: totals.profit_overhead_amount, tax_amount: totals.tax_amount,
     category_totals: totals.category_totals, taxable_material_total: totals.taxable_material_total, concrete_equipment_total: totals.concrete_equipment_total, labor_mobilization_total: totals.labor_mobilization_total,
     final_total: totals.final_total, source_file: q.source_file,
+  }
+  if (replace && q.source_file && h.site_number) {
+    const { data: old } = await sb.from('con_quotes').select('id, quote_number').eq('company_id', COMPANY_ID).eq('source_file', q.source_file)
+      .eq('site_number', h.site_number).eq('status', 'draft').eq('is_starting_quote', true).eq('kind', 'quote').is('job_id', null)
+    for (const o of old ?? []) {
+      const { count } = await sb.from('con_quotes').select('id', { count: 'exact', head: true }).eq('parent_quote_id', o.id)
+      if (count) { console.log(`  ! ${o.quote_number} has change orders under it — left in place`); continue }
+      await sb.from('con_quote_line_items').delete().eq('quote_id', o.id)
+      const { error: de } = await sb.from('con_quotes').delete().eq('id', o.id)
+      console.log(de ? `  ! could not replace ${o.quote_number}: ${de.message}` : `  Replaced the earlier draft ${o.quote_number}.`)
+    }
   }
   const { data: created, error } = await sb.from('con_quotes').insert(row).select('id, quote_number').single()
   if (error || !created) { console.error(error?.message); process.exit(1) }
