@@ -5,8 +5,8 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { canPostDailyUpdate, canWriteConstruction, DAILY_UPDATE_ACTIVE_STAGES } from '@/lib/construction'
 import {
-  DAILY_UPDATE_HEADER, MAX_ATTACH_BYTES, MAX_UPDATE_PHOTOS,
-  attachmentName, missingForSave, parseRecipients, updateBody, updateSubject, type UpdateTech,
+  DAILY_UPDATE_HEADER, MAX_ATTACH_BYTES, MAX_UPDATE_PHOTOS, MAX_UPDATE_SENDS,
+  attachmentName, missingForSave, outsideAddresses, parseRecipients, updateBody, updateSubject, type UpdateTech,
 } from '@/lib/daily-project-update'
 import { sendUpdateEmail } from '@/lib/email'
 
@@ -19,11 +19,11 @@ const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).map(w => 
 
 type Refs = {
   form?: string; about?: string | null; work?: string; still_to_do?: string | null; return_needed?: boolean
-  subject?: string; subject_key?: string; emailed_to?: string; emailed_at?: string; email_error?: string | null
+  subject?: string; subject_key?: string; emailed_to?: string; emailed_at?: string; email_error?: string | null; email_tries?: number
 }
 type UpdateRow = {
   id: string; company_id: string; job_id: string; update_number: string | null; work_date: string; work_description: string
-  notes: string | null; submitted_by: string | null; source: string; source_refs: Refs | null
+  notes: string | null; submitted_by: string | null; source: string; source_refs: Refs | null; updated_at: string
 }
 
 /** Signed-in person who may post a daily update; with an id, the update must be one they may touch. */
@@ -37,7 +37,7 @@ async function me(id?: string) {
   let row: UpdateRow | null = null
   if (id) {
     const { data } = await admin.from('con_daily_updates')
-      .select('id, company_id, job_id, update_number, work_date, work_description, notes, submitted_by, source, source_refs')
+      .select('id, company_id, job_id, update_number, work_date, work_description, notes, submitted_by, source, source_refs, updated_at')
       .eq('id', id).eq('company_id', p.company_id).maybeSingle()
     row = data as UpdateRow | null
     if (!row) throw new Error('That update was not found')
@@ -143,13 +143,23 @@ export async function emailProjectUpdate(id: string, sendTo: string): Promise<Se
     const { to, bad } = parseRecipients(sendTo)
     if (bad.length) return { ok: false, error: `Not an email address: ${bad.join(', ')}` }
     if (!to.length) return { ok: false, error: 'Type at least one email address' }
+    // Company mail only, and a handful of sends per update: this form is not a way to mail anyone from the company's address.
+    const { data: staff } = await admin.from('profiles').select('email').eq('company_id', p.company_id).eq('is_active', true)
+    const outside = outsideAddresses(to, (staff ?? []).map(x => x.email ?? ''))
+    if (outside.length) return { ok: false, error: `Updates only go to company email. Take off: ${outside.join(', ')}` }
+    const tries = (r.source_refs?.email_tries ?? 0) + 1
+    if (tries > MAX_UPDATE_SENDS) return { ok: false, error: 'This update has been emailed as many times as the form allows. Ask the office to forward it.' }
+    // Counted before sending, and only if nobody else counted the same try, so two presses cannot both go out past the limit.
+    const { data: claimed } = await admin.from('con_daily_updates').update({ source_refs: { ...(r.source_refs ?? {}), email_tries: tries } })
+      .eq('id', id).eq('company_id', p.company_id).eq('updated_at', r.updated_at).select('id')
+    if (!claimed?.length) return { ok: false, error: 'This update is already being emailed. Give it a moment.' }
 
     const [{ data: job }, { data: techRows }, { data: docs }] = await Promise.all([
       admin.from('con_jobs').select('site_number, job_number, scope_of_work').eq('id', r.job_id).eq('company_id', p.company_id).maybeSingle(),
       admin.from('con_daily_update_techs').select('tech_name, hours').eq('daily_update_id', id).eq('company_id', p.company_id).order('created_at'),
       admin.from('con_documents').select('storage_path, doc_type, created_at').eq('daily_update_id', id).eq('company_id', p.company_id).order('created_at'),
     ])
-    const refs: Refs = r.source_refs ?? {}
+    const refs: Refs = { ...(r.source_refs ?? {}), email_tries: tries }
     const files = (docs ?? []) as { storage_path: string; doc_type: string | null }[]
     const attachments: { filename: string; content: Buffer }[] = []
     let bytes = 0, n = 0, leftOff = 0, photoCount = 0, hasTicket = false

@@ -1589,7 +1589,8 @@ Modeled on the updates the crews email to econstruction by hand ("SU-8001 update
   2 What was done, Return trip needed? (No / Yes, must be answered; Yes needs what it is for); 3 crew + hours (own name
   pre-filled); 4 photos (up to 12, shrunk in the browser), picture of the ticket, notes; 5 EMAIL: ticked by default,
   "Email to" starts as `DAILY_UPDATE_EMAIL_TO` (econstruction.rp@gmail.com; updates carry no pricing), editable, more
-  addresses after a comma, and the subject is shown before sending.
+  addresses after a comma, and the subject is shown before sending. COMPANY MAIL ONLY (`outsideAddresses`: <name>.rp@gmail.com,
+  the company domain, or an active login's email) and at most `MAX_UPDATE_SENDS` emails per update, both checked on the server.
 - One press runs three kinds of request (app/(app)/forms/daily-update/actions.ts), each small enough for the 1 MB server
   action limit: `saveProjectUpdate` (the con_daily_updates row + techs), `addUpdateFile` once per photo / ticket (sharp ->
   JPEG, filed in con_documents against the update), `emailProjectUpdate` (Resend `sendUpdateEmail` in lib/email.ts, photos

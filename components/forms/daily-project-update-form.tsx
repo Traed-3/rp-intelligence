@@ -274,7 +274,7 @@ export function DailyProjectUpdateForm({ jobs, me, people, defaultTo, startJob, 
             <div>
               <label className={lbl} htmlFor="du-to">Email to (comma between addresses)</label>
               <input id="du-to" value={to} onChange={e => setTo(e.target.value)} type="text" inputMode="email" autoComplete="off" autoCapitalize="none" spellCheck={false} className={inp} />
-              <p className={hint}>Starts as the Construction Department mailbox. Add anyone else after a comma. The photos and ticket go with it.</p>
+              <p className={hint}>Starts as the Construction Department mailbox. Add other company addresses after a comma. The photos and ticket go with it.</p>
             </div>
             <p className="text-xs text-gray-500">Subject: <span className="font-medium text-gray-800">{subject}</span></p>
           </>

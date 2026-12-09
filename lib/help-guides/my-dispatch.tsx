@@ -57,7 +57,7 @@ export const guide: WrittenGuide = {
       <><b>Notes for the office (optional)</b>: anything else the office should know.</>,
     ], note: <>A crew row only counts when it has a name. You need the job, what was done and an answer to Return trip needed before it will save.</> },
     { id: 'send', title: 'Daily Project Update: save and email it', steps: [
-      <>Under <b>5. Email the update</b>, <b>Email this update when I save it</b> is already ticked and <b>Email to</b> already holds the Construction Department mailbox. To send it to someone else too, type their address after a comma.</>,
+      <>Under <b>5. Email the update</b>, <b>Email this update when I save it</b> is already ticked and <b>Email to</b> already holds the Construction Department mailbox. To send it to someone else in the company too, type their address after a comma. It only goes to company email.</>,
       <><b>Subject</b> under the box shows how the email will be titled: the site number, the word update, and what you typed in <b>What this update is</b>.</>,
       <>Press <b>Save and email update</b>. The button says <b>Saving the update…</b>, then <b>Uploading photo 1 of 6…</b>, then <b>Emailing the update…</b>. Stay on the page until it finishes.</>,
       <>When it is in, the screen says <b>Daily update saved</b> and who it was emailed to. The photos and the ticket go with the email.</>,

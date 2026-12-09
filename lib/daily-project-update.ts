@@ -68,6 +68,18 @@ export function parseRecipients(raw: string | null | undefined): { to: string[];
   return { to: to.slice(0, MAX_RECIPIENTS), bad }
 }
 
+/** An update may be emailed this many times (the first send plus a few retries or corrections). */
+export const MAX_UPDATE_SENDS = 4
+
+/**
+ * Updates only go to company mail: the RP mailboxes and staff addresses (<name>.rp@gmail.com), the company domain, or
+ * the email of someone with a login. A crew form must not be a way to send mail from the company to anyone at all.
+ */
+export function outsideAddresses(to: string[], staffEmails: string[]): string[] {
+  const staff = new Set(staffEmails.map(e => e.trim().toLowerCase()).filter(Boolean))
+  return to.filter(a => { const x = a.toLowerCase(); return !(/^[a-z0-9._-]+\.rp@gmail\.com$/.test(x) || x.endsWith('@rappahannockpetroleum.com') || staff.has(x)) })
+}
+
 export function manHours(techs: UpdateTech[]): number {
   return Math.round(techs.reduce((s, t) => s + (Number.isFinite(t.hours) ? t.hours : 0), 0) * 100) / 100
 }

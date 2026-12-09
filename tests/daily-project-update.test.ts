@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { attachmentName, manHours, missingForSave, parseRecipients, shortDate, updateBody, updateSubject, DAILY_UPDATE_EMAIL_TO } from '@/lib/daily-project-update'
+import { outsideAddresses, attachmentName, manHours, missingForSave, parseRecipients, shortDate, updateBody, updateSubject, DAILY_UPDATE_EMAIL_TO } from '@/lib/daily-project-update'
 import { siteKeysFromSubject } from '@/lib/job-email-feed'
 
 describe('daily project update: subject', () => {
@@ -64,5 +64,13 @@ describe('daily project update: small rules', () => {
     expect(manHours([{ name: 'a', hours: 8 }, { name: 'b', hours: 7.25 }])).toBe(15.25)
     expect(missingForSave({ jobId: null, work: ' ', techCount: 0, returnNeeded: true, stillToDo: '' })).toHaveLength(3)
     expect(missingForSave({ jobId: 'x', work: 'did it', techCount: 0, returnNeeded: false, stillToDo: null })).toEqual([])
+  })
+})
+
+describe('daily project update: company mail only', () => {
+  it('lets the RP mailboxes, staff and logins through and names the rest', () => {
+    const staff = ['Boss@proton.me']
+    expect(outsideAddresses(['econstruction.rp@gmail.com', 'jsmith.rp@gmail.com', 'a@rappahannockpetroleum.com', 'boss@proton.me'], staff)).toEqual([])
+    expect(outsideAddresses(['someone@gmail.com', 'x.rp@gmail.com.evil.com', 'rp@gmail.com'], staff)).toEqual(['someone@gmail.com', 'x.rp@gmail.com.evil.com', 'rp@gmail.com'])
   })
 })
