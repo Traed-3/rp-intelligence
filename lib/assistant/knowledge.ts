@@ -9,7 +9,7 @@ import { HELP_GUIDES } from '@/lib/help'
 import { TRAINING_VIDEOS } from '@/lib/training'
 import { canUseFieldSurveys } from '@/lib/field-surveys'
 import { roleMayVisit, canUseSettings, canAssignPlate } from '@/lib/role-access'
-import { canUseArea, type AssistantArea, type AssistantWho } from './access'
+import { canUseArea, canFileDqf, type AssistantArea, type AssistantWho } from './access'
 
 const AREA_GUIDE: Record<AssistantArea, string> = {
   plate: `MY PLATE (/my) — each person's to-do list, ordered so the top card is the next thing to do (overdue, due today, hot, due within 3 days, then the rest). Mark a card Done, add a note ("where I am with it"), or add your own to-do at the top. Cards waiting on someone else sit in their own list.`,
@@ -48,6 +48,9 @@ const AREA_GUIDE: Record<AssistantArea, string> = {
 export function appGuide(who: AssistantWho): string {
   const parts: string[] = []
   for (const area of Object.keys(AREA_GUIDE) as AssistantArea[]) if (canUseArea(who, area)) parts.push(AREA_GUIDE[area])
+
+  if (canFileDqf(who))
+    parts.push(`FILING A SCAN WITH RP ASSIST — attach a DQF document or certification to me (the paperclip next to the message box: a PDF or a picture, or the camera on a phone; you can also paste a picture or drag a file onto the chat) and say "put this where it belongs". I read it, find the person and the item (medical card, MVR, road test, annual review, a certification...), ask about anything I can't tell, show you what I will file, and file it when you say yes, the same as the Upload button on the item: the copy that was there is kept as an earlier copy. Nothing is filed until you say yes; a file you don't file is deleted after a day.`)
 
   if (canUseFieldSurveys({ id: who.userId, role: who.role }) && roleMayVisit(who.role, '/forms'))
     parts.push(`FORMS (/forms) — ICON Fittings Survey, Hydrostatic Test Report and Spill Bucket & Overfill Tests (the same test page; Maryland prints on the MDE form, every other state on the RPS Hydro Testing Report Form), Pre-Trip Inspection, Accident Report (emails the office when submitted), Site Surveys (with the site plan drawn over the aerial picture), Twist-Lok Survey (PCI's retrofit kit pre-installation sheet: sump measurements A to E, one survey per sump; the PDF goes to PCI with the purchase order), OPW Warranty Registration (/forms/opw-warranty: OPW's FlexWorks warranty registration WRF-0001 for tank / transition / dispenser sumps, pipe and conduit entry seals and flexible piping; Yes / No answers for the sections that were part of the job, pipe size / type / fittings / fuel boxes, pipe date code, the contractor's signature; the PDF is OPW's own form with the answers marked on it, for the close-out package and for OPW within 14 days), Droptube Installation (the five-step procedure: A, max gallons x .93, B from the tank chart, the three checks, five required photos; one per tank; typing the tank's total gallons pulls up the matching tank chart and fills B from it), Tank Charts (/forms/tank-charts: every tank chart on file, searched by max gallons or diameter; upload PDFs or pictures and each is read line by line; a chart can also be typed in; search by site number too. Each chart's page has a \"Sites that use this chart\" box to add a site (and which tank) or take one off; Site Lookup shows how many tank charts a site has. On the droptube form the site's own charts are offered first, saving the form ties the chosen chart to that site and tank by itself, and an \"Upload tank chart\" button in Step 2 adds the tank's chart already tied to the site), and Submit a Receipt.`)

@@ -11,7 +11,7 @@
 import { roleMayVisit, noAccountingOrHr, hidesPricing, isLockedRole, isFieldRole, canAssignPlate } from '@/lib/role-access'
 import { canReadConstruction } from '@/lib/construction'
 import { BILLING_READ_ROLES } from '@/lib/billing'
-import { canReadCompliance } from '@/lib/compliance'
+import { canReadCompliance, canWriteCompliance } from '@/lib/compliance'
 import { PAYROLL_ROLES } from '@/lib/time-clock'
 import { canUseFieldSurveys } from '@/lib/field-surveys'
 
@@ -103,6 +103,14 @@ export const canSeeSellPrices = (who: AssistantWho) => !noAccountingOrHr(who.rol
 
 /** May this person put a task on someone else's My Plate (same rule as the plate's "For:" dropdown). */
 export const canAssignOthers = (who: AssistantWho) => canAssignPlate(who.role)
+
+/**
+ * May this person attach documents in the chat and have RP Assist file them into DQF & Certs? Exactly what the DQF page's
+ * own upload asks (complianceCaller(true)): they can open DQF & Certs (role or the DQF access list, no module block, not a
+ * locked role) AND have its write right. Techs, mechanics and shop logins never get it, whatever list they are on.
+ */
+export const canFileDqf = (who: AssistantWho) =>
+  canUseArea(who, 'compliance') && canWriteCompliance({ id: who.userId, role: who.role }, who.complianceGranted)
 
 /** Roles that may change repair tickets through the assistant (unchanged from the first version). */
 export const TICKET_WRITE_ROLES: readonly string[] = ['owner', 'manager', 'shop_manager']

@@ -1,6 +1,7 @@
 import type Anthropic from '@anthropic-ai/sdk'
 import type { createAdminClient } from '@/lib/supabase/admin'
 import type { AssistantArea, AssistantWho } from './access'
+import type { AttachInfo } from './attachments'
 
 /** Everything a look-up gets to work with. `admin` bypasses row security, so every query MUST filter on companyId. */
 export type AssistantCtx = AssistantWho & {
@@ -22,6 +23,11 @@ export type AssistantCtx = AssistantWho & {
   said?: string
   /** Addresses find_email_address returned in this question. */
   foundAddrs?: Set<string>
+  /**
+   * Documents the person attached in this chat that are still waiting in their own folder (route.ts, loadAttachments).
+   * Only these can be filed (tools/dqf-file.ts), and one is taken off the moment it is filed.
+   */
+  attachments?: Map<string, AttachInfo>
   /** Buttons and cards a tool wants shown under the answer (see ChatCard). The route sends them to the chat box. */
   cards: ChatCard[]
 }
