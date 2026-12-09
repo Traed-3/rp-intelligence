@@ -1,3 +1,4 @@
+import { OriginBack } from '@/components/origin-back'
 import Link from 'next/link'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { requireFieldSurveys } from '@/lib/construction-guard'
@@ -47,7 +48,7 @@ export default async function ContainmentTestsPage() {
           <h1 className="rp-title"><TitleIcon icon={Droplets} tone="gold" />Sump / UDC / Spill Bucket Tests</h1>
           <p className="text-sm text-gray-500 mt-0.5">Filled out at the site. The site&apos;s state picks the form: Maryland → MDE, Virginia → DEQ, West Virginia → WVDEP. Finish makes the PDF and emails it.</p>
         </div>
-        <Link href="/construction/surveys" className="text-sm text-gray-500 hover:text-gray-700">← Field Surveys</Link>
+        <div className="flex items-center gap-3"><OriginBack formsOnly /><Link href="/construction/surveys" className="text-sm text-gray-500 hover:text-gray-700">← ICON Fittings Survey</Link></div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">

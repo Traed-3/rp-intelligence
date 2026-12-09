@@ -9,9 +9,12 @@ const lbl = 'block text-xs font-medium text-gray-600 mb-1'
  * Job picker plus the site fields it fills. Picking a job puts its site number, facility name and address in the
  * boxes right away; each box can still be typed over. Facility name is a pick-or-type list of brands.
  * `split` shows street / city / zip as separate boxes (the test page); otherwise one address line (new test).
+ * Shared by the hydro test forms and the ICON fittings survey forms.
  */
-export function ContainmentJobFields({ jobs, brands, split, locked, inp, jobLabel, emptyLabel, initial, children }: {
-  jobs: JobOption[]; brands: string[]; split?: boolean; locked?: boolean; inp: string; jobLabel: string; emptyLabel: string
+export function ContainmentJobFields({ jobs, brands, split, wide, locked, inp, jobLabel, emptyLabel, initial, children, nameField = 'facility_name', nameLabel = 'Facility name', sitePlaceholder = '11009' }: {
+  jobs: JobOption[]; brands: string[]; split?: boolean; wide?: boolean; locked?: boolean; inp: string; jobLabel: string; emptyLabel: string
+  /** The ICON survey stores the brand as site_name and keeps the address on one line (`wide` = its 3-column edit form). */
+  nameField?: string; nameLabel?: string; sitePlaceholder?: string
   initial?: { job_id?: string | null; site_number?: string | null; facility_name?: string | null; address?: string | null; city?: string | null; zip?: string | null }
   children?: ReactNode
 }) {
@@ -36,11 +39,11 @@ export function ContainmentJobFields({ jobs, brands, split, locked, inp, jobLabe
       {jobs.map(j => <option key={j.id} value={j.id}>{j.label}</option>)}
     </select>
   )
-  const siteBox = <div><label className={lbl}>Site #</label><input name="site_number" value={site} onChange={e => setSite(e.target.value)} placeholder="11009" disabled={locked} className={inp} /></div>
+  const siteBox = <div><label className={lbl}>Site #</label><input name="site_number" value={site} onChange={e => setSite(e.target.value)} placeholder={sitePlaceholder} disabled={locked} className={inp} /></div>
   const facBox = (
     <div>
-      <label className={lbl}>Facility name</label>
-      <input name="facility_name" list="containment-brands" value={fac} onChange={e => setFac(e.target.value)} onFocus={e => e.target.select()} placeholder="Pick or type" autoComplete="off" disabled={locked} className={inp} />
+      <label className={lbl}>{nameLabel}</label>
+      <input name={nameField} list="containment-brands" value={fac} onChange={e => setFac(e.target.value)} onFocus={e => e.target.select()} placeholder="Pick or type" autoComplete="off" disabled={locked} className={inp} />
       <datalist id="containment-brands">{brands.map(b => <option key={b} value={b} />)}</datalist>
     </div>
   )
@@ -51,6 +54,13 @@ export function ContainmentJobFields({ jobs, brands, split, locked, inp, jobLabe
       <div className={span}><label className={lbl}>Street address</label><input name="address" value={addr} onChange={e => setAddr(e.target.value)} disabled={locked} className={inp} /></div>
       <div><label className={lbl}>City</label><input name="city" value={city} onChange={e => setCity(e.target.value)} disabled={locked} className={inp} /></div>
       <div><label className={lbl}>Zip</label><input name="zip" value={zip} onChange={e => setZip(e.target.value)} disabled={locked} className={inp} /></div>
+    </>
+  )
+  if (wide) return (
+    <>
+      <div className="col-span-2 sm:col-span-3"><label className={lbl}>{jobLabel}</label>{jobSelect}</div>
+      {siteBox}{facBox}{children}
+      <div className="col-span-2 sm:col-span-3"><label className={lbl}>Address</label><input name="address" value={addr} onChange={e => setAddr(e.target.value)} disabled={locked} className={inp} /></div>
     </>
   )
   return (

@@ -1,7 +1,11 @@
+import { OriginBack } from '@/components/origin-back'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { requireFieldSurveys } from '@/lib/construction-guard'
+import { ContainmentJobFields } from '@/components/construction/containment-job-fields'
+import { resolveJobSites, fullAddress } from '@/lib/containment-test-sites'
+import { BRANDS } from '@/lib/service-tickets'
 import { surveyTitle, surveyTypeLabel, SUMP_TYPES, type SurveyRow, type SumpRow, type PhotoRow } from '@/lib/survey'
 import { SurveySumpCard } from '@/components/construction/survey-sump-card'
 import { saveSurveyHeader, addSump, saveSump, deleteSump, addSurveyPhotos, deletePhoto, completeSurvey, reopenSurvey, deleteSurvey } from '../actions'
@@ -23,8 +27,11 @@ export default async function SurveyEditorPage({ params }: { params: Promise<{ i
   const [{ data: sumps }, { data: photos }, { data: jobs }] = await Promise.all([
     admin.from('con_survey_sumps').select('*').eq('survey_id', id).order('sort_order'),
     admin.from('con_survey_photos').select('*').eq('survey_id', id).order('sort_order'),
-    admin.from('con_jobs').select('id, site_number, gas_brand, work_order_number').eq('company_id', profile.company_id).neq('stage', 'complete').order('site_number'),
+    admin.from('con_jobs').select('id, site_id, site_number, gas_brand, facility_address, work_order_number').eq('company_id', profile.company_id).neq('stage', 'complete').order('site_number'),
   ])
+  const sites = await resolveJobSites(admin, profile.company_id, jobs ?? [])
+  const jobOptions = (jobs ?? []).map(j => { const r = sites.get(j.id); const full = r ? fullAddress(r) : ''; return { id: j.id, label: `${j.site_number}${j.gas_brand ? ` · ${j.gas_brand}` : ''}${profile.fullAccess && j.work_order_number ? ` · ${j.work_order_number}` : ''}`, site_number: j.site_number ?? '', facility_name: r?.facility_name ?? '', address: full, city: '', zip: '', full_address: full } })
+  const brands = [...new Set([...BRANDS, ...(jobs ?? []).map(j => j.gas_brand), sv.site_name].filter((b): b is string => !!b && !!b.trim()))]
   const locked = sv.status !== 'draft'
   const photoList = (photos ?? []) as PhotoRow[]
 
@@ -39,17 +46,17 @@ export default async function SurveyEditorPage({ params }: { params: Promise<{ i
           <a href={`/api/construction/surveys/${id}/pdf`} target="_blank" rel="noopener" className="px-3 py-1.5 rounded-lg border border-gray-300 bg-card hover:bg-gray-50">Preview PDF</a>
           {sv.job_id && profile.fullAccess && <Link href={`/construction/jobs/${sv.job_id}`} className="px-3 py-1.5 rounded-lg border border-gray-300 bg-card hover:bg-gray-50">Job</Link>}
           <Link href="/construction/surveys" className="px-3 py-1.5 text-gray-500">All surveys</Link>
+          <OriginBack formsOnly className="px-3 py-1.5 text-gray-500" />
         </div>
       </div>
 
       <details className="rp-card" open={!sv.site_number}>
         <summary className="px-4 py-3 text-sm font-semibold text-gray-800 cursor-pointer">Site and tech</summary>
         <form action={saveSurveyHeader.bind(null, id)} className="p-4 pt-0 grid grid-cols-2 sm:grid-cols-3 gap-2">
-          <div className="col-span-2 sm:col-span-3"><label className={lbl}>Job</label><select name="job_id" defaultValue={sv.job_id ?? ''} disabled={locked} className={inp}><option value="">— none —</option>{(jobs ?? []).map(j => <option key={j.id} value={j.id}>{j.site_number}{j.gas_brand ? ` · ${j.gas_brand}` : ''}{profile.fullAccess && j.work_order_number ? ` · ${j.work_order_number}` : ''}</option>)}</select></div>
-          <div><label className={lbl}>Site #</label><input name="site_number" defaultValue={sv.site_number ?? ''} disabled={locked} className={inp} /></div>
-          <div><label className={lbl}>Brand / name</label><input name="site_name" defaultValue={sv.site_name ?? ''} disabled={locked} className={inp} /></div>
-          <div><label className={lbl}>Date</label><input name="survey_date" type="date" defaultValue={sv.survey_date} disabled={locked} className={inp} /></div>
-          <div className="col-span-2 sm:col-span-3"><label className={lbl}>Address</label><input name="address" defaultValue={sv.address ?? ''} disabled={locked} className={inp} /></div>
+          <ContainmentJobFields wide jobs={jobOptions} brands={brands} locked={locked} inp={inp} nameField="site_name" nameLabel="Brand / name" sitePlaceholder="SU-8605" jobLabel="Job (fills site, brand and address)" emptyLabel="— none —"
+            initial={{ job_id: sv.job_id, site_number: sv.site_number, facility_name: sv.site_name, address: sv.address }}>
+            <div><label className={lbl}>Date</label><input name="survey_date" type="date" defaultValue={sv.survey_date} disabled={locked} className={inp} /></div>
+          </ContainmentJobFields>
           <div><label className={lbl}>Tech</label><input name="tech_name" defaultValue={sv.tech_name ?? ''} disabled={locked} className={inp} /></div>
           <div><label className={lbl}>Phone</label><input name="tech_phone" defaultValue={sv.tech_phone ?? ''} disabled={locked} className={inp} /></div>
           <div><label className={lbl}>Email</label><input name="tech_email" defaultValue={sv.tech_email ?? ''} disabled={locked} className={inp} /></div>

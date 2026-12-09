@@ -1,8 +1,12 @@
+import { OriginBack } from '@/components/origin-back'
 import Link from 'next/link'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { requireFieldSurveys } from '@/lib/construction-guard'
 import { surveyTitle, surveyTypeLabel, SURVEY_TYPES, SUMP_TYPES } from '@/lib/survey'
 import { createSurvey } from './actions'
+import { ContainmentJobFields } from '@/components/construction/containment-job-fields'
+import { resolveJobSites, fullAddress } from '@/lib/containment-test-sites'
+import { BRANDS } from '@/lib/service-tickets'
 import { ClipboardCheck } from '@/components/icons/solar'
 import { TitleIcon } from '@/components/ui/title-icon'
 
@@ -15,9 +19,12 @@ export default async function SurveysPage() {
   const admin = createAdminClient()
   const [{ data: surveys }, { data: jobs }, { data: me }] = await Promise.all([
     (() => { const q = admin.from('con_surveys').select('id, site_number, site_name, survey_type, survey_date, tech_name, status, job_id, updated_at').eq('company_id', profile.company_id); return (profile.ownOnly ? q.eq('created_by', profile.id) : q).order('updated_at', { ascending: false }).limit(60) })(),
-    admin.from('con_jobs').select('id, site_number, gas_brand, work_order_number, stage').eq('company_id', profile.company_id).neq('stage', 'complete').order('site_number'),
+    admin.from('con_jobs').select('id, site_id, site_number, gas_brand, facility_address, work_order_number, stage').eq('company_id', profile.company_id).neq('stage', 'complete').order('site_number'),
     admin.from('profiles').select('full_name, phone, email').eq('id', profile.id).single(),
   ])
+  const sites = await resolveJobSites(admin, profile.company_id, jobs ?? [])
+  const jobOptions = (jobs ?? []).map(j => { const r = sites.get(j.id); const full = r ? fullAddress(r) : ''; return { id: j.id, label: `${j.site_number}${j.gas_brand ? ` · ${j.gas_brand}` : ''}${profile.fullAccess && j.work_order_number ? ` · ${j.work_order_number}` : ''}`, site_number: j.site_number ?? '', facility_name: r?.facility_name ?? '', address: full, city: '', zip: '', full_address: full } })
+  const brands = [...new Set([...BRANDS, ...(jobs ?? []).map(j => j.gas_brand), ...(surveys ?? []).map(x => x.site_name)].filter((b): b is string => !!b && !!b.trim()))]
   const counts = new Map<string, number>()
   if (surveys?.length) {
     const { data: sumps } = await admin.from('con_survey_sumps').select('survey_id').in('survey_id', surveys.map(s => s.id))
@@ -29,12 +36,12 @@ export default async function SurveysPage() {
     <div className="p-4 sm:p-6 max-w-5xl mx-auto overflow-x-hidden">
       <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
         <div>
-          <h1 className="rp-title"><TitleIcon icon={ClipboardCheck} tone="gold" />Field Surveys</h1>
+          <h1 className="rp-title"><TitleIcon icon={ClipboardCheck} tone="gold" />ICON Fittings Survey</h1>
           <p className="text-sm text-gray-500 mt-0.5">ICON sump survey worksheets, filled on the phone, photos through the camera, PDF built here.</p>
         </div>
         <div className="flex items-center gap-3">
           <Link href="/construction/surveys/tests" className="rounded-lg bg-emerald-600 text-white px-3 py-2 text-sm font-semibold hover:bg-emerald-600/90">💧 Sump / UDC / Spill Bucket Tests →</Link>
-          {profile.fullAccess && <Link href="/construction" className="text-sm text-gray-500 hover:text-gray-700">← Construction</Link>}
+          <OriginBack construction={profile.fullAccess} />
         </div>
       </div>
 
@@ -60,15 +67,10 @@ export default async function SurveysPage() {
         </div>
 
         <div className="rp-card overflow-hidden">
-          <div className="px-4 py-2.5 text-xs font-semibold uppercase tracking-wide bg-primary text-primary-foreground">New field survey</div>
+          <div className="px-4 py-2.5 text-xs font-semibold uppercase tracking-wide bg-primary text-primary-foreground">New ICON fittings survey</div>
           <form action={createSurvey} className="p-4 space-y-3">
             <div><label className={lbl}>Survey type</label><select name="survey_type" defaultValue="icon_fittings" className={inp}>{SURVEY_TYPES.map(t => <option key={t.value} value={t.value} disabled={!t.ready}>{t.label}{t.ready ? '' : ' (coming soon)'}</option>)}</select></div>
-            <div><label className={lbl}>Job (fills site and address)</label><select name="job_id" defaultValue="" className={inp}><option value="">— no job yet, type the site —</option>{(jobs ?? []).map(j => <option key={j.id} value={j.id}>{j.site_number}{j.gas_brand ? ` · ${j.gas_brand}` : ''}{profile.fullAccess && j.work_order_number ? ` · ${j.work_order_number}` : ''}</option>)}</select></div>
-            <div className="grid grid-cols-2 gap-2">
-              <div><label className={lbl}>Site #</label><input name="site_number" placeholder="SU-8605" className={inp} /></div>
-              <div><label className={lbl}>Brand / name</label><input name="site_name" placeholder="Sunoco" className={inp} /></div>
-            </div>
-            <div><label className={lbl}>Address</label><input name="address" className={inp} /></div>
+            <ContainmentJobFields jobs={jobOptions} brands={brands} inp={inp} nameField="site_name" nameLabel="Brand / name" sitePlaceholder="SU-8605" jobLabel="Job (fills site, brand and address)" emptyLabel="— no job yet, type the site —" />
             <div className="grid grid-cols-2 gap-2">
               <div><label className={lbl}>First sump type</label><select name="sump_type" defaultValue="udc" className={inp}>{SUMP_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}</select></div>
               <div><label className={lbl}>Number / product</label><input name="sump_number" list="first-sump-num" placeholder="1/2, RUL, Vent sump" className={inp} /><datalist id="first-sump-num">{SUMP_TYPES.flatMap(t => t.numbers).map(n => <option key={n} value={n} />)}</datalist></div>

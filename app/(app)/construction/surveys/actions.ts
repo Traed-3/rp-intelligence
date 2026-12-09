@@ -7,6 +7,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { canEditFieldSurveys, surveyOwnOnly } from '@/lib/field-surveys'
 import { type SurveyEntry, type Worksheet, type LidMeasure, type SumpType, surveyTitle, composeSumpLabel, SURVEY_TYPES, SUMP_TYPES } from '@/lib/survey'
 import { renderSurveyPdf, loadSurveyBundle } from '@/lib/survey-pdf'
+import { resolveJobSites, fullAddress } from '@/lib/containment-test-sites'
 import { buildSurveyEmail } from '@/lib/order-email'
 
 const BUCKET = 'construction-docs'
@@ -35,8 +36,9 @@ export async function createSurvey(formData: FormData): Promise<void> {
   const jobId = str(formData.get('job_id'))
   let site = str(formData.get('site_number')), siteName = str(formData.get('site_name')), address = str(formData.get('address'))
   if (jobId) {
-    const { data: j } = await admin.from('con_jobs').select('site_number, gas_brand, con_sites(address)').eq('id', jobId).maybeSingle()
-    if (j) { site = site ?? j.site_number; siteName = siteName ?? (j.gas_brand as string | null); address = address ?? ((j.con_sites as unknown as { address: string | null } | null)?.address ?? null) }
+    const { data: j } = await admin.from('con_jobs').select('id, site_id, site_number, gas_brand, facility_address').eq('id', jobId).eq('company_id', p.company_id).maybeSingle()
+    const r = j ? (await resolveJobSites(admin, p.company_id, [j])).get(j.id) : null
+    if (r) { site = site ?? r.site_number; siteName = siteName ?? r.facility_name; address = address ?? (fullAddress(r) || null) }
   }
   const surveyType = str(formData.get('survey_type')) ?? 'icon_fittings'
   const chosen = SURVEY_TYPES.find(t => t.value === surveyType)
