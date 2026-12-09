@@ -21,8 +21,8 @@ function purchaseHref(p: Purchase): string | null {
 }
 
 /** One order / receipt with the lines read off the paper. */
-function PurchaseRow({ p, showLabel }: { p: Purchase; showLabel?: boolean }) {
-  const href = purchaseHref(p)
+export function PurchaseRow({ p, showLabel, noLinks }: { p: Purchase; showLabel?: boolean; /** techs cannot open Expenses or the receiving queue */ noLinks?: boolean }) {
+  const href = noLinks ? null : purchaseHref(p)
   const head = [p.vendor, p.reference && `#${p.reference}`, p.date && fmtDate(p.date)].filter(Boolean).join(' · ')
   return (
     <li className="px-5 py-3.5">
@@ -34,7 +34,7 @@ function PurchaseRow({ p, showLabel }: { p: Purchase; showLabel?: boolean }) {
         <div className="flex items-center gap-2 shrink-0">
           {showLabel && <StatusPill tone="neutral">{p.label}</StatusPill>}
           <StatusPill tone="neutral">{SOURCE_LABEL[p.source]}</StatusPill>
-          {p.received && <StatusPill tone="success">Received</StatusPill>}
+          {p.received && <StatusPill tone="success">Received{p.receivedOn ? ` ${fmtDate(p.receivedOn)}` : ''}</StatusPill>}
           <span className="w-28 text-right font-semibold tabular-nums text-foreground">{p.amount == null ? <span className="text-muted-foreground font-normal">no total yet</span> : money(p.amount)}</span>
         </div>
       </div>

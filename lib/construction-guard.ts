@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { canReadConstruction, canWriteConstruction, canUseConcreteLookup, type ConProfile } from '@/lib/construction'
+import { canReadConstruction, canWriteConstruction, canUseConcreteLookup, canSeeProjectPurchases, type ConProfile } from '@/lib/construction'
 import { canUseFieldSurveys, canEditFieldSurveys, isSurveyOnly, surveyOwnOnly } from '@/lib/field-surveys'
 
 /**
@@ -65,4 +65,23 @@ export async function requireVendorAccess(): Promise<ConProfile & { fullAccess: 
     if (block) redirect('/dashboard')
   }
   return { ...(profile as ConProfile), fullAccess, canWrite: canWriteConstruction(profile) }
+}
+
+/**
+ * Purchased & Received (/construction/received): the construction roles and the construction techs, read-only.
+ * `fullAccess` = a construction role, which also gets the links into the job, the expense and the paperwork.
+ */
+export async function requireProjectPurchases(): Promise<ConProfile & { fullAccess: boolean }> {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) redirect('/login')
+  const admin = createAdminClient()
+  const { data: profile } = await admin.from('profiles').select('id, company_id, role').eq('id', user.id).single()
+  if (!profile || !canSeeProjectPurchases(profile)) redirect('/dashboard')
+  const fullAccess = canReadConstruction(profile)
+  if (fullAccess) {
+    const { data: block } = await admin.from('profile_module_blocks').select('module').eq('profile_id', user.id).eq('module', 'construction').maybeSingle()
+    if (block) redirect('/dashboard')
+  }
+  return { ...(profile as ConProfile), fullAccess }
 }

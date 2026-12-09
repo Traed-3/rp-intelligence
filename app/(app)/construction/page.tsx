@@ -104,6 +104,7 @@ export default async function ConstructionDashboard() {
     { href: '/billing/quotes', label: 'Quotes', icon: FileText },
     hidePricing ? { href: '/billing/invoices', label: 'Invoices', icon: Receipt } : { href: '/billing/invoices', label: 'Invoices', icon: Receipt, value: money(invoicedThisYear), sub: `invoiced ${thisYear}` },
     { href: '/construction/materials', label: 'Materials', icon: Package, value: neededMaterials?.length ?? 0, sub: 'to order/receive' },
+    { href: '/construction/received', label: 'Purchased & Received', icon: Package },
     { href: '/construction/vendors', label: 'Vendors', icon: Truck },
     { href: '/construction/schedule', label: 'Schedule', icon: CalendarDays },
     { href: '/construction/dispatch', label: 'Crew Dispatch', icon: Users },

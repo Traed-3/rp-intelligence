@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canUseConcreteLookup, canReadConstruction, canWriteConstruction } from '@/lib/construction'
+import { canUseConcreteLookup, canReadConstruction, canWriteConstruction, canSeeProjectPurchases } from '@/lib/construction'
 import { roleMayVisit } from '@/lib/role-access'
 import { buildSheets, matches, rateLine, rateText } from '@/lib/vendor-rates'
 
@@ -20,6 +20,22 @@ describe('Vendors and the concrete lookup: who gets in', () => {
     for (const p of ['/construction', '/construction/jobs', '/construction/materials', '/construction/vendorsX', '/construction/vendors/../jobs'])
       expect(roleMayVisit('construction_tech', p)).toBe(false)
     expect(roleMayVisit('service_tech', '/construction/vendors')).toBe(false)
+  })
+})
+
+describe('Purchased & Received: who gets in', () => {
+  it('opens for the construction roles and the construction techs, nobody else', () => {
+    for (const role of ['owner', 'manager', 'construction_superintendent', 'construction_tech'])
+      expect(canSeeProjectPurchases({ id: 'x', role })).toBe(true)
+    for (const role of ['service_tech', 'mechanic', 'shop_employee', 'field_surveyor', null])
+      expect(canSeeProjectPurchases({ id: 'x', role })).toBe(false)
+  })
+  it('lets a construction tech reach the list and a project, and still nothing else under Construction', () => {
+    for (const p of ['/construction/received', '/construction/received/b36172cc-a3a8-4953-a55e-015a797ebd6d'])
+      expect(roleMayVisit('construction_tech', p)).toBe(true)
+    for (const p of ['/construction/receivedX', '/construction/received/../jobs', '/construction/jobs', '/construction/materials'])
+      expect(roleMayVisit('construction_tech', p)).toBe(false)
+    expect(roleMayVisit('service_tech', '/construction/received')).toBe(false)
   })
 })
 

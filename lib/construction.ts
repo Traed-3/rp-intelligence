@@ -38,6 +38,14 @@ export function canUseConcreteLookup(profile?: ConGateProfile) {
   return !!profile?.id && (CON_READ_ROLES.includes(profile.role ?? '') || CONCRETE_LOOKUP_TECH_ROLES.includes(profile.role ?? ''))
 }
 
+// Purchased & Received (/construction/received): what was bought and what has come in for each project. The construction
+// roles plus the construction techs (Trae, 12/9/26: "I want the construction techs to be able to look inside a project and
+// see what has been received and when"). Read-only. Techs see vendors, prices and receipts, never a job total.
+export const PROJECT_RECEIVED_TECH_ROLES: readonly string[] = ['construction_tech']
+export function canSeeProjectPurchases(profile?: ConGateProfile) {
+  return !!profile?.id && (CON_READ_ROLES.includes(profile.role ?? '') || PROJECT_RECEIVED_TECH_ROLES.includes(profile.role ?? ''))
+}
+
 // Daily updates from the phone (/mobile/daily-update): the crews post their own without having the Construction module.
 // Construction techs only; they may post to a job a crew could be standing on today, nothing else in the module opens.
 export const DAILY_UPDATE_TECH_ROLES: readonly string[] = ['construction_tech']

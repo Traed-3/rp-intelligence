@@ -68,6 +68,8 @@ const navItems: NavItem[] = [
     // Where everyone is for the day and who they are with (Trae, 12/8/26).
     item({ href: '/construction/crew', label: 'Crew Board', short: 'Crew', icon: Users, construction: true, module: 'construction' }),
     item({ href: '/construction/jobs', label: 'Jobs', icon: ClipboardList, construction: true, module: 'construction' }),
+    // What was bought and what has come in, per project (Trae, 12/9/26). Construction techs get it too (lib/role-access.ts).
+    item({ href: '/construction/received', label: 'Purchased & Received', short: 'Received', icon: Package, construction: true, module: 'construction' }),
     item({ href: '/construction/reports', label: 'Reports', icon: ChartColumn, construction: true, module: 'construction' }),
   ] }),
   // Find any site by number, street, city or brand (Trae, 11/18/26: straight from the main menu, not only the Construction hub).

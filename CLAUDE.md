@@ -1616,3 +1616,26 @@ Modeled on the updates the crews email to econstruction by hand ("SU-8001 update
 - The old components/construction/daily-update-form.tsx is still used on the job page's Daily Updates tab (office entry, no email).
 - Not done: it does not move the job's stage (the master schedule is Starsky's); an update cannot be edited after saving;
   the save / photo / email round trip was not run against the live database before shipping (screens and rules were checked).
+
+---
+
+## BOARD = MASTER SCHEDULE, AND PURCHASED & RECEIVED FOR THE CREWS (added 2026-12-09)
+
+Trae, 12/9/26: Spatco ("pick up 8001 material", a reminder, not a project), Front Royal inspections and Grainger Dulles sat
+In Progress on the Construction board weeks after Starsky took their rows off the Job List. "Audit master schedule against
+the construction board and get rid of this", and "I want the construction techs to be able to look inside a project and see
+what has been received and when."
+- Board tiles (app/(app)/construction/page.tsx) list EVERY job; there is no six-job cut-off.
+- OFF THE JOB LIST = DONE. `scripts/sync-master-schedule-jobs.py` step 5: an open job that WAS on the Job List (has a
+  `con_master_schedule_log` row) and has been off it for `OFF_LIST_DAYS` (3) is closed, status "Off the Master Schedule Job
+  List since <date> · was: ...". Never closed this way: a job with `master_sync_hold`, and a job that never had a Job List
+  row (started in the app, e.g. from a quote; those stay in "open jobs not on the Job List" for a person).
+  Audit 12/9/26: 29 closed, 22095-26A and 41333-26 reopened to the master's stage; before values in `con_jobs_bak_20261209`.
+  Left open on purpose: 33244-26B (held, closeout on hold) and 28960-26B (canopy bid with two quotes on it).
+- PURCHASED & RECEIVED: `/construction/received` (list: open projects by stage; the search also finds finished ones) and
+  `/construction/received/[id]` (one project: Not in yet / Still needed / Received / Bought in hand). Built on
+  `loadJobCosts`; `Purchase.receivedOn` = the day the packing slip came in. Read-only. Guard `requireProjectPurchases`
+  (`canSeeProjectPurchases` = the construction roles + `PROJECT_RECEIVED_TECH_ROLES`, construction_tech); the path is opened
+  to construction techs in lib/role-access.ts. Techs see vendor, order number, lines and each purchase's price, but NO job
+  total and no links into Expenses or the receiving queue (`PurchaseRow noLinks`). Menu: Construction -> Purchased &
+  Received; hub tile; a phone-home square for the techs. Tests: tests/concrete-lookup.test.ts, tests/job-costs.test.ts.
