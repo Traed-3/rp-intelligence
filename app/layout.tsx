@@ -20,6 +20,14 @@ export const metadata: Metadata = {
     title: 'RP Intel',
   },
   formatDetection: { telephone: false },
+  // What a texted or emailed link shows (Messages, Slack ...): the RP Intelligence icon and name.
+  metadataBase: new URL(IS_DEMO ? 'https://demo.rpintelligence.app' : 'https://rpintelligence.app'),
+  openGraph: {
+    type: 'website', siteName: 'RP Intelligence', title: 'RP Intelligence',
+    description: IS_DEMO ? 'Field service, construction and fleet operations platform (sample data)' : 'Rappahannock Petroleum operations platform',
+    images: [{ url: '/icon-512-v2.png', width: 512, height: 512, alt: 'RP Intelligence' }],
+  },
+  twitter: { card: 'summary', title: 'RP Intelligence', images: ['/icon-512-v2.png'] },
   icons: {
     apple: '/apple-touch-icon-v2.png',
   },
