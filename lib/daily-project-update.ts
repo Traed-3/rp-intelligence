@@ -71,13 +71,24 @@ export function parseRecipients(raw: string | null | undefined): { to: string[];
 /** An update may be emailed this many times (the first send plus a few retries or corrections). */
 export const MAX_UPDATE_SENDS = 4
 
+/** One spelling per mailbox: lower case, and for Gmail the dots and anything after a "+" dropped (Gmail ignores both). */
+export function mailKey(addr: string): string {
+  const x = addr.trim().toLowerCase()
+  const at = x.lastIndexOf('@')
+  if (at < 1) return x
+  const domain = x.slice(at + 1) === 'googlemail.com' ? 'gmail.com' : x.slice(at + 1)
+  const local = domain === 'gmail.com' ? x.slice(0, at).split('+')[0]!.replace(/\./g, '') : x.slice(0, at)
+  return `${local}@${domain}`
+}
+
 /**
- * Updates only go to company mail: the RP mailboxes and staff addresses (<name>.rp@gmail.com), the company domain, or
- * the email of someone with a login. A crew form must not be a way to send mail from the company to anyone at all.
+ * Updates only go to company mail: the Construction Department mailbox, the company domain, or the email of someone
+ * with an active login. Never a naming pattern (anyone can register a look-alike Gmail address). A crew form must not
+ * be a way to send mail from the company to anyone at all.
  */
 export function outsideAddresses(to: string[], staffEmails: string[]): string[] {
-  const staff = new Set(staffEmails.map(e => e.trim().toLowerCase()).filter(Boolean))
-  return to.filter(a => { const x = a.toLowerCase(); return !(/^[a-z0-9._-]+\.rp@gmail\.com$/.test(x) || x.endsWith('@rappahannockpetroleum.com') || staff.has(x)) })
+  const known = new Set([DAILY_UPDATE_EMAIL_TO, ...staffEmails].filter(e => e && e.trim()).map(mailKey))
+  return to.filter(a => !(a.toLowerCase().endsWith('@rappahannockpetroleum.com') || known.has(mailKey(a))))
 }
 
 export function manHours(techs: UpdateTech[]): number {

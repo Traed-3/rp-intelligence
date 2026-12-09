@@ -68,9 +68,12 @@ describe('daily project update: small rules', () => {
 })
 
 describe('daily project update: company mail only', () => {
-  it('lets the RP mailboxes, staff and logins through and names the rest', () => {
-    const staff = ['Boss@proton.me']
-    expect(outsideAddresses(['econstruction.rp@gmail.com', 'jsmith.rp@gmail.com', 'a@rappahannockpetroleum.com', 'boss@proton.me'], staff)).toEqual([])
-    expect(outsideAddresses(['someone@gmail.com', 'x.rp@gmail.com.evil.com', 'rp@gmail.com'], staff)).toEqual(['someone@gmail.com', 'x.rp@gmail.com.evil.com', 'rp@gmail.com'])
+  const staff = ['Boss@proton.me', 'jsmith.rp@gmail.com']
+  it('lets the Construction Department mailbox, the company domain and logins through', () => {
+    expect(outsideAddresses(['econstruction.rp@gmail.com', 'E.Construction.RP+x@googlemail.com', 'jsmith.rp@gmail.com', 'a@rappahannockpetroleum.com', 'boss@proton.me'], staff)).toEqual([])
+  })
+  it('refuses everyone else, look-alike .rp Gmail addresses included', () => {
+    const out = ['someone@gmail.com', 'evil.rp@gmail.com', 'jsmith.rp@gmail.com.evil.com', 'a@rappahannockpetroleum.com.evil.com', 'boss@protonme.com']
+    expect(outsideAddresses(out, staff)).toEqual(out)
   })
 })
