@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useTransition } from 'react'
 import { Plus, Trash2, Camera } from 'lucide-react'
 import { type SumpRow, type SurveyEntry, type EntryKind, type PhotoRow, type SumpType, ENTRY_KINDS, FITTINGS, BOLT_COUNTS, PIPE_OPTIONS, OD_OPTIONS, NOTE_OPTIONS, SUMP_LOCATIONS, SUMP_MATERIALS, SUMP_PROFILES, WORKSHEETS, LID_FIELDS, SUMP_TYPES, composeSumpLabel, entryRef } from '@/lib/survey'
 
@@ -30,6 +30,8 @@ export function SurveySumpCard({ sump, photos, locked, saveAction, deleteAction,
   const [leak, setLeak] = useState<'yes' | 'no' | ''>(sump.active_leak === true ? 'yes' : sump.active_leak === false ? 'no' : '')
   const [worksheets, setWorksheets] = useState<string[]>(sump.worksheets?.length ? sump.worksheets : ['fittings'])
   const [dirty, setDirty] = useState(false)
+  const [saving, startSave] = useTransition()
+  const [saveErr, setSaveErr] = useState<string | null>(null)
 
   const upd = (i: number, patch: Partial<SurveyEntry>) => { setEntries(rows => rows.map((r, j) => (j === i ? { ...r, ...patch } : r))); setDirty(true) }
   const add = (kind: EntryKind) => {
@@ -44,7 +46,8 @@ export function SurveySumpCard({ sump, photos, locked, saveAction, deleteAction,
 
   return (
     <div className="rp-card overflow-hidden">
-      <form action={async fd => { await saveAction(fd); setDirty(false) }} className="p-4 space-y-4">
+      {/* Saved by hand, not with action=: a form action clears the form when it finishes and every dropdown here went back to "—" on screen (12/9/26). */}
+      <form onSubmit={e => { e.preventDefault(); if (saving) return; const fd = new FormData(e.currentTarget); startSave(async () => { setSaveErr(null); try { await saveAction(fd); setDirty(false) } catch (err) { setSaveErr(err instanceof Error ? err.message : 'Save failed, try again') } }) }} className="p-4 space-y-4">
         <input type="hidden" name="entries" value={JSON.stringify(entries)} />
         <input type="hidden" name="location" value={location} /><input type="hidden" name="material" value={material} /><input type="hidden" name="profile" value={profile} /><input type="hidden" name="active_leak" value={leak} />
         {worksheets.map(w => <input key={w} type="hidden" name="worksheets" value={w} />)}
@@ -109,7 +112,8 @@ export function SurveySumpCard({ sump, photos, locked, saveAction, deleteAction,
           <div><label className={lbl}>Structural damage: description and general measurements (crack, puncture, hole, seam)</label><textarea name="damage" rows={3} defaultValue={sump.damage ?? ''} onChange={() => setDirty(true)} disabled={locked} className={inp} /></div>
         )}
         <div><label className={lbl}>Tech notes for this sump</label><textarea name="notes" rows={2} defaultValue={sump.notes ?? ''} onChange={() => setDirty(true)} disabled={locked} className={inp} placeholder="anything ICON should know" /></div>
-        {!locked && <button className={`w-full rounded-lg py-2.5 text-sm font-semibold ${dirty ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'bg-gray-100 text-gray-500'}`}>{dirty ? 'Save this sump' : 'Saved'}</button>}
+        {saveErr && <p className="text-sm font-semibold text-red-700">{saveErr}</p>}
+        {!locked && <button disabled={saving} className={`w-full rounded-lg py-2.5 text-sm font-semibold ${dirty ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'bg-gray-100 text-gray-500'}`}>{saving ? 'Saving…' : dirty ? 'Save this sump' : 'Saved'}</button>}
       </form>
 
       <div className="border-t border-gray-100 bg-gray-50/60 p-4 space-y-3">

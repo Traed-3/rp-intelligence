@@ -1,5 +1,6 @@
 import { OriginBack } from '@/components/origin-back'
 import Link from 'next/link'
+import { KeepForm } from '@/components/keep-form'
 import { notFound } from 'next/navigation'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { requireFieldSurveys } from '@/lib/construction-guard'
@@ -52,7 +53,7 @@ export default async function SurveyEditorPage({ params }: { params: Promise<{ i
 
       <details className="rp-card" open={!sv.site_number}>
         <summary className="px-4 py-3 text-sm font-semibold text-gray-800 cursor-pointer">Site and tech</summary>
-        <form action={saveSurveyHeader.bind(null, id)} className="p-4 pt-0 grid grid-cols-2 sm:grid-cols-3 gap-2">
+        <KeepForm action={saveSurveyHeader.bind(null, id)} className="p-4 pt-0 grid grid-cols-2 sm:grid-cols-3 gap-2">
           <ContainmentJobFields wide jobs={jobOptions} brands={brands} locked={locked} inp={inp} nameField="site_name" nameLabel="Brand / name" sitePlaceholder="SU-8605" jobLabel="Job (fills site, brand and address)" emptyLabel="— none —"
             initial={{ job_id: sv.job_id, site_number: sv.site_number, facility_name: sv.site_name, address: sv.address }}>
             <div><label className={lbl}>Date</label><input name="survey_date" type="date" defaultValue={sv.survey_date} disabled={locked} className={inp} /></div>
@@ -62,7 +63,7 @@ export default async function SurveyEditorPage({ params }: { params: Promise<{ i
           <div><label className={lbl}>Email</label><input name="tech_email" defaultValue={sv.tech_email ?? ''} disabled={locked} className={inp} /></div>
           <div className="col-span-2 sm:col-span-3"><label className={lbl}>Site notes</label><textarea name="notes" rows={2} defaultValue={sv.notes ?? ''} disabled={locked} className={inp} /></div>
           {!locked && <div className="col-span-2 sm:col-span-3"><button className="rounded-lg bg-foreground text-background px-4 py-2 text-sm font-semibold">Save site and tech</button></div>}
-        </form>
+        </KeepForm>
       </details>
 
       {((sumps ?? []) as SumpRow[]).map(sm => (
