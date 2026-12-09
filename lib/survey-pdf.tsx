@@ -1,9 +1,10 @@
 /**
  * The ICON Sump Survey package as a PDF: one worksheet page per sump laid out like ICON's own form (header boxes,
  * Product / Vapor-Vent / Conduit entry tables, sump-type boxes, active-leak, tank-lid measurements, structural damage),
- * then the photos two to a page with the sump and entry they belong to, the way Trae's "Sump Survey Photos" packages read.
+ * each sump's photos four to a page right after its sheet, with the entry they belong to, the way Trae's "Sump Survey Photos" packages read.
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { Fragment } from 'react'
 import { Document, Page, Text, View, Image, StyleSheet, renderToBuffer } from '@react-pdf/renderer'
 import { type SurveyRow, type SumpRow, type PhotoRow, type SurveyEntry, ENTRY_KINDS, LID_FIELDS, sumpTypeLine, surveyTitle, surveyTypeLabel, entryNotes } from '@/lib/survey'
 
@@ -45,7 +46,7 @@ const s = StyleSheet.create({
   th: { backgroundColor: GRAY, fontFamily: 'Helvetica-Bold', fontSize: 8, paddingVertical: 3, paddingHorizontal: 3, borderWidth: 0.5, borderColor: '#777' },
   td: { fontSize: 8.5, paddingVertical: 4, paddingHorizontal: 3, borderWidth: 0.5, borderColor: '#777', minHeight: 16 },
   foot: { position: 'absolute', bottom: 14, left: 32, right: 32, flexDirection: 'row', justifyContent: 'space-between', fontSize: 7.5, color: '#666' },
-  photo: { width: 250, height: 250, objectFit: 'contain', backgroundColor: LIGHT },
+  photo: { width: 268, height: 300, objectFit: 'contain', backgroundColor: LIGHT },
   cap: { fontSize: 8, marginTop: 3, color: '#333' },
 })
 const COLS = [{ w: 28, t: '' }, { w: 62, t: 'Bolted /\n# bolts' }, { w: 52, t: 'Thread\nnut' }, { w: 44, t: 'Other' }, { w: 120, t: 'Pipe mfr & size\nor pipe OD' }, { w: 225, t: 'Notes (angled or offset entry, no fitting, fitting backwards, etc.)' }]
@@ -104,7 +105,8 @@ function SumpPage({ b, sump, idx }: { b: SurveyBundle; sump: SumpRow; idx: numbe
           <View style={s.kv}><Text style={s.k}>Water leak?</Text><Box on={sump.active_leak === true} label="Yes" /><Box on={sump.active_leak === false} label="No" /></View>
         </View>
       </View>
-      {ws.includes('fittings') && ENTRY_KINDS.map(k => <EntryTable key={k.kind} title={k.label} rows={refs(k.kind)} max={k.max} kind={k.kind} />)}
+      {/* A kind with no entries (no vapor line, no conduit) is left off the sheet (Trae 12/9/26). */}
+      {ws.includes('fittings') && ENTRY_KINDS.filter(k => refs(k.kind).length).map(k => <EntryTable key={k.kind} title={k.label} rows={refs(k.kind)} max={k.max} kind={k.kind} />)}
       {ws.includes('lid') && (
         <View wrap={false}>
           <Text style={[s.h1, { marginTop: 12 }]}>Sump Survey Worksheet - Tank Sump Lid</Text>
@@ -127,19 +129,20 @@ function SumpPage({ b, sump, idx }: { b: SurveyBundle; sump: SumpRow; idx: numbe
   )
 }
 
-function PhotoPages({ b }: { b: SurveyBundle }) {
-  const pages: { sump: SumpRow | null; items: (PhotoRow & { bytes?: Buffer })[] }[] = []
-  const groups: [SumpRow | null, (PhotoRow & { bytes?: Buffer })[]][] = [...b.sumps.map(sm => [sm, b.photos.filter(p => p.sump_id === sm.id && p.bytes)] as [SumpRow, (PhotoRow & { bytes?: Buffer })[]]), [null, b.photos.filter(p => !p.sump_id && p.bytes)]]
-  for (const [sump, items] of groups) for (let i = 0; i < items.length; i += 2) pages.push({ sump, items: items.slice(i, i + 2) })
+/** One sump's photos (or the site's, sump = null), four to a page, right after that sump's sheet (Trae 12/9/26). */
+function PhotoPages({ b, sump }: { b: SurveyBundle; sump: SumpRow | null }) {
+  const items = b.photos.filter(p => (sump ? p.sump_id === sump.id : !p.sump_id || !b.sumps.some(x => x.id === p.sump_id)) && p.bytes)
+  const pages: (PhotoRow & { bytes?: Buffer })[][] = []
+  for (let i = 0; i < items.length; i += 4) pages.push(items.slice(i, i + 4))
   return (
     <>
       {pages.map((pg, i) => (
         <Page key={i} size="LETTER" style={s.page}>
-          <View style={s.band}><Text>SUMP SURVEY  |  {surveyTitle(b.survey).toUpperCase()}</Text><Text>{pg.sump ? pg.sump.sump_label : 'Site'} · photos</Text></View>
-          {pg.sump && <Text style={{ marginBottom: 6, color: '#444' }}>{sumpTypeLine(pg.sump)}</Text>}
-          <View style={[s.row, { justifyContent: 'space-between' }]}>
-            {pg.items.map(ph => (
-              <View key={ph.id} style={{ width: 252 }}>
+          <View style={s.band}><Text>SUMP SURVEY  |  {surveyTitle(b.survey).toUpperCase()}</Text><Text>{sump ? sump.sump_label : 'Site'} · photos{pages.length > 1 ? ` ${i + 1} of ${pages.length}` : ''}</Text></View>
+          {sump && <Text style={{ marginBottom: 6, color: '#444' }}>{sumpTypeLine(sump)}</Text>}
+          <View style={[s.row, { justifyContent: 'space-between', flexWrap: 'wrap' }]}>
+            {pg.map(ph => (
+              <View key={ph.id} style={{ width: 268, marginBottom: 10 }} wrap={false}>
                 <Image src={{ data: ph.bytes!, format: 'jpg' }} style={s.photo} />
                 <Text style={s.cap}>{[ph.entry_ref, ph.caption].filter(Boolean).join(' · ') || ph.file_name || ''}</Text>
               </View>
@@ -155,8 +158,8 @@ function PhotoPages({ b }: { b: SurveyBundle }) {
 export async function renderSurveyPdf(b: SurveyBundle): Promise<Buffer> {
   const doc = (
     <Document title={`${surveyTitle(b.survey)} sump survey ${b.survey.survey_date}`} author="Rappahannock Petroleum">
-      {b.sumps.map((sm, i) => <SumpPage key={sm.id} b={b} sump={sm} idx={i} />)}
-      <PhotoPages b={b} />
+      {b.sumps.map((sm, i) => <Fragment key={sm.id}><SumpPage b={b} sump={sm} idx={i} /><PhotoPages b={b} sump={sm} /></Fragment>)}
+      <PhotoPages b={b} sump={null} />
     </Document>
   )
   return Buffer.from(await renderToBuffer(doc))
