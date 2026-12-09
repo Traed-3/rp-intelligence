@@ -6,7 +6,7 @@ const base: Dispatch = {
   lead: { name: 'Lead Person', email: 'lead@example.com', profile_id: 'p1' },
   crew: [{ name: 'Lead Person', email: 'lead@example.com', profile_id: 'p1' }, { name: 'Tech One', email: 'one@example.com', profile_id: 'p2' }, { name: 'New Hire', email: 'New@Example.com', profile_id: null }],
   equipment: [], tools: [], instructions: 'Details in the morning', goals: null, foreman_reminder: false, sort_order: 0,
-  dispatched_at: null, dispatched_by: null, updated_at: '2026-12-04T15:00:00Z',
+  dispatched_at: null, dispatched_by: null, created_at: '2026-12-01T12:00:00Z', updated_at: '2026-12-04T15:00:00Z',
 }
 
 describe('crew dispatch rules', () => {
