@@ -5,7 +5,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Document, Page, Text, View, Image, StyleSheet, renderToBuffer } from '@react-pdf/renderer'
-import { type SurveyRow, type SumpRow, type PhotoRow, type SurveyEntry, ENTRY_KINDS, LID_FIELDS, sumpTypeLine, surveyTitle, surveyTypeLabel } from '@/lib/survey'
+import { type SurveyRow, type SumpRow, type PhotoRow, type SurveyEntry, ENTRY_KINDS, LID_FIELDS, sumpTypeLine, surveyTitle, surveyTypeLabel, entryNotes } from '@/lib/survey'
 
 const BUCKET = 'construction-docs'
 export type SurveyBundle = { survey: SurveyRow; sumps: SumpRow[]; photos: (PhotoRow & { bytes?: Buffer })[] }
@@ -70,7 +70,7 @@ function EntryTable({ title, rows, max, kind }: { title: string; rows: SurveyEnt
             <Text style={[s.td, { width: COLS[2].w }]}>{e?.fitting === 'thread_nut' ? 'X' : ''}</Text>
             <Text style={[s.td, { width: COLS[3].w }]}>{e?.fitting === 'other' ? 'X' : ''}</Text>
             <Text style={[s.td, { width: COLS[4].w }]}>{[e?.pipe, e?.od].filter(Boolean).join(' · ')}</Text>
-            <Text style={[s.td, { width: COLS[5].w }]}>{e?.notes ?? ''}</Text>
+            <Text style={[s.td, { width: COLS[5].w }]}>{entryNotes(e)}</Text>
           </View>
         )
       })}
