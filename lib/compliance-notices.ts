@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Resend } from 'resend'
+import { withSenderCopy } from '@/lib/email-copy'
 import { departmentLabel, fmtDate, noticeDaysFor, noticeStage, stageLabel, todayET, daysBetween } from '@/lib/compliance'
 import { loadFiles, type EmployeeFile, type Row } from '@/lib/compliance-data'
 import { auditAll } from '@/lib/compliance-audit'
@@ -204,7 +205,7 @@ export async function runComplianceCheck(admin: SupabaseClient, companyId: strin
 
   for (const e of emails) {
     try {
-      const { error } = await resend.emails.send({ from, to: e.to, subject: `[RPS] ${e.subject}`, html: e.html, ...(replyTo ? { replyTo } : {}) })
+      const { error } = await resend.emails.send(withSenderCopy({ from, to: e.to, subject: `[RPS] ${e.subject}`, html: e.html, ...(replyTo ? { replyTo } : {}) }))
       if (error) { result.failed.push(`${e.to}: ${error.message}`); continue }
       result.sent++
       if (e.kind === 'digest') logs.push({ company_id: companyId, item_id: null, stage: 'digest', expiration_date: today, recipient: e.to })
@@ -226,12 +227,12 @@ export async function sendTestEmail(to: string): Promise<string | null> {
   if (!process.env.RESEND_API_KEY) return 'RESEND_API_KEY is not set in Vercel, so the app cannot send email yet.'
   const resend = new Resend(process.env.RESEND_API_KEY)
   const from = process.env.RESEND_COMPLIANCE_FROM ?? process.env.RESEND_FROM_EMAIL ?? 'RP Intelligence <alerts@rpsmaintenance.com>'
-  const { error } = await resend.emails.send({
+  const { error } = await resend.emails.send(withSenderCopy({
     from, to, subject: '[RPS] Test — DQF & certification notices',
     html: shell('Test notice', 'This is what expiry notices from RP Intelligence look like.', table([
       { who: 'Sample Driver', what: "Medical Examiner's Certificate - DOT Card", when: '12/01/26', status: 'expires in 30 days', tone: 'gray' },
       { who: 'Sample Tech', what: 'OPW Certification', when: '10/01/26', status: 'EXPIRED 22 days ago', tone: 'red' },
     ], true)),
-  })
+  }))
   return error ? error.message : null
 }

@@ -1,4 +1,5 @@
 import { Resend } from 'resend'
+import { withSenderCopy } from '@/lib/email-copy'
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://rpintelligence.app'
 
@@ -66,13 +67,13 @@ export async function sendAlertEmail({
   const resend = new Resend(process.env.RESEND_API_KEY)
   const from = process.env.RESEND_FROM_EMAIL ?? 'RP Intelligence <alerts@rpsmaintenance.com>'
 
-  await resend.emails.send({
+  await resend.emails.send(withSenderCopy({
     from,
     to,
     subject: `[RPS] ${subject}`,
     html: buildAlertEmailHtml(email),
     ...(text ? { text } : {}),
-  }).catch(() => {})
+  })).catch(() => {})
 }
 
 /**
@@ -87,12 +88,12 @@ export async function sendDocumentEmail({ to, subject, body, attachment, replyTo
   const from = process.env.RESEND_FROM_EMAIL ?? 'RP Intelligence <alerts@rpintelligence.app>'
   const reply = replyTo || process.env.RESEND_REPLY_TO || undefined
   try {
-    const { data, error } = await resend.emails.send({
+    const { data, error } = await resend.emails.send(withSenderCopy({
       from, to, subject, replyTo: reply,
       text: body,
       html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#1a1a1a;font-size:15px;line-height:1.6">${escapeHtml(body).replace(/\n/g, '<br/>')}</div>`,
       attachments: [{ filename: attachment.filename, content: attachment.content }],
-    })
+    }))
     if (error) return { ok: false, error: error.message }
     return { ok: true, id: data?.id ?? null }
   } catch (e) {
@@ -114,7 +115,7 @@ export async function sendInviteEmail({ to, subject, html, text, replyTo }: {
   const reply = replyTo || process.env.RESEND_REPLY_TO || undefined
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const { data, error } = await resend.emails.send({ from, to, subject, html, text, replyTo: reply })
+      const { data, error } = await resend.emails.send(withSenderCopy({ from, to, subject, html, text, replyTo: reply }))
       if (!error) return { ok: true, id: data?.id ?? null }
       if (attempt === 0 && /rate.?limit/i.test(`${error.name} ${error.message}`)) {
         await new Promise(r => setTimeout(r, 1500))
@@ -141,12 +142,12 @@ export async function sendUpdateEmail({ to, subject, body, attachments, replyTo,
   const from = process.env.RESEND_FROM_EMAIL ?? 'RP Intelligence <alerts@rpintelligence.app>'
   const reply = replyTo || process.env.RESEND_REPLY_TO || undefined
   try {
-    const { data, error } = await resend.emails.send({
+    const { data, error } = await resend.emails.send(withSenderCopy({
       from, to, subject, replyTo: reply, headers,
       text: body,
       html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#1a1a1a;font-size:15px;line-height:1.6">${escapeHtml(body).replace(/\n/g, '<br/>')}</div>`,
       attachments: attachments.map(a => ({ filename: a.filename, content: a.content })),
-    })
+    }))
     if (error) return { ok: false, error: error.message }
     return { ok: true, id: data?.id ?? null }
   } catch (e) {

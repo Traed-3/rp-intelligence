@@ -1702,3 +1702,15 @@ what has been received and when."
   to construction techs in lib/role-access.ts. Techs see vendor, order number, lines and each purchase's price, but NO job
   total and no links into Expenses or the receiving queue (`PurchaseRow noLinks`). Menu: Construction -> Purchased &
   Received; hub tile; a phone-home square for the techs. Tests: tests/concrete-lookup.test.ts, tests/job-costs.test.ts.
+
+---
+
+## COPIES OF EVERY APP EMAIL IN PROTON (added 2026-12-10)
+
+Trae, 12/10/26: Resend sends straight to the person, so nothing showed in Proton's Sent folder. `withSenderCopy` in
+lib/email-copy.ts wraps EVERY `resend.emails.send` (lib/email.ts, lib/compliance-notices.ts, invoice email-out): a blind
+copy goes to the From mailbox (alerts@ or dot@rpintelligence.app, hosted in Proton) and Reply-To is set to that mailbox.
+The copy is the same email, attachments included, so Trae can fix a hydro report or survey and Reply all on the same thread.
+Only for senders on RESEND_COPY_DOMAINS (default rpintelligence.app); RESEND_COPY_TO_SENDER=off turns it off. A Proton
+filter files the copies (From alerts@/dot@) into a "Sent by RP Intel" folder. A NEW send must go through withSenderCopy.
+Test: tests/email-copy.test.ts.
