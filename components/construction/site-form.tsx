@@ -17,6 +17,8 @@ export type SiteRecord = {
   city: string | null
   state: string | null
   zip: string | null
+  state_facility_id?: string | null
+  county?: string | null
   dispenser_count: number | null
   dispenser_type: string | null
   tank_count: number | null
@@ -99,6 +101,18 @@ export function SiteForm({
         <div>
           <label className={lbl}>ZIP</label>
           <input name="zip" className={inp} defaultValue={s?.zip ?? ''} />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label className={lbl}>State facility ID #</label>
+          <input name="state_facility_id" className={inp} placeholder="VA DEQ / MDE / WVDEP ID, e.g. 3015686" defaultValue={s?.state_facility_id ?? ''} />
+          <p className="mt-1 text-xs text-gray-500">Fills in on hydro test reports for this site.</p>
+        </div>
+        <div>
+          <label className={lbl}>County</label>
+          <input name="county" className={inp} defaultValue={s?.county ?? ''} />
         </div>
       </div>
 

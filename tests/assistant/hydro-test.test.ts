@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { randomUUID } from 'node:crypto'
 import { FakeDb } from '../rpmail/fakes'
 import { runTool } from '@/lib/assistant/registry'
@@ -142,6 +142,8 @@ const tech = () => ctxAs(TECH, 'construction_tech', 'Bob Tech')
 const json = (s: string) => JSON.parse(s.slice(s.indexOf('{')))
 
 function seed() {
+  // The state facility registries (VA DEQ, EPA) are never reached from a test: an empty answer unless a test says otherwise.
+  vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ features: [] }), { headers: { 'content-type': 'application/json' } }))
   db = new FakeDb()
   db.tables.profiles = [{ id: TECH, company_id: C1, phone: '540-555-0101', email: 'bob@example.com' }]
   db.tables.con_sites = [
@@ -316,6 +318,24 @@ describe('save_hydro_test', () => {
     expect(await runTool('hydro_test_lookup', { test_id: 'cccccccc-cccc-cccc-cccc-cccccccccccc' }, surveyor)).toMatch(/No hydro test with that id/)
     // ...while the tech (the test page shows construction techs every test) can.
     expect(json(await runTool('hydro_test_lookup', { test_id: 'cccccccc-cccc-cccc-cccc-cccccccccccc' }, tech())).test_id).toBe('cccccccc-cccc-cccc-cccc-cccccccccccc')
+  })
+
+  it('takes the facility ID and county from the site when no earlier test has one', async () => {
+    db.tables.con_sites.find(r => r.id === 's3')!.state_facility_id = '3015686'
+    db.tables.con_sites.find(r => r.id === 's3')!.county = 'Frederick'
+    const r = json(await runTool('hydro_test_lookup', { site: '40048', no_job: true }, tech()))
+    expect(r.prefilled).toMatchObject({ facility_id: '3015686', county: 'Frederick' })
+    expect(db.tables.con_sites.find(r => r.id === 's3')!.state_facility_id).toBe('3015686')
+  })
+
+  it('looks a site with no facility ID up in the state registry by address, and writes nothing from a look-up', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ features: [
+      { attributes: { TANK_FAC_ID: '6001234', TANK_FAC_NAME: '7-Eleven 40048', REGISTERED_ADDRESS1: '1 Main St', REGISTERED_CITY: 'Winchester', REGISTERED_ZIP_CODE: '22602', COUNTY: 'Winchester City', NUMBER_ACTIVE_UST: 3 } },
+      { attributes: { TANK_FAC_ID: '1009999', TANK_FAC_NAME: 'Somewhere Else', REGISTERED_ADDRESS1: '1 Main St', REGISTERED_CITY: 'Lebanon', REGISTERED_ZIP_CODE: '24266', COUNTY: 'Russell', NUMBER_ACTIVE_UST: 2 } },
+    ] }), { headers: { 'content-type': 'application/json' } }))
+    const r = json(await runTool('hydro_test_lookup', { site: '40048', no_job: true }, tech()))
+    expect(r.prefilled).toMatchObject({ facility_id: '6001234', county: 'Winchester City' })
+    expect(db.tables.con_sites.find(r => r.id === 's3')!.state_facility_id ?? null).toBeNull()   // RP Assist only reads
   })
 
   it('a field surveyor does not get another person\'s earlier tests at the site', async () => {

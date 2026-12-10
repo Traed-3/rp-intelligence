@@ -593,6 +593,20 @@ Fillable onsite integrity-test report; the site's state picks the agency form th
 
 ---
 
+STATE FACILITY ID ON THE HYDRO FORM (Trae, 12/10/26: "is there a state facility ID# for Virginia sites and why aren't they
+pulling up"). The form used to copy the facility ID only from an earlier test at the same site, so almost every VA site
+started blank. Now `con_sites.state_facility_id` + `con_sites.county` (migration con_sites_state_facility_id.sql, APPLIED
+2026-12-10) hold the state's UST facility ID (VA DEQ tank facility ID, MDE facility ID, WVDEP facility ID; no state prefix).
+Loaded 2026-12-10 for 459 of 484 VA, 231 of 269 MD and 26 of 34 WV sites from VA DEQ's daily "Registered Petroleum Tank
+Facilities" layer (gisdata.deq.virginia.gov EDMA/MapServer/102) and EPA's UST Finder, matched by house number + street + city
+or ZIP (or brand + store number in the facility name + city). lib/facility-id.ts: a new test takes the earlier test's ID,
+else the site's, else a live lookup by address (`siteFacility`, saved on the site by `createTest`; RP Assist's
+hydro_test_lookup reads only); a facility ID typed on a test is kept on a site that had none (`rememberSiteFacility`); the
+site edit form has "State facility ID #" and "County". The lookup never takes a match in another town (same street names
+repeat across a state). Test: tests/facility-id.test.ts.
+
+---
+
 ## PHOTO-FIRST RECEIPTS (added 2026-11-11)
 
 Expenses → New starts with the receipt photo. `/api/expenses/scan` reads it with Claude (`lib/receipt-scan.ts`
