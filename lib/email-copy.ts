@@ -6,7 +6,7 @@
  *
  * Only for a sender on a domain whose mail we actually receive (RESEND_COPY_DOMAINS, default rpintelligence.app); an
  * old fallback sender such as alerts@rpsmaintenance.com has no mailbox, so nothing is added. RESEND_COPY_TO_SENDER=off
- * turns it off.
+ * turns it off. Invites carry a temporary password, so they are sent with { copy: false }: replies only, no copy.
  */
 
 type Addr = string | string[] | undefined
@@ -34,9 +34,11 @@ export function copyMailbox(from: string): string | null {
 }
 
 /** Adds the blind copy and points replies at the sending mailbox. Leaves the message alone when there is no mailbox. */
-export function withSenderCopy<T extends { from: string; to: Addr; cc?: Addr; bcc?: Addr; replyTo?: Addr }>(msg: T): T & { bcc?: string | string[]; replyTo?: string | string[] } {
+export function withSenderCopy<T extends { from: string; to: Addr; cc?: Addr; bcc?: Addr; replyTo?: Addr }>(msg: T, opts: { copy?: boolean } = {}): T & { bcc?: string | string[]; replyTo?: string | string[] } {
   const box = copyMailbox(msg.from)
   if (!box) return msg
+  // An email that carries a password (sign-in invites) gets NO copy: the shared mailbox must never hold credentials.
+  if (opts.copy === false) return { ...msg, replyTo: box }
   const already = [...list(msg.to), ...list(msg.cc), ...list(msg.bcc)]
     .map(a => senderAddress(a) ?? a.toLowerCase())
   const bcc = list(msg.bcc)

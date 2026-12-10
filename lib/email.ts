@@ -115,7 +115,7 @@ export async function sendInviteEmail({ to, subject, html, text, replyTo }: {
   const reply = replyTo || process.env.RESEND_REPLY_TO || undefined
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const { data, error } = await resend.emails.send(withSenderCopy({ from, to, subject, html, text, replyTo: reply }))
+      const { data, error } = await resend.emails.send(withSenderCopy({ from, to, subject, html, text, replyTo: reply }, { copy: false }))
       if (!error) return { ok: true, id: data?.id ?? null }
       if (attempt === 0 && /rate.?limit/i.test(`${error.name} ${error.message}`)) {
         await new Promise(r => setTimeout(r, 1500))

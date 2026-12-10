@@ -36,6 +36,12 @@ describe('app email copies', () => {
     expect(withSenderCopy(msg)).toBe(msg)
   })
 
+  it('emails with a password get replies only, never a copy', () => {
+    const out = withSenderCopy({ from: 'alerts@rpintelligence.app', to: 'new@x.com', replyTo: 'boss@x.com' }, { copy: false })
+    expect(out.bcc).toBeUndefined()
+    expect(out.replyTo).toBe('alerts@rpintelligence.app')
+  })
+
   it('can be switched off', () => {
     process.env.RESEND_COPY_TO_SENDER = 'off'
     expect(copyMailbox('alerts@rpintelligence.app')).toBeNull()

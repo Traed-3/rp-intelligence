@@ -1712,5 +1712,6 @@ lib/email-copy.ts wraps EVERY `resend.emails.send` (lib/email.ts, lib/compliance
 copy goes to the From mailbox (alerts@ or dot@rpintelligence.app, hosted in Proton) and Reply-To is set to that mailbox.
 The copy is the same email, attachments included, so Trae can fix a hydro report or survey and Reply all on the same thread.
 Only for senders on RESEND_COPY_DOMAINS (default rpintelligence.app); RESEND_COPY_TO_SENDER=off turns it off. A Proton
-filter files the copies (From alerts@/dot@) into a "Sent by RP Intel" folder. A NEW send must go through withSenderCopy.
+filter files the copies (From alerts@/dot@) into a "Sent by RP Intel" folder. A NEW send must go through withSenderCopy. EXCEPTION: invites (temporary passwords) use { copy: false } (reply-to only);
+any new email that carries a password, reset link or token must do the same.
 Test: tests/email-copy.test.ts.
