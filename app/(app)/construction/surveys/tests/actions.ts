@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { canEditFieldSurveys, surveyOwnOnly } from '@/lib/field-surveys'
-import { type TestState, type ItemKind, detectState, isBucket, thresholdFor, computeChange, missingForFinish, parseMilitary, militaryInText, TIME_FIELDS, nextDueFrom, testTitle, itemTitle, overallResult, stateInfo, ITEM_TEXT_FIELDS, HEADER_TEXT_FIELDS, ITEM_KINDS, DEFAULT_SEND_TO, type TestRow } from '@/lib/containment-test'
+import { type TestState, type ItemKind, detectState, isBucket, thresholdFor, computeChange, missingForFinish, parseMilitary, militaryInText, TIME_FIELDS, RPS_TEST_EQUIPMENT, RPS_EQUIPMENT_PRECISION, nextDueFrom, testTitle, itemTitle, overallResult, stateInfo, ITEM_TEXT_FIELDS, HEADER_TEXT_FIELDS, ITEM_KINDS, DEFAULT_SEND_TO, type TestRow } from '@/lib/containment-test'
 import { loadTestBundle, renderTestPdf, testPdfFileName } from '@/lib/containment-test-pdf'
 import { resolveJobSites, fullAddress } from '@/lib/containment-test-sites'
 import { sendDocumentEmail } from '@/lib/email'
@@ -78,9 +78,9 @@ export async function createTest(formData: FormData): Promise<void> {
   }
   // No facility ID / phone from an earlier test: the site's own (state facility ID from VA DEQ / MDE / WVDEP, the store's
   // phone), else the facility ID looked up by address. A look-up is only kept on the site when it used the site's own address.
-  if (!prior.facility_id || !prior.county || !prior.contact_phone) {
+  if (!prior.facility_id || !prior.county || !prior.contact_phone || !prior.facility_contact) {
     const f = await siteFacility(admin, p.company_id, { id: siteId, address, city, zip, state }, { save: !typedAddress })
-    prior = { ...prior, facility_id: prior.facility_id || f.facility_id, county: prior.county || f.county, contact_phone: prior.contact_phone || f.phone }
+    prior = { ...prior, facility_id: prior.facility_id || f.facility_id, county: prior.county || f.county, contact_phone: prior.contact_phone || f.phone, facility_contact: prior.facility_contact || f.contact }
   }
   const { data: lastMine } = await admin.from('con_containment_tests').select('tester_cert, tester_cert_type, test_equipment, equipment_precision').eq('company_id', p.company_id).eq('created_by', p.id).eq('state', state).order('created_at', { ascending: false }).limit(1).maybeSingle()
 
@@ -89,7 +89,9 @@ export async function createTest(formData: FormData): Promise<void> {
     ...prior, test_date: str(formData.get('test_date')) ?? today(),
     tester_name: p.full_name, tester_phone: p.phone, tester_email: p.email,
     tester_cert: lastMine?.tester_cert ?? null, tester_cert_type: lastMine?.tester_cert_type ?? (state === 'MD' ? 'mde_tech' : null),
-    test_equipment: lastMine?.test_equipment ?? null, equipment_precision: lastMine?.equipment_precision ?? null,
+    // RPS's own hydro form: HYDRO / tape measure to 1/16" unless this tester has written something else before.
+    test_equipment: lastMine?.test_equipment ?? (state === 'MD' ? null : RPS_TEST_EQUIPMENT),
+    equipment_precision: lastMine?.equipment_precision ?? (state === 'MD' ? null : RPS_EQUIPMENT_PRECISION),
     method_by: 'industry', reason: 'routine', created_by: p.id,
   }).select('id').single()
   if (error || !data) throw new Error(error?.message ?? 'could not start the test')
@@ -129,12 +131,13 @@ export async function saveTestHeader(id: string, formData: FormData): Promise<vo
     patch.job_id = jobId
   }
   if (!patch.test_date) delete patch.test_date
-  const { data: saved, error } = await admin.from('con_containment_tests').update(patch).eq('id', id).eq('company_id', p.company_id).select('site_id, facility_id, contact_phone').maybeSingle()
+  const { data: saved, error } = await admin.from('con_containment_tests').update(patch).eq('id', id).eq('company_id', p.company_id).select('site_id, facility_id, contact_phone, facility_contact').maybeSingle()
   if (error) throw new Error(error.message)
   // A facility ID or store phone typed here by the construction office sticks to the site (only where the site had none), so
   // the next test there fills it in. A tech's typing stays on this report: sites are the office's to change.
-  if (saved && canWriteConstruction(p) && (typeof patch.facility_id === 'string' || typeof patch.contact_phone === 'string'))
-    await rememberSiteFacility(admin, p.company_id, saved.site_id, typeof patch.facility_id === 'string' ? saved.facility_id : null, typeof patch.contact_phone === 'string' ? saved.contact_phone : null)
+  const typed = (k: 'facility_id' | 'contact_phone' | 'facility_contact') => typeof patch[k] === 'string' ? saved?.[k] ?? null : null
+  if (saved && canWriteConstruction(p) && (typed('facility_id') || typed('contact_phone') || typed('facility_contact')))
+    await rememberSiteFacility(admin, p.company_id, saved.site_id, typed('facility_id'), typed('contact_phone'), typed('facility_contact'))
   touch(id)
 }
 

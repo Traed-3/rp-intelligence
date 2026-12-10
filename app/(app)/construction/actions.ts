@@ -121,6 +121,7 @@ export async function saveSite(id: string | null, _state: ActionState, formData:
     ...(formData.has('state_facility_id') ? { state_facility_id: str(formData.get('state_facility_id'))?.replace(/^(VA|MD|WV)[-\s]*/i, '') ?? null } : {}),
     ...(formData.has('county') ? { county: str(formData.get('county')) } : {}),
     ...(formData.has('phone') ? { phone: str(formData.get('phone')) } : {}),
+    ...(formData.has('facility_contact') ? { facility_contact: str(formData.get('facility_contact')) } : {}),
   }
 
   if (id) {

@@ -54,11 +54,12 @@ describe('what Finish needs', () => {
     expect(missingForItem('MD', item({ construction: 'dw', result: 'fail' }))).toEqual(['when the failure was reported to MDE'])
     expect(missingForItem('MD', item({ kind: 'stp', label: 'RUL', construction: 'sw' }))).toEqual(['product'])
   })
-  it('the report boxes: the RPS form asks for the contact, phone and equipment; Maryland for the owner and weather', () => {
+  it('the report boxes: the RPS form asks for the phone and equipment (the contact may stay blank); Maryland for the owner and weather', () => {
     const t = { state: 'VA', site_number: 'SU-597', facility_name: 'Sunoco', address: '597 Elden St', test_date: '2026-12-10', facility_id: '3009968',
       facility_contact: null, contact_phone: '(703) 471-7022', tester_name: 'Chevy Swartz', method_by: 'industry', method_other: null,
       test_equipment: null, equipment_precision: null, reason: 'other', reason_other: null } as unknown as TestRow
-    expect(missingForHeader(t)).toEqual(['Facility contact', 'Test equipment used', 'Equipment precision', 'Other reason for the test (say what)'])
+    expect(missingForHeader(t)).toEqual(['Test equipment used', 'Equipment precision', 'Other reason for the test (say what)'])
+    expect(missingForHeader({ ...t, contact_phone: null } as TestRow)).toContain('Facility contact phone')
     expect(missingForHeader({ ...t, state: 'MD' } as TestRow)).toEqual(expect.arrayContaining(['UST owner name', 'Weather', 'Temperature', 'MDE certification # (MDIC-…)']))
   })
 })
