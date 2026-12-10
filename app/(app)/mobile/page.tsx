@@ -36,7 +36,7 @@ function Tile({ href, icon: Icon, label, count }: { href: string; icon: AppIcon;
       <span className="rp-icon-navy inline-flex items-center justify-center size-12 rounded-xl"><Icon className="size-6" /></span>
       <span className="text-sm font-semibold text-foreground leading-tight">{label}</span>
       {(count ?? 0) > 0 && (
-        <span className="absolute top-2.5 right-2.5 min-w-5 h-5 px-1 bg-amber-brand text-[#1d1a12] text-xs font-bold rounded-full flex items-center justify-center">
+        <span className="absolute top-2.5 right-2.5 min-w-5 h-5 px-1 bg-amber-brand text-[var(--acc-ink)] text-xs font-bold rounded-full flex items-center justify-center">
           {count}
         </span>
       )}
@@ -115,7 +115,7 @@ export default async function MobilePage() {
   return (
     <div className="min-h-screen flex flex-col">
       {/* Header */}
-      <div className="relative overflow-hidden text-white px-6 pt-10 pb-8 rounded-b-3xl shadow-lg border-b-[3px] border-[#f0b43a]"
+      <div className="relative overflow-hidden text-white px-6 pt-10 pb-8 rounded-b-3xl shadow-lg border-b-[3px] border-[var(--acc)]"
         data-hero>
         <div className="pointer-events-none absolute -top-16 -right-10 w-52 h-52 rounded-full bg-blue-300/10 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-20 -left-8 w-52 h-52 rounded-full bg-green-400/10 blur-3xl" />
@@ -205,8 +205,8 @@ export default async function MobilePage() {
 
         {/* Forms: surveys and test reports (service techs, construction techs and the construction roles). */}
         {canSurvey && (
-          <Link href="/forms" className="rp-round-button rp-round-navy flex items-center justify-between w-full rounded-2xl px-5 py-4 font-bold text-lg border-b-[3px] !border-b-[#f0b43a]">
-            <span className="inline-flex items-center gap-3"><ClipboardCheck className="size-7 text-[#f6c453]" aria-hidden />Forms</span>
+          <Link href="/forms" className="rp-round-button rp-round-navy flex items-center justify-between w-full rounded-2xl px-5 py-4 font-bold text-lg border-b-[3px] !border-b-[var(--acc)]">
+            <span className="inline-flex items-center gap-3"><ClipboardCheck className="size-7 text-[var(--acc-icon)]" aria-hidden />Forms</span>
             <ChevronRight className="size-6 opacity-70" aria-hidden />
           </Link>
         )}

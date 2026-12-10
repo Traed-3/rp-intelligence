@@ -20,6 +20,7 @@ import { PushToggle } from '@/app/(app)/settings/alerts/push-toggle'
 import { Compose, clearDraft, whenText, type ComposeStart, type Outgoing } from './compose'
 import { useAsk } from './ask'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
+import { ColorPicker } from '@/components/ui/color-picker'
 import { openMailWindow, showInMain } from '@/lib/rpmail/window'
 import { OwnRpmailLink } from './own-link'
 import { setMailOpen, readOpenParam, MAIL_EVENT, type MailAsk } from '@/lib/assistant/mail-context'
@@ -1051,7 +1052,7 @@ function MailSidebar({ boxes, view, filter, needs, stamp, newMessage, canWrite, 
         <span className="text-2xl font-bold uppercase tracking-wide text-foreground [font-family:var(--font-display)]">RPMail</span>
       </div>
       <div className="px-3 pb-2">
-        <button className="rp-round-button rp-round-gold flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold text-[#1d1a12] transition disabled:opacity-50" onClick={newMessage} disabled={!canWrite} title={writeTitle}><PenSquare className="size-4" />New message</button>
+        <button className="rp-round-button rp-round-gold flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold text-[var(--acc-ink)] transition disabled:opacity-50" onClick={newMessage} disabled={!canWrite} title={writeTitle}><PenSquare className="size-4" />New message</button>
       </div>
       <nav aria-label="Mailboxes" className="flex-1 overflow-y-auto px-3 py-1">
         <button className={cn(row(view.kind === 'dash'), 'mb-2 !py-2 !text-sm font-semibold')} style={{ paddingLeft: 10 }} onClick={goDash}>
@@ -1106,6 +1107,7 @@ function MailSidebar({ boxes, view, filter, needs, stamp, newMessage, canWrite, 
       </nav>
       <div className="space-y-2 border-t border-sidebar-border px-3 py-3">
         <ThemeToggle className="w-full" />
+        <ColorPicker className="w-full" />
         <button className="group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-sm font-medium text-gray-600 transition-colors hover:bg-sidebar-accent hover:text-foreground" onClick={() => showInMain('/dashboard')}>
           <ExternalLink className="size-[18px] shrink-0 text-gray-400 group-hover:text-gold" strokeWidth={1.9} />Back to RP Intelligence
         </button>

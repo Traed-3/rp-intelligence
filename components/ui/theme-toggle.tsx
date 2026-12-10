@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import { Monitor, Moon, Sun } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { colorScript } from '@/lib/color-schemes'
 
 type Theme = 'light' | 'dark' | 'system'
 export const THEME_KEY = 'rp-theme'
@@ -11,7 +12,7 @@ export const THEME_KEY = 'rp-theme'
  * Runs before the page paints (see app/layout.tsx) so a dark-mode user never
  * sees a white flash. Light is the default; "system" follows the phone/computer.
  */
-export const themeScript = `(function(){try{var t=localStorage.getItem('${THEME_KEY}')||'light';var d=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d)}catch(e){}})()`
+export const themeScript = `(function(){try{var t=localStorage.getItem('${THEME_KEY}')||'light';var d=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d)}catch(e){}${colorScript}})()`
 
 function apply(theme: Theme) {
   const dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)

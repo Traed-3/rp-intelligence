@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
+import { ColorPicker } from '@/components/ui/color-picker'
 import { buildNav, byNavGroup, flatNav, navGroup, type NavItem } from '@/lib/nav-items'
 import { visible, MAX_TABS, type UiPrefs } from '@/lib/ui-prefs'
 import { openMailWindow } from '@/lib/rpmail/window'
@@ -162,6 +163,7 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
         {/* Appearance, user, sign out */}
         <div className="space-y-2 border-t border-sidebar-border px-3 py-3">
           <ThemeToggle className="w-full" />
+          <ColorPicker className="w-full" />
           <p className="truncate px-2.5 text-xs text-gray-500" title={email}>{email}</p>
           <button
             onClick={handleSignOut}
@@ -218,6 +220,7 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
             </div>
             <div className="mt-3 flex items-center gap-2">
               <ThemeToggle className="w-32 shrink-0" />
+              <ColorPicker className="shrink-0 py-2 text-gray-700" />
               <button onClick={handleSignOut} className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-sidebar-border py-2 text-sm font-medium text-gray-700 active:bg-sidebar-accent">
                 <LogOut className="size-4 text-gray-400" />Sign out
               </button>
