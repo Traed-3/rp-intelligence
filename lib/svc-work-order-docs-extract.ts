@@ -17,6 +17,7 @@ import sharp from 'sharp'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { WORK_ORDER_DOCS_BUCKET } from '@/lib/svc-gmail-sync'
 import { CREDIT_WAIT_NOTE, clearOutOfCredit, isOutOfCredit, noteOutOfCredit } from '@/lib/anthropic-credit'
+import { logClaudeUsage } from '@/lib/ai-usage'
 
 const EXTRACT_MODEL = process.env.BILLING_EXTRACT_MODEL ?? 'claude-sonnet-5'
 const FALLBACK_MODEL = 'claude-sonnet-4-6'
@@ -332,6 +333,7 @@ export async function extractWorkOrderDocument(docId: string): Promise<{ ok: boo
     return fail('failed', (e as Error).message)
   }
 
+  await logClaudeUsage({ feature: 'service_ticket', model: response.model ?? model, usage: response.usage, companyId: doc.company_id ?? null, ref: docId, admin })
   const tool = response.content.find(b => b.type === 'tool_use') as Anthropic.ToolUseBlock | undefined
   // Prompt-cache check: cache_read > 0 means the fixed instructions were billed at the cached rate.
   console.log(`[svc-docs] tokens in=${response.usage.input_tokens} cache_read=${response.usage.cache_read_input_tokens ?? 0} cache_write=${response.usage.cache_creation_input_tokens ?? 0}`)

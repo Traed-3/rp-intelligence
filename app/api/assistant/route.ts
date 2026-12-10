@@ -13,6 +13,7 @@ import { clearOutOfCredit, noteOutOfCredit } from '@/lib/anthropic-credit'
 import { canFileDqf } from '@/lib/assistant/access'
 import { cleanRefs, type AttachRef } from '@/lib/assistant/attachments'
 import { loadAttachments } from '@/lib/assistant/attachments-server'
+import { logClaudeUsage } from '@/lib/ai-usage'
 
 // A question can take several look-ups in a row; give it room.
 export const maxDuration = 120
@@ -124,6 +125,7 @@ export async function POST(request: NextRequest) {
         tools: apiTools,
         messages,
       })
+      await logClaudeUsage({ feature: 'rp_assist', model: response.model, usage: response.usage, companyId: profile.company_id, userId: profile.id, admin })
 
       if (response.stop_reason === 'refusal') {
         return NextResponse.json({ reply: "Sorry, I can't help with that one. Try asking it another way.", actions, looked, cards: [] })

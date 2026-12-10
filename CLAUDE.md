@@ -1225,6 +1225,15 @@ the shop. Trae, 11/24/26: "I want it to encompass the entire app."
   - The Settings roles see a red strip on every page (components/credit-banner.tsx in the (app) layout).
   - Any Claude call that works (a read in either pass, a chart read, an RP Assist answer) calls `clearOutOfCredit()`, which
     ends it. Test: tests/anthropic-credit.test.ts. Credit is bought at platform.claude.com -> Billing, card 5211.
+- AI USAGE PER FEATURE (Trae, 12/10/26: "is there anyway to tell what is costing the most on the API side from rp intel?").
+  Every Claude call writes one `ai_usage` row right after the answer arrives (`logClaudeUsage` in lib/ai-usage.ts: feature,
+  the model that answered, tokens, est. cost at list price, company / user / ref; never throws). Table + SQL roll-up
+  `ai_usage_rollup(company, since)` (migration ai_usage.sql, APPLIED 2026-12-10 via Supabase MCP; service role only).
+  Feature keys (`AI_FEATURES`): rp_assist (each look-up round), tank_chart, service_ticket, billing_doc, receipt_scan,
+  receipt_card, field_ticket, site_aerial. Page: Settings -> AI usage (/settings/ai-usage, OWNER ONLY; 7 / 30 / 90 days,
+  by feature, model and Eastern day). Prices are in `PRICES` there: update them when Anthropic changes a price or a new
+  model is used. A NEW CLAUDE CALL ANYWHERE IN THE APP MUST CALL logClaudeUsage with a new AI_FEATURES key.
+  Test: tests/ai-usage.test.ts. Counting started 12/10/26; nothing before that is in the table.
 - DOING THINGS (Trae, 12/1/26: "actually do things for me or the user - send an email in rpmail, tell me my total hours
   last week, print out a new hire drivers packet"). RULE: RP ASSIST NEVER PRINTS OR SENDS BY ITSELF. A tool may put a CARD
   under the answer (`ctx.cards`, type `ChatCard` in lib/assistant/types.ts; the route returns `cards`, the chat keeps them

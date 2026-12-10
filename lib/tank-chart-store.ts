@@ -28,7 +28,7 @@ export async function readChartRow(admin: Admin, row: TankChartRow, actorId: str
     if (dl.error || !dl.data) return await fail('The file could not be opened from storage.', 500)
     const buf = Buffer.from(await dl.data.arrayBuffer())
     if (buf.length > MAX_CHART_FILE) return await fail('This file is over 30 MB. Split it into smaller files first.')
-    const charts = await readTankChart(buf, row.file_name ?? 'tank chart')
+    const charts = await readTankChart(buf, row.file_name ?? 'tank chart', { companyId: company_id, ref: id })
     if (!charts.length) return await fail('No tank chart (inches against gallons) was found in this file. Fill it in by hand if it is one.')
     const [first, ...rest] = charts
     const now = new Date().toISOString()

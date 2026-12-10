@@ -21,6 +21,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import sharp from 'sharp'
 import { CREDIT_WAIT_NOTE, clearOutOfCredit, isOutOfCredit, noteOutOfCredit } from '@/lib/anthropic-credit'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { logClaudeUsage } from '@/lib/ai-usage'
 import {
   type BillingInbox, connectedInboxes, listMessages, getMessage, getThread, getAttachment,
   header, parseAddress, listAttachments, extractText,
@@ -439,6 +440,7 @@ export async function extractDocument(docId: string): Promise<{ ok: boolean; lin
     return { ok: false, error: (e as Error).message }
   }
 
+  await logClaudeUsage({ feature: 'billing_doc', model: response.model ?? model, usage: response.usage, companyId: doc.company_id ?? null, ref: docId, admin })
   const tool = response.content.find(b => b.type === 'tool_use') as Anthropic.ToolUseBlock | undefined
   if (!tool) {
     await admin.from('billing_inbox_documents').update({ extract_status: 'failed', extract_error: 'Model returned no record' }).eq('id', docId)
