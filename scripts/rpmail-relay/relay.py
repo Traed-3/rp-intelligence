@@ -617,7 +617,9 @@ class View:
             login.refresh(force)
         with self.lock:
             uvs = {login.user: login.uv for _, login, _ in self.parts}
-            if self.uvs and uvs != self.uvs:
+            # Start the change log over only when a login this box already had changed its UIDVALIDITY (its ids moved).
+            # A login that was just added (a new Proton address) is not a change to the mail already here.
+            if self.uvs and any(u in self.uvs and self.uvs[u] != v for u, v in uvs.items()):
                 self.snap, self.changes = {}, []
                 self.base = self.hid = int(time.time() * 1000)
             snap = {self.hexid(t, l, u): ','.join(self.labels(l, u)) for t, l, u in self.members()}
