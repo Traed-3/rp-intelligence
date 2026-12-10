@@ -9,7 +9,8 @@ import { resolveJobSites, fullAddress } from '@/lib/containment-test-sites'
 import { BRANDS } from '@/lib/service-tickets'
 import { surveyTitle, surveyTypeLabel, SUMP_TYPES, type SurveyRow, type SumpRow, type PhotoRow } from '@/lib/survey'
 import { SurveySumpCard } from '@/components/construction/survey-sump-card'
-import { saveSurveyHeader, addSump, saveSump, deleteSump, addSurveyPhotos, deletePhoto, completeSurvey, reopenSurvey, deleteSurvey } from '../actions'
+import { saveSurveyHeader, addSump, saveSump, deleteSump, addSurveyPhotos, deletePhoto, completeSurvey, reopenSurvey, deleteSurvey, duplicateSurvey } from '../actions'
+import { PendingButton } from '@/components/expenses/pending-button'
 import { ClipboardCheck } from '@/components/icons/solar'
 import { TitleIcon } from '@/components/ui/title-icon'
 
@@ -45,6 +46,7 @@ export default async function SurveyEditorPage({ params }: { params: Promise<{ i
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <a href={`/api/construction/surveys/${id}/pdf`} target="_blank" rel="noopener" className="px-3 py-1.5 rounded-lg border border-gray-300 bg-card hover:bg-gray-50">Preview PDF</a>
+          <form action={duplicateSurvey.bind(null, id)}><PendingButton busy="Copying…" className="px-3 py-1.5 rounded-lg border border-gray-300 bg-card hover:bg-gray-50 disabled:opacity-60">Duplicate</PendingButton></form>
           {sv.job_id && profile.fullAccess && <Link href={`/construction/jobs/${sv.job_id}`} className="px-3 py-1.5 rounded-lg border border-gray-300 bg-card hover:bg-gray-50">Job</Link>}
           <Link href="/construction/surveys" className="px-3 py-1.5 text-gray-500">All surveys</Link>
           <OriginBack formsOnly className="px-3 py-1.5 text-gray-500" />
