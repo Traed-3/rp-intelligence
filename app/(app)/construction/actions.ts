@@ -122,6 +122,7 @@ export async function saveSite(id: string | null, _state: ActionState, formData:
     ...(formData.has('county') ? { county: str(formData.get('county')) } : {}),
     ...(formData.has('phone') ? { phone: str(formData.get('phone')) } : {}),
     ...(formData.has('facility_contact') ? { facility_contact: str(formData.get('facility_contact')) } : {}),
+    ...(formData.has('facility_contact_phone') ? { facility_contact_phone: str(formData.get('facility_contact_phone')) } : {}),
   }
 
   if (id) {

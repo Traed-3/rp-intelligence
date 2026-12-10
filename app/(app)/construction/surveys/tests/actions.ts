@@ -10,7 +10,7 @@ import { loadTestBundle, renderTestPdf, testPdfFileName } from '@/lib/containmen
 import { resolveJobSites, fullAddress } from '@/lib/containment-test-sites'
 import { sendDocumentEmail } from '@/lib/email'
 import { canWriteConstruction } from '@/lib/construction'
-import { siteFacility, rememberSiteFacility } from '@/lib/facility-id'
+import { siteFacility, rememberSiteFacility, contactFor } from '@/lib/facility-id'
 
 const BUCKET = 'construction-docs'
 const str = (v: FormDataEntryValue | null) => { const s = (v as string | null)?.trim(); return s || null }
@@ -76,12 +76,11 @@ export async function createTest(formData: FormData): Promise<void> {
     const { data } = await q.order('test_date', { ascending: false }).limit(1).maybeSingle()
     if (data) prior = data as Partial<TestRow>
   }
-  // No facility ID / phone from an earlier test: the site's own (state facility ID from VA DEQ / MDE / WVDEP, the store's
-  // phone), else the facility ID looked up by address. A look-up is only kept on the site when it used the site's own address.
-  if (!prior.facility_id || !prior.county || !prior.contact_phone || !prior.facility_contact) {
-    const f = await siteFacility(admin, p.company_id, { id: siteId, address, city, zip, state }, { save: !typedAddress })
-    prior = { ...prior, facility_id: prior.facility_id || f.facility_id, county: prior.county || f.county, contact_phone: prior.contact_phone || f.phone, facility_contact: prior.facility_contact || f.contact }
-  }
+  // No facility ID from an earlier test: the site's own state facility ID (VA DEQ / MDE / WVDEP), else one looked up by
+  // address (kept on the site only when it used the site's own address). The facility contact and HIS phone come from the
+  // site when it has one on file (contactFor).
+  const f = await siteFacility(admin, p.company_id, { id: siteId, address, city, zip, state }, { save: !typedAddress, lookup: !prior.facility_id })
+  prior = { ...prior, facility_id: prior.facility_id || f.facility_id, county: prior.county || f.county, ...contactFor(prior, f) }
   const { data: lastMine } = await admin.from('con_containment_tests').select('tester_cert, tester_cert_type, test_equipment, equipment_precision').eq('company_id', p.company_id).eq('created_by', p.id).eq('state', state).order('created_at', { ascending: false }).limit(1).maybeSingle()
 
   const { data, error } = await admin.from('con_containment_tests').insert({

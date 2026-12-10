@@ -192,8 +192,9 @@ export const RPS_TEST_EQUIPMENT = 'HYDRO/Tape Measure'
 export const RPS_EQUIPMENT_PRECISION = '1/16"'
 
 /**
- * The report's own boxes (facility, owner, tester) that are still blank on the state's form. Facility contact is the one box
- * that may stay blank (Trae, 12/10/26: "until I get a solid list"); the store phone is still asked for.
+ * The report's own boxes (facility, owner, tester) that are still blank on the state's form. Facility contact may stay blank
+ * (Trae, 12/10/26: "until I get a solid list"); the phone beside it is the contact's, so it is asked for only once a contact
+ * is filled in.
  */
 export function missingForHeader(t: TestRow): string[] {
   const out: string[] = []
@@ -204,7 +205,7 @@ export function missingForHeader(t: TestRow): string[] {
     ? [[t.facility_id, 'MDE facility ID #'], [t.owner_name, 'UST owner name'], [t.owner_address, 'UST owner address'], [t.owner_city, 'UST owner city'],
        [t.owner_state, 'UST owner state'], [t.owner_zip, 'UST owner zip'], [t.owner_phone, 'UST owner phone'], [t.weather, 'Weather'], [t.temperature, 'Temperature'],
        [t.tester_name, 'Tester name'], [t.tester_cert, 'MDE certification # (MDIC-…)']]
-    : [[t.facility_id, 'State facility ID #'], [t.contact_phone, 'Facility contact phone'],
+    : [[t.facility_id, 'State facility ID #'], ...(blank(t.facility_contact) ? [] : [[t.contact_phone, 'Facility contact phone'] as [unknown, string]]),
        [t.tester_name, 'Tester name'], [t.method_by, 'Test method developed by'], ...(t.method_by === 'other' ? [[t.method_other, 'Other test method (say what)'] as [unknown, string]] : []),
        [t.test_equipment, 'Test equipment used'], [t.equipment_precision, 'Equipment precision'],
        [t.reason, 'Reason for the test'], ...(t.reason === 'other' ? [[t.reason_other, 'Other reason for the test (say what)'] as [unknown, string]] : [])]

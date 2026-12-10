@@ -610,7 +610,7 @@ required so nothing gets missed" — Chevy used RP Assist on SU-597 and UDC 7/8 
 uses military time only"; "its not putting the sites phone number").
 - Finish (`missingForFinish` in lib/containment-test.ts) now needs EVERY box the state's form prints: `missingForHeader` (MD:
   facility ID, owner name / address / city / state / zip / phone, weather, temperature, tester, MDIC cert; RPS form: facility
-  ID, contact phone, tester, method (+ Other), test equipment, precision, reason (+ Other)) and `missingForItem` per
+  ID, contact phone (only once a contact is filled in), tester, method (+ Other), test equipment, precision, reason (+ Other)) and `missingForItem` per
   bucket / sump (RPS form: material, debris removed, visual, depth, penetration height (sumps), wait; MD: product (not UDCs),
   single / double wall, when a failure was reported; both: the readings, times, level change, pass / fail; RPS form sumps:
   sensors put back yes / no / N/A). A text box that truly does not apply takes N/A. The test page opens the header box while
@@ -621,18 +621,20 @@ uses military time only"; "its not putting the sites phone number").
   typed time is turned to HH:MM when the box is left; both PDFs print through `printTime`; Finish refuses a time that is not
   HH:MM. RP Assist's clock (prompt.ts `pageNote`) is 24-hour and its rules say military time only, everywhere.
 - Store phone: `con_sites.phone` (migration con_sites_phone.sql, APPLIED 2026-12-10; 426 of 815 sites loaded from
-  ~/rps-contacts/ref/sei.json, Trae's site contact cards and con_directory_sites; Sunoco / Horizon lists added nothing new).
-  `siteFacility` returns it; a new test (page or RP Assist) puts it in Facility contact phone when the last test there had
-  none. Site edit form has a "Store phone" box. A facility ID or phone typed on a test goes onto the site (where it had none)
-  ONLY when the person can write Construction (`canWriteConstruction`); a tech's typing stays on the report. A look-up by an
-  address the tech typed (not the site's own) is never saved on the site. Tests: tests/containment-test.test.ts.
+  ~/rps-contacts/ref/sei.json, Trae's site contact cards and con_directory_sites) is the STORE'S number, reference only, on the
+  site edit form. It is NOT printed: the Phone beside Facility Contact is the CONTACT'S phone (Trae, 12/10/26: "its for the
+  facilty contact"). A facility ID, contact or contact phone typed on a test goes onto the site (where it had none) ONLY when
+  the person can write Construction (`canWriteConstruction`); a tech's typing stays on the report. A look-up by an address the
+  tech typed (not the site's own) is never saved on the site. Tests: tests/containment-test.test.ts.
 - FACILITY CONTACT MAY STAY BLANK (Trae, 12/10/26: "anything outside of these two customers will have to be figured out by me
-  so the technicians have to be able to leave this blank"). `con_sites.facility_contact` (migration con_sites_facility_contact.sql,
-  APPLIED 2026-12-10): every Sunoco site in MD / DC / VA = "John Muro (Sunoco)" (780 Maintenance Supervisor, (484) 576-9449,
-  john.muro@sunoco.com; 143 sites), every 7-Eleven / Speedway site = "David Arnette (7-Eleven)" (PG Region Gas & Environmental
-  Compliance Manager, (757) 506-9329, david.arnette@7-11.com; 438 sites). Both are in Trae's contacts. Every other customer is
-  blank until Trae has a name. A new test takes the contact like the phone (earlier test, else the site); site edit form has a
-  "Facility contact" box; typed on a test by the office, it sticks to a site that had none. Not in `missingForHeader`.
+  so the technicians have to be able to leave this blank"). `con_sites.facility_contact` + `con_sites.facility_contact_phone`
+  (migrations con_sites_facility_contact.sql, con_sites_facility_contact_phone.sql, APPLIED 2026-12-10): every Sunoco site in
+  MD / DC / VA = "John Muro" (484) 576-9449 (Sunoco 780 Maintenance Supervisor, john.muro@sunoco.com; 143 sites), every
+  7-Eleven / Speedway site = "David Arnette" (757) 506-9329 (PG Region Gas & Environmental Compliance Manager,
+  david.arnette@7-11.com; 438 sites). NAME ONLY, no "(Sunoco)" / "(7-Eleven)" after it (Trae). Both are in Trae's contacts.
+  Every other customer is blank until Trae has a name. A new test (page and RP Assist) takes the SITE'S contact and that
+  contact's phone when the site has one, else the earlier test's (`contactFor` in lib/facility-id.ts). Site edit form:
+  "Facility contact" and "Facility contact phone". Not in `missingForHeader`; the phone is needed only once a contact is typed.
 - Equipment default (Trae, 12/10/26): a new RPS-form (non-Maryland) test starts with Test equipment "HYDRO/Tape Measure" and
   precision 1/16" (`RPS_TEST_EQUIPMENT` / `RPS_EQUIPMENT_PRECISION`) unless the tester wrote something else on an earlier test.
 

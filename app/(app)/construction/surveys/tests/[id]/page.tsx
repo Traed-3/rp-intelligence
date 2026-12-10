@@ -70,7 +70,7 @@ export default async function ContainmentTestPage({ params }: { params: Promise<
           </ContainmentJobFields>
           <HF t={t} locked={locked} name="test_date" label="Test date" type="date" />
           {t.state === 'MD' && <><HF t={t} locked={locked} name="weather" label="Weather" ph="Overcast" /><HF t={t} locked={locked} name="temperature" label="Temperature" ph="63 F" /></>}
-          {t.state !== 'MD' && <><HF t={t} locked={locked} name="facility_contact" label="Facility contact" /><HF t={t} locked={locked} name="contact_phone" label="Contact phone (the store's)" /></>}
+          {t.state !== 'MD' && <><HF t={t} locked={locked} name="facility_contact" label="Facility contact" /><HF t={t} locked={locked} name="contact_phone" label="Facility contact phone" /></>}
           {t.state === 'MD' && <>
             <div className="col-span-2 sm:col-span-3 pt-2 text-xs font-semibold uppercase tracking-wide text-gray-500">UST owner</div>
             <HF t={t} locked={locked} name="owner_name" label="Owner name" />
