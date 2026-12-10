@@ -117,6 +117,9 @@ export async function saveSite(id: string | null, _state: ActionState, formData:
     vapor_bucket_count:      num(formData.get('vapor_bucket_count')),
     vapor_bucket_type:       str(formData.get('vapor_bucket_type')),
     notes:           str(formData.get('notes')),
+    // Only from a form that has the boxes, so another form never blanks them.
+    ...(formData.has('state_facility_id') ? { state_facility_id: str(formData.get('state_facility_id'))?.replace(/^(VA|MD|WV)[-\s]*/i, '') ?? null } : {}),
+    ...(formData.has('county') ? { county: str(formData.get('county')) } : {}),
   }
 
   if (id) {

@@ -9,6 +9,7 @@ import { type TestState, type ItemKind, detectState, isBucket, thresholdFor, com
 import { loadTestBundle, renderTestPdf, testPdfFileName } from '@/lib/containment-test-pdf'
 import { resolveJobSites, fullAddress } from '@/lib/containment-test-sites'
 import { sendDocumentEmail } from '@/lib/email'
+import { siteFacility, rememberSiteFacility } from '@/lib/facility-id'
 
 const BUCKET = 'construction-docs'
 const str = (v: FormDataEntryValue | null) => { const s = (v as string | null)?.trim(); return s || null }
@@ -73,6 +74,11 @@ export async function createTest(formData: FormData): Promise<void> {
     const { data } = await q.order('test_date', { ascending: false }).limit(1).maybeSingle()
     if (data) prior = data as Partial<TestRow>
   }
+  // No facility ID from an earlier test: the site's own state facility ID (VA DEQ / MDE / WVDEP), else look it up by address.
+  if (!prior.facility_id || !prior.county) {
+    const f = await siteFacility(admin, p.company_id, { id: siteId, address, city, zip, state }, { save: true })
+    prior = { ...prior, facility_id: prior.facility_id || f.facility_id, county: prior.county || f.county }
+  }
   const { data: lastMine } = await admin.from('con_containment_tests').select('tester_cert, tester_cert_type, test_equipment, equipment_precision').eq('company_id', p.company_id).eq('created_by', p.id).eq('state', state).order('created_at', { ascending: false }).limit(1).maybeSingle()
 
   const { data, error } = await admin.from('con_containment_tests').insert({
@@ -120,8 +126,10 @@ export async function saveTestHeader(id: string, formData: FormData): Promise<vo
     patch.job_id = jobId
   }
   if (!patch.test_date) delete patch.test_date
-  const { error } = await admin.from('con_containment_tests').update(patch).eq('id', id).eq('company_id', p.company_id)
+  const { data: saved, error } = await admin.from('con_containment_tests').update(patch).eq('id', id).eq('company_id', p.company_id).select('site_id, facility_id').maybeSingle()
   if (error) throw new Error(error.message)
+  // A facility ID typed here sticks to the site (when it had none), so the next test there fills it in.
+  if (typeof patch.facility_id === 'string' && saved) await rememberSiteFacility(admin, p.company_id, saved.site_id, saved.facility_id)
   touch(id)
 }
 

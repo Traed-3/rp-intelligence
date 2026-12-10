@@ -11,6 +11,7 @@ import { canEditFieldSurveys, surveyOwnOnly } from '@/lib/field-surveys'
 import { canReadConstruction } from '@/lib/construction'
 import { type TestRow, type ItemRow, type TestState, detectState, isMd, testTitle, stateInfo } from '@/lib/containment-test'
 import { resolveJobSites } from '@/lib/containment-test-sites'
+import { siteFacility } from '@/lib/facility-id'
 import {
   cleanHeader, cleanItems, mergeItems, hydroQuestions, headerView, itemView, itemColumns, itemChanges,
   knownFromTest, knownFromSiteSurvey, knownFromIconSurvey, mergeKnown, HYDRO_HEADER_FIELDS, type HeaderPatch, type DraftItem, type KnownItem,
@@ -123,6 +124,12 @@ async function loadBase(ctx: AssistantCtx, input: Record<string, unknown>, teste
   const t = blankTest(ctx, 'XX')
   Object.assign(t, { job_id: job?.id ?? null, site_id: siteId, site_number: siteNumber, facility_name: prior?.facility_name ?? facilityName, address, city, zip })
   if (prior) for (const f of ['facility_id', 'county', 'owner_name', 'owner_address', 'owner_city', 'owner_state', 'owner_zip', 'owner_phone', 'facility_contact', 'contact_phone'] as const) t[f] = prior[f]
+  // No facility ID from an earlier test: the site's own state facility ID, else the state's registry by address (nothing is written here).
+  if (!t.facility_id || !t.county) {
+    const st = detectState({ state: siteState, address: [address, city, siteState, zip].filter(Boolean).join(', '), zip })
+    const f = await siteFacility(a, ctx.companyId, { id: siteId, address, city, zip, state: st })
+    t.facility_id = t.facility_id || f.facility_id; t.county = t.county || f.county
+  }
 
   // Tester: the person asking unless they name someone else; cert # and equipment from that tester's earlier tests.
   const self = !testerAsked || testerAsked.toLowerCase() === (ctx.fullName || '').toLowerCase()
