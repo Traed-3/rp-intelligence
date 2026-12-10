@@ -19,6 +19,7 @@ export type SiteRecord = {
   zip: string | null
   state_facility_id?: string | null
   county?: string | null
+  phone?: string | null
   dispenser_count: number | null
   dispenser_type: string | null
   tank_count: number | null
@@ -113,6 +114,11 @@ export function SiteForm({
         <div>
           <label className={lbl}>County</label>
           <input name="county" className={inp} defaultValue={s?.county ?? ''} />
+        </div>
+        <div>
+          <label className={lbl}>Store phone</label>
+          <input name="phone" type="tel" className={inp} placeholder="(703) 471-7022" defaultValue={s?.phone ?? ''} />
+          <p className="mt-1 text-xs text-gray-500">Prints as the facility contact phone on hydro test reports.</p>
         </div>
       </div>
 

@@ -5,10 +5,11 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { canEditFieldSurveys, surveyOwnOnly } from '@/lib/field-surveys'
-import { type TestState, type ItemKind, detectState, isBucket, thresholdFor, computeChange, missingForFinish, nextDueFrom, testTitle, itemTitle, overallResult, stateInfo, ITEM_TEXT_FIELDS, HEADER_TEXT_FIELDS, ITEM_KINDS, DEFAULT_SEND_TO, type TestRow } from '@/lib/containment-test'
+import { type TestState, type ItemKind, detectState, isBucket, thresholdFor, computeChange, missingForFinish, parseMilitary, militaryInText, TIME_FIELDS, nextDueFrom, testTitle, itemTitle, overallResult, stateInfo, ITEM_TEXT_FIELDS, HEADER_TEXT_FIELDS, ITEM_KINDS, DEFAULT_SEND_TO, type TestRow } from '@/lib/containment-test'
 import { loadTestBundle, renderTestPdf, testPdfFileName } from '@/lib/containment-test-pdf'
 import { resolveJobSites, fullAddress } from '@/lib/containment-test-sites'
 import { sendDocumentEmail } from '@/lib/email'
+import { canWriteConstruction } from '@/lib/construction'
 import { siteFacility, rememberSiteFacility } from '@/lib/facility-id'
 
 const BUCKET = 'construction-docs'
@@ -44,6 +45,7 @@ export async function createTest(formData: FormData): Promise<void> {
   let jobId = str(formData.get('job_id'))
   let siteNumber = str(formData.get('site_number')), facilityName = str(formData.get('facility_name')), address = str(formData.get('address'))
   let city: string | null = null, zip: string | null = null, siteState: string | null = null, siteId: string | null = null
+  let typedAddress = false   // the tech typed an address other than the site's: never save a look-up from it onto the site
   if (jobId) {
     const { data: j } = await admin.from('con_jobs').select('id, site_id, site_number, gas_brand, facility_address').eq('id', jobId).eq('company_id', p.company_id).maybeSingle()
     const r = j ? (await resolveJobSites(admin, p.company_id, [j])).get(j.id) : null
@@ -53,12 +55,12 @@ export async function createTest(formData: FormData): Promise<void> {
       if (same(address, fullAddress(r))) address = null
       siteId = r.site_id
       siteNumber = siteNumber ?? r.site_number; facilityName = facilityName ?? r.facility_name
-      if (address) siteState = r.state   // typed a different address: keep it whole, the site's state still helps pick the form
+      if (address) { siteState = r.state; typedAddress = true }   // typed a different address: keep it whole, the site's state still helps pick the form
       else { address = r.address; city = r.city; zip = r.zip; siteState = r.state }
     } else jobId = null   // not this company's job
   } else if (siteNumber) {
     const { data: site } = await admin.from('con_sites').select('id, address, city, state, zip, store_brand').eq('company_id', p.company_id).ilike('site_number', siteNumber).maybeSingle()
-    if (site) { siteId = site.id; address = address ?? site.address; city = site.city; zip = site.zip; siteState = site.state; facilityName = facilityName ?? site.store_brand }
+    if (site) { typedAddress = !!address && address.trim().toLowerCase() !== (site.address ?? '').trim().toLowerCase(); siteId = site.id; address = address ?? site.address; city = site.city; zip = site.zip; siteState = site.state; facilityName = facilityName ?? site.store_brand }
   }
   // The site's address picks the form (Maryland → MDE, any other state → RPS hydro form); the tech can force either.
   const picked = oneOf(formData.get('state'), ['MD', 'OTHER'] as const)
@@ -74,10 +76,11 @@ export async function createTest(formData: FormData): Promise<void> {
     const { data } = await q.order('test_date', { ascending: false }).limit(1).maybeSingle()
     if (data) prior = data as Partial<TestRow>
   }
-  // No facility ID from an earlier test: the site's own state facility ID (VA DEQ / MDE / WVDEP), else look it up by address.
-  if (!prior.facility_id || !prior.county) {
-    const f = await siteFacility(admin, p.company_id, { id: siteId, address, city, zip, state }, { save: true })
-    prior = { ...prior, facility_id: prior.facility_id || f.facility_id, county: prior.county || f.county }
+  // No facility ID / phone from an earlier test: the site's own (state facility ID from VA DEQ / MDE / WVDEP, the store's
+  // phone), else the facility ID looked up by address. A look-up is only kept on the site when it used the site's own address.
+  if (!prior.facility_id || !prior.county || !prior.contact_phone) {
+    const f = await siteFacility(admin, p.company_id, { id: siteId, address, city, zip, state }, { save: !typedAddress })
+    prior = { ...prior, facility_id: prior.facility_id || f.facility_id, county: prior.county || f.county, contact_phone: prior.contact_phone || f.phone }
   }
   const { data: lastMine } = await admin.from('con_containment_tests').select('tester_cert, tester_cert_type, test_equipment, equipment_precision').eq('company_id', p.company_id).eq('created_by', p.id).eq('state', state).order('created_at', { ascending: false }).limit(1).maybeSingle()
 
@@ -101,7 +104,7 @@ async function insertItem(admin: ReturnType<typeof createAdminClient>, companyId
   const { error } = await admin.from('con_containment_test_items').insert({
     company_id: companyId, test_id: testId, sort_order: sort, kind, label, method: 'hydrostatic',
     construction: 'sw', install_type: bucket ? 'direct' : null, material: bucket ? null : (kind === 'udc' ? 'plastic' : null),
-    threshold: thresholdFor(state, kind, 'hydrostatic'), wait_minutes: bucket ? null : '15', sensor_restored: bucket ? null : 'yes', riser_cap: bucket ? 'na' : null, drain_valve: bucket ? 'no' : null,
+    threshold: thresholdFor(state, kind, 'hydrostatic'), wait_minutes: bucket ? null : '15', sensor_restored: null, riser_cap: bucket ? 'na' : null, drain_valve: bucket ? 'no' : null,
   })
   if (error) throw new Error(error.message)
 }
@@ -126,10 +129,12 @@ export async function saveTestHeader(id: string, formData: FormData): Promise<vo
     patch.job_id = jobId
   }
   if (!patch.test_date) delete patch.test_date
-  const { data: saved, error } = await admin.from('con_containment_tests').update(patch).eq('id', id).eq('company_id', p.company_id).select('site_id, facility_id').maybeSingle()
+  const { data: saved, error } = await admin.from('con_containment_tests').update(patch).eq('id', id).eq('company_id', p.company_id).select('site_id, facility_id, contact_phone').maybeSingle()
   if (error) throw new Error(error.message)
-  // A facility ID typed here sticks to the site (when it had none), so the next test there fills it in.
-  if (typeof patch.facility_id === 'string' && saved) await rememberSiteFacility(admin, p.company_id, saved.site_id, saved.facility_id)
+  // A facility ID or store phone typed here by the construction office sticks to the site (only where the site had none), so
+  // the next test there fills it in. A tech's typing stays on this report: sites are the office's to change.
+  if (saved && canWriteConstruction(p) && (typeof patch.facility_id === 'string' || typeof patch.contact_phone === 'string'))
+    await rememberSiteFacility(admin, p.company_id, saved.site_id, typeof patch.facility_id === 'string' ? saved.facility_id : null, typeof patch.contact_phone === 'string' ? saved.contact_phone : null)
   touch(id)
 }
 
@@ -149,6 +154,14 @@ export async function saveTestItem(testId: string, itemId: string, formData: For
   await assertDraft(admin, testId)
   const patch: Record<string, unknown> = { updated_at: new Date().toISOString() }
   for (const f of ITEM_TEXT_FIELDS) if (formData.has(f)) patch[f] = str(formData.get(f))
+  // RP uses military time only: "1:05 PM" and "1305" are saved as 13:05; something that is not a time is refused.
+  for (const f of TIME_FIELDS) {
+    if (!(f in patch)) continue
+    const t = parseMilitary(patch[f] as string | null)
+    if (t === undefined) throw new Error(`"${patch[f]}" is not a time. Write it in military time, like 13:00.`)
+    patch[f] = t
+  }
+  if ('failure_reported_at' in patch) patch.failure_reported_at = militaryInText(patch.failure_reported_at as string | null)
   const kind = oneOf(formData.get('kind'), ITEM_KINDS.map(k => k.value)); if (kind) patch.kind = kind
   patch.construction = oneOf(formData.get('construction'), ['sw', 'dw'] as const)
   patch.install_type = oneOf(formData.get('install_type'), ['direct', 'direct_liner', 'sump'] as const)

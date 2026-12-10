@@ -125,10 +125,10 @@ async function loadBase(ctx: AssistantCtx, input: Record<string, unknown>, teste
   Object.assign(t, { job_id: job?.id ?? null, site_id: siteId, site_number: siteNumber, facility_name: prior?.facility_name ?? facilityName, address, city, zip })
   if (prior) for (const f of ['facility_id', 'county', 'owner_name', 'owner_address', 'owner_city', 'owner_state', 'owner_zip', 'owner_phone', 'facility_contact', 'contact_phone'] as const) t[f] = prior[f]
   // No facility ID from an earlier test: the site's own state facility ID, else the state's registry by address (nothing is written here).
-  if (!t.facility_id || !t.county) {
+  if (!t.facility_id || !t.county || !t.contact_phone) {
     const st = detectState({ state: siteState, address: [address, city, siteState, zip].filter(Boolean).join(', '), zip })
     const f = await siteFacility(a, ctx.companyId, { id: siteId, address, city, zip, state: st })
-    t.facility_id = t.facility_id || f.facility_id; t.county = t.county || f.county
+    t.facility_id = t.facility_id || f.facility_id; t.county = t.county || f.county; t.contact_phone = t.contact_phone || f.phone
   }
 
   // Tester: the person asking unless they name someone else; cert # and equipment from that tester's earlier tests.
@@ -211,7 +211,7 @@ const INPUT_PROPS = {
 export const hydroTools: ToolDef[] = [
   {
     name: 'hydro_test_lookup', area: 'hydro_tests',
-    description: `Start or continue a hydro test report (the Hydrostatic Test Report: sump, UDC, STP and spill bucket tests). Use first whenever the person wants to fill out a hydro test. Give the site number (or test_id of a draft). Returns what the app already knows (site, address, state and which form it prints on, the job, the tester and cert #, equipment), the sumps and buckets seen at the site before (known_items: ask which were tested), drafts already started there, and what is still needed: "needed" = what Finish would refuse without, "form_asks" = boxes the form prints that are blank. Reads only.`,
+    description: `Start or continue a hydro test report (the Hydrostatic Test Report: sump, UDC, STP and spill bucket tests). Use first whenever the person wants to fill out a hydro test. Give the site number (or test_id of a draft). Returns what the app already knows (site, address, state and which form it prints on, the job, the tester and cert #, equipment), the sumps and buckets seen at the site before (known_items: ask which were tested), drafts already started there, and what is still needed: "needed" = every box on the form still blank (all are required; Finish refuses until each is filled). Reads only.`,
     input_schema: { type: 'object', properties: { ...INPUT_PROPS, tester_name: { type: 'string', description: 'Only if someone other than the person asking did the test.' } } },
     async run(input, ctx) {
       const b = await loadBase(ctx, input, str(input.tester_name, 60) || null)
@@ -270,8 +270,8 @@ Readings are text, entered exactly as the person said them ("3 1/4\\"", "10:05")
               material: { type: 'string', enum: ['fiberglass', 'poly'] }, construction: { type: 'string', enum: ['sw', 'dw'] },
               method: { type: 'string', enum: ['hydrostatic', 'vacuum', 'pressure', 'other'] }, debris_removed: { type: 'boolean' }, visual: { type: 'string', enum: ['pass', 'fail'] },
               depth: { type: 'string' }, penetration_height: { type: 'string' }, wait_minutes: { type: 'string' },
-              start_time: { type: 'string' }, start_reading: { type: 'string' }, end_time: { type: 'string' }, end_reading: { type: 'string' }, level_change: { type: 'string' },
-              result: { type: 'string', enum: ['pass', 'fail'] }, sensor_restored: { type: 'string', enum: ['yes', 'no', 'na'] }, failure_reported_at: { type: 'string' }, notes: { type: 'string' },
+              start_time: { type: 'string', description: 'Military time HH:MM, e.g. 13:00 (RP uses military time only)' }, start_reading: { type: 'string' }, end_time: { type: 'string', description: 'Military time HH:MM, e.g. 14:00' }, end_reading: { type: 'string' }, level_change: { type: 'string' },
+              result: { type: 'string', enum: ['pass', 'fail'] }, sensor_restored: { type: 'string', enum: ['yes', 'no', 'na'], description: 'Sensors put back and verified working after the test. Required on EVERY sump (UDC, STP...) on the RPS hydro form: ask for each one.' }, failure_reported_at: { type: 'string' }, notes: { type: 'string' },
             },
             required: ['kind'],
           },

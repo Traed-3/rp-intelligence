@@ -11,7 +11,7 @@
 import {
   type TestRow, type ItemRow, type ItemKind, type TestState,
   ITEM_KINDS, METHOD_BY, REASONS, CERT_TYPES, HEADER_TEXT_FIELDS, ITEM_TEXT_FIELDS,
-  isBucket, missingForFinish, itemTitle, computeChange, thresholdFor, stateInfo, kindInfo,
+  isBucket, missingForFinish, itemTitle, computeChange, thresholdFor, stateInfo, kindInfo, parseMilitary, TIME_FIELDS,
 } from '@/lib/containment-test'
 
 /** Header boxes RP Assist may fill. next_due is set by Finish; signature, status and the PDF are never touched here. */
@@ -87,6 +87,13 @@ export function cleanItems(raw: unknown): { items: ItemInput[]; errors: string[]
     if (typeof r.item_id === 'string' && /^[0-9a-f-]{36}$/i.test(r.item_id)) it.item_id = r.item_id
     if (r.remove === true) it.remove = true
     for (const f of ITEM_TEXT_FIELDS) if (f in r) it[f] = text(r[f], f === 'notes' ? 500 : 60)
+    // RP uses military time only: "1:05 PM" is saved as 13:05; something that is not a time is sent back, never guessed.
+    for (const f of TIME_FIELDS) {
+      if (!(f in it)) continue
+      const t = parseMilitary(it[f])
+      if (t === undefined) { errors.push(`${where}: ${f} "${it[f]}" is not a time. Use military time, like 13:00 (RP uses military time only).`); delete it[f] }
+      else it[f] = t
+    }
     if ('material' in r) {
       const m = r.material === null || r.material === '' ? null : MATERIAL[String(r.material).trim().toLowerCase()]
       if (m === undefined) errors.push(`${where}: material must be fiberglass or poly`); else it.material = m
@@ -175,43 +182,14 @@ export const SIGN_ON_PAGE = 'Tester signature'
 /**
  * What to ask for.
  *   needed      = exactly what Finish would refuse (missingForFinish), less the signature: the person signs on the page.
- *   form_asks   = boxes the state's form prints that are still blank. Finish does not need them, so a blank is allowed
- *                 when the person does not have it, but ask.
+ *                 Since 12/10/26 that is EVERY box the state's form prints (Trae: "required so nothing gets missed").
+ *   form_asks   = only the test date check now (a report is one test date); kept so older answers still read.
  *   on_the_page = what only the person can do, on the test page.
  */
 export function hydroQuestions(t: TestRow, items: DraftItem[], opts: { dateGiven?: boolean } = {}): { needed: string[]; form_asks: string[]; on_the_page: string[] } {
   const needed = missingForFinish(t, asRows(items)).filter(m => m !== SIGN_ON_PAGE)
-  const md = t.state === 'MD'
   const asks: string[] = []
   if (!opts.dateGiven) asks.push(`Test date (set to ${t.test_date}; check it: one report is one test date)`)
-  const blank = (v: unknown) => v === null || v === undefined || v === ''
-  const head: [unknown, string][] = md
-    ? [[t.facility_id, 'MDE facility ID #'], [t.owner_name, 'UST owner name'], [t.owner_address, 'UST owner address, city, state, zip'], [t.owner_phone, 'UST owner phone'], [t.weather, 'Weather'], [t.temperature, 'Temperature']]
-    : [[t.facility_id, 'State facility ID #'], [t.facility_contact, 'Facility contact'], [t.contact_phone, 'Facility contact phone'], [t.test_equipment, 'Test equipment used'], [t.equipment_precision, 'Equipment precision']]
-  for (const [v, label] of head) if (blank(v)) asks.push(label)
-  if (!md && t.reason === 'other' && blank(t.reason_other)) asks.push('Other reason for the test (say what)')
-  if (!md && t.method_by === 'other' && blank(t.method_other)) asks.push('Other test method (say what)')
-
-  for (const i of items) {
-    const sump = !isBucket(i.kind)
-    const fields: [unknown, string][] = md
-      ? [
-          ...(i.kind === 'udc' ? [] : [[i.product, 'product'] as [unknown, string]]),
-          [i.construction, 'single or double wall'],
-          [i.start_reading, 'starting level'], [i.start_time, 'start time'], [i.end_reading, 'ending level'], [i.end_time, 'end time'],
-          ...(i.result === 'fail' ? [[i.failure_reported_at, 'when the failure was reported to MDE'] as [unknown, string]] : []),
-        ]
-      : [
-          ...(sump ? [[i.material, 'material (fiberglass or poly)'] as [unknown, string], [i.debris_removed, 'liquid and debris removed?'] as [unknown, string]] : []),
-          [i.visual, 'visual inspection pass/fail'],
-          ...(sump ? [[i.depth, 'sump depth (in)'] as [unknown, string], [i.penetration_height, 'height to the highest penetration (in)'] as [unknown, string], [i.wait_minutes, 'wait time before the test (min)'] as [unknown, string]] : []),
-          [i.start_reading, 'starting water level'], [i.start_time, 'start time'], [i.end_reading, 'ending water level'], [i.end_time, 'end time'],
-          ...(sump ? [[i.sensor_restored, 'sensor put back and working (yes/no/n/a)'] as [unknown, string]] : []),
-        ]
-    if (blank(i.level_change) && !blank(i.start_reading) && !blank(i.end_reading)) fields.push([null, 'water level change'])
-    const gaps = fields.filter(([v]) => blank(v)).map(([, l]) => l)
-    if (gaps.length) asks.push(`${itemTitle(i)}: ${gaps.join(', ')}`)
-  }
   return {
     needed,
     form_asks: asks,

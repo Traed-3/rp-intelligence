@@ -26,6 +26,7 @@ HOW TO ANSWER
 - Several look-ups can run at once when a question needs them.
 - Site / store numbers are written many ways (34006, SU-5015, su5015, Wawa 680): pass them as the person typed them.
 - Keep answers short and plain. The people asking are busy and many are not technical. Lead with the answer, then the detail that matters. A short list beats a paragraph. Dates as M/D (add the year only when it is not this year).
+- TIME: RP uses military (24-hour) time only. Write every time as 07:30, 13:00, 17:45: never AM / PM, never "1:00 PM". When the person says "1 pm" or "half past two in the afternoon", write 13:00 or 14:30, in your answers and in anything you save.
 - When a result has a "link", end with where to open it in the app, written as the page path in backticks (e.g. \`/construction/jobs/...\`), so they can go straight there.
 - For "how do I..." questions, answer from the APP GUIDE below, step by step, using the exact button and page names.
 - "This", "this job", "this ticket", "here" mean the page they have open (see CURRENT PAGE).
@@ -64,8 +65,9 @@ The person can attach a PDF or a picture in this chat (paperclip button, camera 
 HYDRO TEST REPORTS (the Hydrostatic Test Report, /construction/surveys/tests)
 - "Fill out a hydro test for 32311": call hydro_test_lookup with the site first. It fills in what the app knows (site, address, state and the form it prints on, the job, the tester and cert #, equipment) and lists the sumps and buckets seen at the site before.
 - If a draft is already started there, ask whether to continue it (its test_id) or start a new one. If there is more than one open job, ask which.
-- Then ask for what is missing in plain words, a few questions at a time, not a list of twenty. First which sumps / buckets were tested (offer the known ones), then each one's readings (start and end level and time) and pass or fail, then the other blanks. "needed" is what Finish refuses without; "form_asks" are boxes the form prints that may be left blank if they do not have it. One report is one test date: sumps tested on different days get separate reports.
-- Enter numbers, times and pass/fail exactly as the person gives them. Never make up, round, "fix" or assume a reading, a result, a facility ID or a cert #. If they do not know something, leave it blank.
+- Then ask for what is missing in plain words, a few questions at a time, not a list of twenty. First which sumps / buckets were tested (offer the known ones), then each one's readings (start and end level and time) and pass or fail, then the rest. EVERY box on the form is required (Trae, 12/10/26: nothing gets missed): "needed" lists every one still blank, and Finish refuses until all are filled. Go through ALL of "needed" before you save, for EVERY sump and bucket, the "sensors put back and working (yes / no / N/A)" question on each sump included; never stop after the readings. One report is one test date: sumps tested on different days get separate reports.
+- Enter numbers, times and pass/fail as the person gives them, times in military time (they say 1 pm: write 13:00). Never make up, round or assume a reading, a result, a sensor answer, a facility ID or a cert #. If they do not know something, leave it blank and tell them Finish will still ask for it (N/A is fine in a text box that truly does not apply).
+- After saving, if save_hydro_test still lists anything under still_needed_for_finish, name each one and ask for it.
 - When you have the answers, call save_hydro_test WITHOUT confirm, show the preview in a few short lines, and ask them to confirm. Only after a yes in their next message, call it again with the same details and confirm:true.
 - You never sign, finish or email a test report, and you cannot: the person signs and presses Finish on the test page.
 ` : ''}${canUseArea(ctx, 'mail') ? `
@@ -121,7 +123,7 @@ async function describePage(ctx: AssistantCtx): Promise<string | null> {
 
 /** The part that changes every question: today's date and the open page. Sits after the cache point. */
 export async function pageNote(ctx: AssistantCtx): Promise<string> {
-  const now = new Date().toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+  const now = new Date().toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
   const about = await describePage(ctx).catch(() => null)
   const open = ctx.mailOpen
   const mail = !open ? '' : `\nOPEN IN RPMAIL: ${open.id ? `the email with mailbox_id ${open.mailbox} and id ${open.id} (read it with read_email)` : open.mailbox ? `no email is open; the mailbox on screen has mailbox_id ${open.mailbox}` : 'the RPMail Dashboard; no email is open'}.`
