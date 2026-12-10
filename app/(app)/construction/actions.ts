@@ -926,11 +926,12 @@ export async function emailInvoice(id: string, _state: EmailState, formData: For
       <p style="margin:20px 0 0;font-size:12px;color:#9ca3af">The invoice is attached as a PDF.</p>
     </div>`
 
-  const { data, error } = await resend.emails.send({
+  const { withSenderCopy } = await import('@/lib/email-copy')
+  const { data, error } = await resend.emails.send(withSenderCopy({
     from, to, cc: cc.length ? cc : undefined, replyTo: replyTo || undefined, subject, html,
     text: `${message}\n\nInvoice ${number} — amount due $${total.toFixed(2)}. PDF attached.`,
     attachments: [{ filename: `${number}.pdf`, content: pdf }],
-  })
+  }))
 
   await admin.from('billing_emails').insert({
     company_id: profile.company_id, invoice_id: id, to_emails: to, cc_emails: cc.length ? cc : null, subject, message,
