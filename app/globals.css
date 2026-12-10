@@ -159,6 +159,9 @@
      worked out on <html> and inherited as it is. Declared here only, never under .dark. */
   --status-ok: oklch(0.76 0.14 160); --status-bad: var(--danger);
   --info:    oklch(0.5 0.13 250);   --info-soft:    oklch(0.96 0.02 250);
+  /* The accent (lib/color-schemes.ts): --acc is the bright one for buttons and dark surfaces, the icon pair is the
+     two-tone menu icon, --acc-ink the words on an accent button. Gold is the standard; the others are at the foot of this file. */
+  --acc: #f0b43a; --acc-icon: #f6c453; --acc-icon-2: #a8740f; --acc-ink: #1d1a12;
   --gold:    #b07c0c;               --gold-soft:    #fdf1d6;   /* RP gold (Forms icons), deepened so it reads on white */
 
   --shadow-1: 0 1px 2px oklch(0.2 0.03 258 / 0.05), 0 1px 1px oklch(0.2 0.03 258 / 0.03);
@@ -350,7 +353,7 @@
      and the icon is the same gold as the active icon in the side menu. Used by the Dashboard department cards. */
   .rp-card-banded { box-shadow: 0 1px 2px oklch(0.2 0.03 258 / 0.06), 0 14px 32px -12px oklch(0.2 0.03 258 / 0.32); transition: transform 180ms, box-shadow 180ms, border-color 180ms; }
   .rp-card-banded.rp-card-link:hover { transform: translateY(-3px); box-shadow: 0 2px 4px oklch(0.2 0.03 258 / 0.08), 0 20px 40px -12px oklch(0.2 0.03 258 / 0.4); }
-  .rp-band { --gold: #f0b43a; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin: -1.25rem -1.25rem 1rem; padding: 0.9rem 1.25rem; border-radius: calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px) 0 0; background: linear-gradient(120deg, #0f2547 0%, var(--sidebar-navy) 50%, #24508f 100%); border-bottom: 3px solid var(--gold); }
+  .rp-band { --gold: var(--acc); display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin: -1.25rem -1.25rem 1rem; padding: 0.9rem 1.25rem; border-radius: calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px) 0 0; background: linear-gradient(120deg, var(--band-a, #0f2547) 0%, var(--band-b, var(--sidebar-navy)) 50%, var(--band-c, #24508f) 100%); border-bottom: 3px solid var(--gold); }
   .rp-band-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 2.25rem; height: 2.25rem; border-radius: 0.75rem; color: var(--gold); background: oklch(1 0 0 / 0.1); box-shadow: inset 0 0 0 1px oklch(1 0 0 / 0.14); }
   .rp-band-arrow { color: oklch(1 0 0 / 0.55); transition: color 150ms, transform 150ms; }
   .rp-card-link:hover .rp-band-arrow { color: var(--gold); transform: translateX(2px); }
@@ -359,7 +362,7 @@
   [data-look="navy-header"].rp-card-link:hover .rp-band-arrow { color: #fff; }
   /* "Navy and Gold" look: white square with a navy cap across the top; the title gets a short gold bar (see .rp-cap-title). */
   .rp-card-capped { box-shadow: 0 1px 2px oklch(0.2 0.03 258 / 0.06), 0 12px 30px -10px oklch(0.2 0.03 258 / 0.28); transition: transform 180ms, box-shadow 180ms, border-color 180ms; }
-  .rp-card-capped::before { content: ""; position: absolute; inset: -1px -1px auto -1px; height: 5px; border-radius: var(--radius-lg) var(--radius-lg) 0 0; background: linear-gradient(90deg, #14305a, #2a5ba8); }
+  .rp-card-capped::before { content: ""; position: absolute; inset: -1px -1px auto -1px; height: 5px; border-radius: var(--radius-lg) var(--radius-lg) 0 0; background: linear-gradient(90deg, var(--cap-a, #14305a), var(--cap-b, #2a5ba8)); }
   .rp-card-capped.rp-card-link:hover { transform: translateY(-3px); box-shadow: 0 2px 4px oklch(0.2 0.03 258 / 0.08), 0 18px 38px -10px oklch(0.2 0.03 258 / 0.36); }
   .dark .rp-card-capped { box-shadow: 0 1px 2px oklch(0 0 0 / 0.35), 0 12px 30px -10px oklch(0 0 0 / 0.6); }
   .dark .rp-card-banded { box-shadow: 0 1px 2px oklch(0 0 0 / 0.35), 0 14px 32px -12px oklch(0 0 0 / 0.6); }
@@ -404,7 +407,7 @@
   .rp-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 
   /* Stat tile */
-  .rp-stat-value { font-family: var(--font-display); font-size: 2.125rem; line-height: 1; font-weight: 700; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; color: var(--foreground); }
+  .rp-stat-value { font-family: var(--font-display); font-size: 2.125rem; line-height: 1; font-weight: 700; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; color: var(--digits, var(--foreground)); }
   .rp-stat-label { font-size: 0.75rem; color: var(--muted-foreground); margin-top: 0.25rem; }
 
   /* Form control */
@@ -444,14 +447,14 @@
   h1:has(> .rp-title-chip) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem; }
   /* A thin colored bar down the left of a card header or row. */
   /* Navy chip with a gold icon (Trae, 11/24/26): every icon square in the app. Same in both themes. */
-  .rp-icon-navy { background: var(--sidebar-navy); color: #f6c453; }
+  .rp-icon-navy { background: var(--chip, var(--sidebar-navy)); color: var(--acc-icon); }
   /* Two-tone icons (components/icons/solar.tsx): the second tone is half strength everywhere, and deep bronze inside
      the navy squares ("two ambers", Trae 11/27/26). */
   .rp-i2 { opacity: 0.5; }
-  .rp-icon-navy .rp-i2, .rp-title-chip .rp-i2, .rp-band-icon .rp-i2 { opacity: 1; fill: #a8740f; }
+  .rp-icon-navy .rp-i2, .rp-title-chip .rp-i2, .rp-band-icon .rp-i2 { opacity: 1; fill: var(--acc-icon-2); }
   [data-look="navy-header"] .rp-band-icon .rp-i2 { opacity: 0.5; fill: currentColor; }
   /* Every page-title icon is the navy chip with the gold icon, whatever tone the page asks for (Trae, 11/24/26). */
-  .rp-title-chip, .rp-title-chip[data-tone] { background: var(--sidebar-navy); color: #f6c453; border-color: var(--sidebar-navy); }
+  .rp-title-chip, .rp-title-chip[data-tone] { background: var(--chip, var(--sidebar-navy)); color: var(--acc-icon); border-color: var(--chip, var(--sidebar-navy)); }
   .rp-accent { box-shadow: inset 3px 0 0 var(--tone, var(--info)); }
 
   /* Empty state: one helpful line */
@@ -504,7 +507,7 @@
    the bright LED green (Trae, 11/25/26: "the hot green"), lightened less in the middle so it stays bright. On the brighter
    dark-mode colors the words turn dark so they stay readable. */
 .rp-round-button {
-  --round: #f0b43a; --round-hi: 45%; --round-mid: 80%;
+  --round: var(--acc); --round-hi: 45%; --round-mid: 80%;
   background: radial-gradient(ellipse 75% 95% at 50% 42%, color-mix(in oklab, var(--round) var(--round-hi), white) 0%, color-mix(in oklab, var(--round) var(--round-mid), white) 38%, var(--round) 72%, color-mix(in oklab, var(--round) 86%, black) 100%);
   box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.45), inset 0 -1px 0 oklch(0 0 0 / 0.12), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), 0 1px 3px oklch(0 0 0 / 0.3);
   border: 1px solid color-mix(in oklab, var(--round) 80%, black);
@@ -512,13 +515,13 @@
 }
 .rp-round-button:hover:not(:disabled) { filter: brightness(1.06); }
 .rp-round-button:active:not(:disabled) { filter: brightness(0.96); transform: translateY(0.5px); }
-.rp-round-gold { --round: #f0b43a; color: #1d1a12; }
+.rp-round-gold { --round: var(--acc); color: var(--acc-ink); }
 .rp-round-green, .rp-round-red { --round-hi: 68%; --round-mid: 88%; color: #fff; text-shadow: 0 1px 1px oklch(0 0 0 / 0.3); }
 .rp-round-green { --round: #1fbf6a; --round-hi: 86%; --round-mid: 94%; }
 .rp-round-red { --round: var(--danger); }
 /* Navy (the floating RP Assist button): the middle of the --hero navy, the same in light and dark, white words, and a deeper
    shadow because it floats over the page. */
-.rp-round-navy { --round: #1e3558; --round-hi: 62%; --round-mid: 84%; color: #fff; text-shadow: 0 1px 1px oklch(0 0 0 / 0.35);
+.rp-round-navy { --round: var(--round-navy, #1e3558); --round-hi: 62%; --round-mid: 84%; color: #fff; text-shadow: 0 1px 1px oklch(0 0 0 / 0.35);
   box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.35), inset 0 -1px 0 oklch(0 0 0 / 0.2), 0 6px 16px oklch(0 0 0 / 0.3); }
 .dark .rp-round-green, .dark .rp-round-red { --round-hi: 55%; --round-mid: 82%; color: oklch(0.2 0.04 160); text-shadow: none; }
 .dark .rp-round-red { color: oklch(0.2 0.05 25); }
@@ -526,7 +529,7 @@
 /* RPMail dashboard numbers lit like LEDs (Trae, 11/25/26): Need you in the same bright amber as the unread counts in the
    mail menu (the New message gold), Hot / Unread in a brighter red and blue, each with a soft glow of its own color. */
 .rp-led { text-shadow: 0 0 12px color-mix(in srgb, currentColor 38%, transparent); }
-.rp-led-amber { color: #f0b43a; }
+.rp-led-amber { color: var(--acc); }
 .rp-led-red   { color: #ff3b30; }
 .rp-led-blue  { color: #1f7aff; }
 .rp-led-green { color: #1fbf6a; }
@@ -610,3 +613,42 @@ a[href]:not(:has(p, div, h1, h2, h3, ul, table, section, img)) {
   /* the phone bottom tab bar has no room to grow — bold only */
   &.flex-col { font-size: 0.75rem; }
 }
+
+
+/* ══ COLOR SCHEMES AND ACCENTS (Trae, 12/10/26) ═══════════════════════════════════════════════════════════════════════
+   Each person picks a light scheme, a dark scheme and an accent from the Colors button beside the light / dark switch
+   (components/ui/color-picker.tsx; the list is lib/color-schemes.ts). The choice is three attributes on <html>, set before
+   the page paints by `themeScript`: data-scheme-light, data-scheme-dark, data-accent. No attribute = the standard look
+   above. A scheme only re-values the tokens; no page knows which scheme is on. Navy and gold came from the
+   PrestigeSite look, not from the RP logos, which is why they are choices and not fixed.
+   A nested `.dark` (the menu is `dark rp-sidebar` in light mode too) re-declares the dark tokens on itself, so every
+   dark scheme also names `.dark:not(.rp-sidebar)`, and the menu's own color is set on `.rp-sidebar`. */
+
+/* Accents. Light pages get a deeper tone so marks and words read on white; dark surfaces get the bright one. */
+html[data-accent="silver"] { --acc: #d5dae1; --acc-icon: #e6e9ed; --acc-icon-2: #8d95a0; --acc-ink: #15171a; --acc-mid: #6b7380; --acc-deep: #4f5661; --acc-soft: #eceef1; --acc-soft-dark: oklch(0.32 0.006 258); }
+html[data-accent="blue"]   { --acc: #6fa8e8; --acc-icon: #9cc6f5; --acc-icon-2: #3f78c4; --acc-ink: #06182e; --acc-mid: #2a66bd; --acc-deep: #1b4f9e; --acc-soft: #e3edfb; --acc-soft-dark: oklch(0.3 0.05 250); }
+html[data-accent="orange"] { --acc: #f58a3c; --acc-icon: #ffa862; --acc-icon-2: #b8560f; --acc-ink: #2a1002; --acc-mid: #e06a1a; --acc-deep: #b8500c; --acc-soft: #fde9d8; --acc-soft-dark: oklch(0.3 0.05 50); }
+html[data-accent]:not([data-accent="gold"]):not(.dark) { --amber: var(--acc-mid); --ring: var(--acc-mid); --gold: var(--acc-deep); --gold-soft: var(--acc-soft); }
+html[data-accent]:not([data-accent="gold"]).dark, html[data-accent]:not([data-accent="gold"]) .dark { --amber: var(--acc); --ring: var(--acc); --gold: var(--acc); --gold-soft: var(--acc-soft-dark); }
+
+/* Dark schemes */
+html.dark[data-scheme-dark="graphite-blue"], html.dark[data-scheme-dark="graphite-blue"] .dark:not(.rp-sidebar) { color-scheme: dark; --background: #16171a; --paper: #16171a; --paper-line: oklch(1 0 0 / 0.07); --surface: #16171a; --raised: #2f466d; --card: #263a5c; --popover: #2a4066; --secondary: #2f466d; --muted: #2f466d; --accent: #2f466d; --border: #3d5683; --hairline: #344971; --input: #4a6596; --foreground: #eef2f8; --muted-foreground: #b3c1d8; --heading: #ffffff; --primary: #4c78c2; --primary-foreground: #ffffff; --digits: #ffffff; --sidebar: #0e0f11; --sidebar-accent: #2f466d; --sidebar-navy: #0e0f11; --chip: #16233a; --navy: #0e0f11; --hero: linear-gradient(135deg, #1a2a45 0%, #243a5e 55%, #35558c 100%); --round-navy: #2b4674; --band-a: #1a2a45; --band-b: #22375a; --band-c: #35558c; --cap-a: #1a2a45; --cap-b: #35558c; --color-gray-50: #2a4066; --color-gray-100: #2f466d; --color-gray-200: #3d5683; --color-gray-300: #4a6596; }
+html.dark[data-scheme-dark="graphite-blue"] .rp-sidebar { --sidebar-navy: #0e0f11; }
+html.dark[data-scheme-dark="graphite-gray"], html.dark[data-scheme-dark="graphite-gray"] .dark:not(.rp-sidebar) { color-scheme: dark; --background: #16171a; --paper: #16171a; --paper-line: oklch(1 0 0 / 0.07); --surface: #16171a; --raised: #454951; --card: #3a3d44; --popover: #40444b; --secondary: #454951; --muted: #454951; --accent: #454951; --border: #555961; --hairline: #4a4e56; --input: #666b74; --foreground: #f1f2f4; --muted-foreground: #bcc0c8; --heading: #ffffff; --primary: #646a75; --primary-foreground: #ffffff; --digits: #ffffff; --sidebar: #0e0f11; --sidebar-accent: #454951; --sidebar-navy: #0e0f11; --chip: #202226; --navy: #0e0f11; --hero: linear-gradient(135deg, #1c1d20 0%, #2c2e33 55%, #3a3d44 100%); --round-navy: #33363c; --band-a: #1c1d20; --band-b: #26282c; --band-c: #3a3d44; --cap-a: #1c1d20; --cap-b: #3a3d44; --color-gray-50: #40444b; --color-gray-100: #454951; --color-gray-200: #555961; --color-gray-300: #666b74; }
+html.dark[data-scheme-dark="graphite-gray"] .rp-sidebar { --sidebar-navy: #0e0f11; }
+html.dark[data-scheme-dark="carbon"], html.dark[data-scheme-dark="carbon"] .dark:not(.rp-sidebar) { color-scheme: dark; --background: #09090a; --paper: #09090a; --paper-line: oklch(1 0 0 / 0.05); --surface: #09090a; --raised: #1d1f22; --card: #151618; --popover: #1a1b1e; --secondary: #1d1f22; --muted: #1d1f22; --accent: #1d1f22; --border: #2a2c30; --hairline: #222427; --input: #3a3d42; --foreground: #e9ebee; --muted-foreground: #959aa3; --heading: #ffffff; --primary: var(--acc); --primary-foreground: var(--acc-ink); --digits: #ffffff; --sidebar: #000000; --sidebar-accent: #1d1f22; --sidebar-navy: #000000; --chip: #1f2124; --navy: #000000; --hero: linear-gradient(135deg, #000000 0%, #111214 55%, #1b1c1f 100%); --round-navy: #1d1f22; --band-a: #0c0c0d; --band-b: #151618; --band-c: #26282c; --cap-a: #0c0c0d; --cap-b: #26282c; --color-gray-50: #1a1b1e; --color-gray-100: #1d1f22; --color-gray-200: #2a2c30; --color-gray-300: #3a3d42; }
+html.dark[data-scheme-dark="carbon"] .rp-sidebar { --sidebar-navy: #000000; }
+html.dark[data-scheme-dark="slate"], html.dark[data-scheme-dark="slate"] .dark:not(.rp-sidebar) { color-scheme: dark; --background: #1a2029; --paper: #1a2029; --paper-line: oklch(0.86 0.04 250 / 0.055); --surface: #1a2029; --raised: #2a3441; --card: #232b37; --popover: #283140; --secondary: #2a3441; --muted: #2a3441; --accent: #2a3441; --border: #364252; --hairline: #2e3948; --input: #45546a; --foreground: #e7ecf3; --muted-foreground: #9aa8ba; --heading: #9ec4f2; --primary: #3f6ea8; --primary-foreground: #ffffff; --digits: #ffffff; --sidebar: #11161d; --sidebar-accent: #2a3441; --sidebar-navy: #11161d; --chip: #161d27; --navy: #11161d; --hero: linear-gradient(135deg, #141a22 0%, #1f2a3a 55%, #2b3a4f 100%); --round-navy: #2b3a4f; --band-a: #141a22; --band-b: #1d2633; --band-c: #2b3a4f; --cap-a: #141a22; --cap-b: #2b3a4f; --color-gray-50: #283140; --color-gray-100: #2a3441; --color-gray-200: #364252; --color-gray-300: #45546a; }
+html.dark[data-scheme-dark="slate"] .rp-sidebar { --sidebar-navy: #11161d; }
+
+/* Light schemes */
+html:not(.dark)[data-scheme-light="daylight"] { --paper: #f3f5f8; --paper-line: oklch(0.45 0.03 255 / 0.07); --surface: #f1f3f7; --raised: #f1f3f7; --card: #ffffff; --popover: #ffffff; --secondary: #f1f3f7; --muted: #f1f3f7; --accent: #f1f3f7; --border: #dbe0e8; --hairline: #e8ecf1; --foreground: #152237; --muted-foreground: #5b6678; --heading: #14305a; --primary: #14305a; --sidebar-navy: #14305a; --navy: #ffffff; --hero: linear-gradient(135deg, #16243d 0%, #1e3558 55%, #2d4e7a 100%); --round-navy: #1e3558; --band-a: #0f2547; --band-b: #12294d; --band-c: #24508f; --cap-a: #14305a; --cap-b: #24508f; }
+html:not(.dark)[data-scheme-light="daylight"] .rp-sidebar { --sidebar-navy: #ffffff; }
+/* Daylight turns the menu white, so the menu takes the light tokens back from its own `.dark`. */
+html:not(.dark)[data-scheme-light="daylight"] .rp-sidebar { color-scheme: light; --foreground: #152237; --muted-foreground: #5b6678; --primary: #14305a; --heading: #14305a; --sidebar-accent: #eef1f6; --sidebar-border: #dbe0e8; --border: #dbe0e8; --muted: #f1f3f7; --card: #ffffff; --popover: #ffffff; --input: oklch(0.868 0.011 258); --amber: var(--acc-mid, #e8a317); --ring: var(--acc-mid, #e8a317); --gold: var(--acc-deep, #b07c0c); --gold-soft: var(--acc-soft, #fdf1d6); --brand: var(--acc-deep, #b07c0c); --danger: oklch(0.53 0.2 27); --success: oklch(0.52 0.13 160); --warning: oklch(0.56 0.13 70); --info: oklch(0.5 0.13 250); --color-gray-50: oklch(0.985 0.002 247.839); --color-gray-100: oklch(0.967 0.003 264.542); --color-gray-200: oklch(0.928 0.006 264.531); --color-gray-300: oklch(0.872 0.01 258.338); --color-gray-400: oklch(0.707 0.022 261.325); --color-gray-500: oklch(0.551 0.027 264.364); --color-gray-600: oklch(0.446 0.03 256.802); --color-gray-700: oklch(0.373 0.034 259.733); --color-gray-800: oklch(0.278 0.033 256.848); --color-gray-900: oklch(0.21 0.034 264.665); --color-gray-950: oklch(0.13 0.028 261.692); }
+html:not(.dark)[data-scheme-light="warm-sand"] { --paper: #f4efe4; --paper-line: oklch(0.5 0.08 85 / 0.1); --surface: #f6f1e7; --raised: #f6f1e7; --card: #fffdf8; --popover: #fffdf8; --secondary: #f6f1e7; --muted: #f6f1e7; --accent: #f6f1e7; --border: #e1d9c8; --hairline: #ece5d6; --foreground: #1e2535; --muted-foreground: #6a6658; --heading: #1a3156; --primary: #1a3156; --sidebar-navy: #1a3156; --navy: #172742; --hero: linear-gradient(135deg, #16243d 0%, #1e3558 55%, #2d4e7a 100%); --round-navy: #1e3558; --band-a: #0f2547; --band-b: #172742; --band-c: #24508f; --cap-a: #1a3156; --cap-b: #24508f; }
+html:not(.dark)[data-scheme-light="warm-sand"] .rp-sidebar { --sidebar-navy: #172742; }
+html:not(.dark)[data-scheme-light="harbor"] { --paper: #e8eff8; --paper-line: oklch(0.45 0.14 258 / 0.085); --surface: #eef3fa; --raised: #eef3fa; --card: #ffffff; --popover: #ffffff; --secondary: #eef3fa; --muted: #eef3fa; --accent: #eef3fa; --border: #d0dbea; --hairline: #e2e9f3; --foreground: #10203a; --muted-foreground: #52627b; --heading: #1b4f9e; --primary: #1b4f9e; --sidebar-navy: #1b4f9e; --navy: #0e2448; --hero: linear-gradient(135deg, #0e2448 0%, #1b4f9e 55%, #2a62b8 100%); --round-navy: #1b4f9e; --band-a: #0e2448; --band-b: #163a78; --band-c: #2a62b8; --cap-a: #1b4f9e; --cap-b: #2a62b8; --color-blue-600: #2259ad; --color-blue-700: #1b4f9e; }
+html:not(.dark)[data-scheme-light="harbor"] .rp-sidebar { --sidebar-navy: #0e2448; }
+html:not(.dark)[data-scheme-light="graphite-white"] { --paper: #ecedef; --paper-line: oklch(0 0 0 / 0.06); --surface: #f1f2f4; --raised: #f1f2f4; --card: #ffffff; --popover: #ffffff; --secondary: #f1f2f4; --muted: #f1f2f4; --accent: #f1f2f4; --border: #d6d8dc; --hairline: #e5e7ea; --foreground: #1c1e22; --muted-foreground: #5f646d; --heading: #1c1e22; --primary: #26282d; --sidebar-navy: #26282d; --navy: #1d1f23; --hero: linear-gradient(135deg, #17181a 0%, #26282d 55%, #34373d 100%); --round-navy: #2e3136; --band-a: #17181a; --band-b: #26282d; --band-c: #3a3d44; --cap-a: #26282d; --cap-b: #3a3d44; --digits: #000000; --color-blue-600: #33363c; --color-blue-700: #26282d; }
+html:not(.dark)[data-scheme-light="graphite-white"] .rp-sidebar { --sidebar-navy: #1d1f23; }

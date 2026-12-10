@@ -288,6 +288,18 @@ Done, Clock In/Out, RP Assist).
 
 ---
 
+**Color schemes and accents (Trae, 2026-12-10).** Navy and gold are NOT RP's brand colors (they came from the PrestigeSite
+look; the RP logo is black and silver, the RP Intelligence logo navy, gray and green), so they are choices now. The **Colors**
+button beside the light / dark switch (side menu, phone More sheet, mail window; components/ui/color-picker.tsx) lets each
+person pick an accent (gold, silver, steel blue, safety orange), a dark scheme (Navy = standard, Graphite with blue boxes,
+Graphite with gray boxes, Carbon, Slate Steel) and a light scheme (Standard, Daylight = white menu, Warm Sand, Harbor Blue,
+Graphite & White). Kept on the device like light / dark (localStorage rp-scheme-light / rp-scheme-dark / rp-accent), put on
+<html> as data-scheme-light / data-scheme-dark / data-accent by `themeScript` before the first paint. List: lib/color-schemes.ts;
+colors: the "COLOR SCHEMES AND ACCENTS" block at the foot of app/globals.css. RULES FOR NEW UI: never type a gold or navy hex
+in a screen. Use `var(--acc)` (bright accent), `var(--acc-icon)`, `var(--acc-ink)` (words on an accent button), `text-gold`,
+`border-amber-brand`, `var(--sidebar-navy)`, `var(--heading)`, `var(--hero)`; big numbers use `.rp-stat-value` (white in the
+dark schemes through `--digits`). Printed PDFs and the status colors do not follow the scheme.
+
 **Icons (Trae, 2026-11-27).** The menu, page-title chips (`TitleIcon`) and navy icon squares (`rp-icon-navy`, `rp-band-icon`)
 use Solar Bold Duotone from `components/icons/solar.tsx`, which exports them under the Lucide names (import `HardHat` from
 there instead of `lucide-react`). Colors are "two ambers": #f6c453 with the second tone (`.rp-i2`) #a8740f, set in
