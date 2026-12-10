@@ -9,7 +9,7 @@
 
 import { canEditFieldSurveys, surveyOwnOnly } from '@/lib/field-surveys'
 import { canReadConstruction } from '@/lib/construction'
-import { type TestRow, type ItemRow, type TestState, detectState, isMd, testTitle, stateInfo } from '@/lib/containment-test'
+import { type TestRow, type ItemRow, type TestState, detectState, isMd, testTitle, stateInfo, RPS_TEST_EQUIPMENT, RPS_EQUIPMENT_PRECISION } from '@/lib/containment-test'
 import { resolveJobSites } from '@/lib/containment-test-sites'
 import { siteFacility } from '@/lib/facility-id'
 import {
@@ -125,10 +125,10 @@ async function loadBase(ctx: AssistantCtx, input: Record<string, unknown>, teste
   Object.assign(t, { job_id: job?.id ?? null, site_id: siteId, site_number: siteNumber, facility_name: prior?.facility_name ?? facilityName, address, city, zip })
   if (prior) for (const f of ['facility_id', 'county', 'owner_name', 'owner_address', 'owner_city', 'owner_state', 'owner_zip', 'owner_phone', 'facility_contact', 'contact_phone'] as const) t[f] = prior[f]
   // No facility ID from an earlier test: the site's own state facility ID, else the state's registry by address (nothing is written here).
-  if (!t.facility_id || !t.county || !t.contact_phone) {
+  if (!t.facility_id || !t.county || !t.contact_phone || !t.facility_contact) {
     const st = detectState({ state: siteState, address: [address, city, siteState, zip].filter(Boolean).join(', '), zip })
     const f = await siteFacility(a, ctx.companyId, { id: siteId, address, city, zip, state: st })
-    t.facility_id = t.facility_id || f.facility_id; t.county = t.county || f.county; t.contact_phone = t.contact_phone || f.phone
+    t.facility_id = t.facility_id || f.facility_id; t.county = t.county || f.county; t.contact_phone = t.contact_phone || f.phone; t.facility_contact = t.facility_contact || f.contact
   }
 
   // Tester: the person asking unless they name someone else; cert # and equipment from that tester's earlier tests.
@@ -196,8 +196,8 @@ function fillTesterHistory(b: Base) {
   const same = b.earlier.filter(e => isMd(e.state) === md)
   const first = (k: Exclude<keyof Earlier, 'state' | 'created_at'>, rows: Earlier[]) => rows.find(r => r[k])?.[k] ?? null
   if (md) { t.tester_cert = first('tester_cert', same); t.tester_cert_type = first('tester_cert_type', same) ?? 'mde_tech' }
-  t.test_equipment = first('test_equipment', same) ?? first('test_equipment', b.earlier)
-  t.equipment_precision = first('equipment_precision', same) ?? first('equipment_precision', b.earlier)
+  t.test_equipment = first('test_equipment', same) ?? first('test_equipment', b.earlier) ?? (md ? null : RPS_TEST_EQUIPMENT)
+  t.equipment_precision = first('equipment_precision', same) ?? first('equipment_precision', b.earlier) ?? (md ? null : RPS_EQUIPMENT_PRECISION)
 }
 
 const INPUT_PROPS = {

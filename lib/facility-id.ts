@@ -109,26 +109,28 @@ export async function lookupStateFacility(site: SiteAddress): Promise<Facility |
  * Facility ID and county for a new test: the site's own (con_sites), else a live registry lookup by address.
  * `save` keeps a looked-up ID on the site so the next test has it without asking again.
  */
-export async function siteFacility(admin: Admin, companyId: string, site: SiteAddress, opts: { save?: boolean } = {}): Promise<{ facility_id: string | null; county: string | null; phone: string | null }> {
-  let county: string | null = null, phone: string | null = null
+export async function siteFacility(admin: Admin, companyId: string, site: SiteAddress, opts: { save?: boolean } = {}): Promise<{ facility_id: string | null; county: string | null; phone: string | null; contact: string | null }> {
+  let county: string | null = null, phone: string | null = null, contact: string | null = null
   if (site.id) {
-    const { data } = await admin.from('con_sites').select('state_facility_id, county, phone').eq('id', site.id).eq('company_id', companyId).maybeSingle()
-    const row = data as { state_facility_id: string | null; county: string | null; phone?: string | null } | null
+    const { data } = await admin.from('con_sites').select('state_facility_id, county, phone, facility_contact').eq('id', site.id).eq('company_id', companyId).maybeSingle()
+    const row = data as { state_facility_id: string | null; county: string | null; phone?: string | null; facility_contact?: string | null } | null
     county = row?.county ?? null
     phone = row?.phone ?? null
-    if (row?.state_facility_id) return { facility_id: row.state_facility_id, county, phone }
+    contact = row?.facility_contact ?? null
+    if (row?.state_facility_id) return { facility_id: row.state_facility_id, county, phone, contact }
   }
   const f = await lookupStateFacility(site).catch(() => null)
-  if (!f) return { facility_id: null, county, phone }
+  if (!f) return { facility_id: null, county, phone, contact }
   if (opts.save && site.id) {
     await admin.from('con_sites').update({ state_facility_id: f.id, ...(county ? {} : { county: f.county }) }).eq('id', site.id).eq('company_id', companyId).is('state_facility_id', null)
   }
-  return { facility_id: f.id, county: county ?? f.county, phone }
+  return { facility_id: f.id, county: county ?? f.county, phone, contact }
 }
 
-/** A facility ID / store phone typed on a report goes onto the site only where the site had none. Never overwrites. */
-export async function rememberSiteFacility(admin: Admin, companyId: string, siteId: string | null, facilityId: string | null, phone: string | null = null): Promise<void> {
+/** A facility ID / store phone / facility contact typed on a report goes onto the site only where the site had none. Never overwrites. */
+export async function rememberSiteFacility(admin: Admin, companyId: string, siteId: string | null, facilityId: string | null, phone: string | null = null, contact: string | null = null): Promise<void> {
   if (!siteId) return
+  if (contact) await admin.from('con_sites').update({ facility_contact: contact }).eq('id', siteId).eq('company_id', companyId).is('facility_contact', null)
   if (facilityId) await admin.from('con_sites').update({ state_facility_id: facilityId }).eq('id', siteId).eq('company_id', companyId).is('state_facility_id', null)
   if (phone) await admin.from('con_sites').update({ phone }).eq('id', siteId).eq('company_id', companyId).is('phone', null)
 }

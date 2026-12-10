@@ -55,7 +55,8 @@ describe('hydro test rules', () => {
     expect(mdNeed).not.toMatch(/Facility contact|sensors/)
     const va = hydroQuestions(testRow({ state: 'VA', facility_id: null, facility_contact: null, test_equipment: null }), [{ ...blankItem('udc', 'VA', 1), label: '1/2' }])
     const vaNeed = va.needed.join(' | ')
-    expect(vaNeed).toMatch(/State facility ID #/); expect(vaNeed).toMatch(/Facility contact/); expect(vaNeed).toMatch(/Test equipment used/)
+    expect(vaNeed).toMatch(/State facility ID #/); expect(vaNeed).toMatch(/Test equipment used/)
+    expect(va.needed).not.toContain('Facility contact')   // Trae, 12/10/26: may stay blank for customers with no contact on file
     expect(vaNeed).toMatch(/UDC 1\/2: material \(fiberglass or poly\), liquid and debris removed\?/)
     expect(vaNeed).toMatch(/sensors put back and working/)
     expect(vaNeed).not.toMatch(/UST owner/)
