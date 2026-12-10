@@ -208,6 +208,46 @@ export async function reopenSurvey(id: string): Promise<void> {
   touch(id)
 }
 
+/**
+ * Duplicate: a new draft with the same site, tech, sumps, entries and photos, for a revised version or a starting point
+ * on a similar site (Trae 12/10/26). The original is left exactly as it was. Photos are copied in storage, so deleting
+ * a photo (or the whole survey) on one side never breaks the other. Lands on the copy.
+ */
+export async function duplicateSurvey(id: string): Promise<void> {
+  const { admin, p } = await me(id)
+  const { data: src } = await admin.from('con_surveys').select('*').eq('id', id).eq('company_id', p.company_id).maybeSingle()
+  if (!src) throw new Error('survey not found')
+  const { data: copy, error } = await admin.from('con_surveys').insert({
+    company_id: p.company_id, job_id: src.job_id, survey_type: src.survey_type, site_number: src.site_number, site_name: src.site_name, address: src.address,
+    survey_date: src.survey_date, tech_name: src.tech_name, tech_phone: src.tech_phone, tech_email: src.tech_email, notes: src.notes, status: 'draft', created_by: p.id,
+  }).select('id').single()
+  if (error || !copy) throw new Error(error?.message ?? 'could not copy survey')
+  const [{ data: sumps }, { data: photos }] = await Promise.all([
+    admin.from('con_survey_sumps').select('*').eq('survey_id', id).eq('company_id', p.company_id).order('sort_order'),
+    admin.from('con_survey_photos').select('*').eq('survey_id', id).eq('company_id', p.company_id).order('sort_order'),
+  ])
+  const sumpMap = new Map<string, string>()
+  for (const s of sumps ?? []) {
+    const { id: oldId, created_at: _c, updated_at: _u, survey_id: _s, ...rest } = s
+    void _c; void _u; void _s
+    const { data: ns, error: sErr } = await admin.from('con_survey_sumps').insert({ ...rest, survey_id: copy.id }).select('id').single()
+    if (sErr || !ns) throw new Error(sErr?.message ?? 'could not copy sump')
+    sumpMap.set(oldId, ns.id)
+  }
+  const list = photos ?? []
+  for (let i = 0; i < list.length; i += 6) {
+    await Promise.all(list.slice(i, i + 6).map(async ph => {
+      const tail = (ph.storage_path as string).split('/').pop() ?? 'photo.jpg'
+      const path = `${p.company_id}/surveys/${copy.id}/${tail}`
+      const { error: cpErr } = await admin.storage.from(BUCKET).copy(ph.storage_path, path)
+      if (cpErr) return   // a photo whose file is gone is left out of the copy
+      await admin.from('con_survey_photos').insert({ company_id: p.company_id, survey_id: copy.id, sump_id: ph.sump_id ? sumpMap.get(ph.sump_id) ?? null : null, storage_path: path, file_name: ph.file_name, caption: ph.caption, entry_ref: ph.entry_ref, sort_order: ph.sort_order, taken_at: ph.taken_at })
+    }))
+  }
+  touch(copy.id)
+  redirect(`/construction/surveys/${copy.id}`)
+}
+
 export async function deleteSurvey(id: string): Promise<void> {
   const { admin, p } = await me(id)
   const { data: photos } = await admin.from('con_survey_photos').select('storage_path').eq('survey_id', id).eq('company_id', p.company_id)

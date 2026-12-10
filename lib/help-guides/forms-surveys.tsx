@@ -55,6 +55,7 @@ export const guide: WrittenGuide = {
       <>For photos, pick the entry under <b>For entry</b> (or leave <b>whole sump</b>), type a <b>Caption</b>, then press <b>Camera</b> or <b>Roll</b>. The pictures upload as soon as you pick them.</>,
       <>For the next sump, use <b>Add another sump</b> at the bottom: pick the type and number, then press <b>+ Sump</b>.</>,
       <>When every sump is saved, press <b>Finish survey → PDF</b>. Before that, <b>Preview PDF</b> at the top shows how it will print. After, <b>Open PDF</b> shows it and <b>Reopen</b> lets you change it.</>,
+      <>Need a second version, or a head start on a similar site? Press <b>Duplicate</b> at the top of the survey. It makes a new draft with the same site, sumps, entries and photos that you can change, and leaves the original alone.</>,
     ], note: <>Finishing builds the ICON PDF with the photos and files it on the job. The office sends it to ICON: you do not email it yourself.</> },
 
     { id: 'tests', title: 'Hydrostatic and spill bucket tests: start one', steps: [
