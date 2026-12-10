@@ -120,6 +120,7 @@ export async function saveSite(id: string | null, _state: ActionState, formData:
     // Only from a form that has the boxes, so another form never blanks them.
     ...(formData.has('state_facility_id') ? { state_facility_id: str(formData.get('state_facility_id'))?.replace(/^(VA|MD|WV)[-\s]*/i, '') ?? null } : {}),
     ...(formData.has('county') ? { county: str(formData.get('county')) } : {}),
+    ...(formData.has('phone') ? { phone: str(formData.get('phone')) } : {}),
   }
 
   if (id) {

@@ -2,13 +2,13 @@
 
 import { useState, useTransition } from 'react'
 import { Trash2, Check } from 'lucide-react'
-import { type ItemRow, type TestState, type ItemKind, ITEM_KINDS, METHODS, isBucket, itemTitle, fillRule, thresholdFor, computeChange } from '@/lib/containment-test'
+import { type ItemRow, type TestState, type ItemKind, ITEM_KINDS, METHODS, isBucket, itemTitle, fillRule, thresholdFor, computeChange, parseMilitary } from '@/lib/containment-test'
 
 const inp = 'w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-card disabled:bg-gray-50'
 const lbl = 'block text-xs font-medium text-gray-600 mb-1'
 const chip = (on: boolean, tone: 'blue' | 'green' | 'red' = 'blue') => `px-3 py-2 rounded-lg border text-sm font-medium ${on ? (tone === 'green' ? 'bg-emerald-600 text-white border-emerald-600' : tone === 'red' ? 'bg-red-600 text-white border-red-600' : 'bg-primary text-primary-foreground border-primary') : 'bg-card text-gray-700 border-gray-300'}`
 
-type Props = { item: ItemRow; state: TestState; locked: boolean; saveAction: (fd: FormData) => Promise<void>; deleteAction: () => Promise<void> }
+type Props = { item: ItemRow; state: TestState; locked: boolean; missing?: string[]; saveAction: (fd: FormData) => Promise<void>; deleteAction: () => Promise<void> }
 
 /** Tap-choice row that posts its value through a hidden input. */
 function Choice({ name, value, set, opts, locked, tone }: { name: string; value: string; set: (v: string) => void; opts: { value: string; label: string; tone?: 'green' | 'red' }[]; locked: boolean; tone?: boolean }) {
@@ -24,7 +24,7 @@ const YES_NO_NA = [...YES_NO, { value: 'na', label: 'N/A' }]
 const b2s = (v: boolean | null) => (v === true ? 'yes' : v === false ? 'no' : '')
 
 /** One spill bucket or sump: the rows the state's form asks for, as taps and short text boxes. Saves as one form. */
-export function ContainmentItemCard({ item, state, locked, saveAction, deleteAction }: Props) {
+export function ContainmentItemCard({ item, state, locked, missing = [], saveAction, deleteAction }: Props) {
   const [kind, setKind] = useState<ItemKind>(item.kind)
   const [label, setLabel] = useState(item.label ?? '')
   const [method, setMethod] = useState(item.method ?? 'hydrostatic')
@@ -47,7 +47,9 @@ export function ContainmentItemCard({ item, state, locked, saveAction, deleteAct
   const kinfo = ITEM_KINDS.find(k => k.value === kind)
   const d = <T,>(fn: (v: T) => void) => (v: T) => { fn(v); setDirty(true); setSaved(false) }
   const autoChange = computeChange(startReading, endReading)
-  const nowTime = () => new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+  // RP uses military time only (Trae, 12/10/26): "Now" fills 13:05, and whatever is typed is shown back as HH:MM.
+  const nowTime = () => new Date().toLocaleTimeString('en-GB', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  const toMilitary = (el: HTMLInputElement) => { const t = parseMilitary(el.value); if (t !== undefined && t !== el.value) { el.value = t ?? ''; setDirty(true) } }
 
   return (
     <div className={`rounded-2xl border bg-card shadow-sm overflow-hidden ${result === 'fail' ? 'border-red-300' : result === 'pass' ? 'border-emerald-300' : 'border-gray-200'}`}>
@@ -95,9 +97,9 @@ export function ContainmentItemCard({ item, state, locked, saveAction, deleteAct
         <div className="rounded-xl border border-gray-200 p-3 space-y-3">
           <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Readings {method === 'vacuum' ? '(" WC)' : method === 'pressure' ? '(psi)' : '(inches)'}</div>
           <div className="grid grid-cols-2 gap-3">
-            <div><label className={lbl}>Start time</label><div className="flex gap-1"><input name="start_time" defaultValue={item.start_time ?? ''} disabled={locked} onChange={() => setDirty(true)} placeholder="10:00 AM" className={inp} id={`st-${item.id}`} />{!locked && <button type="button" onClick={() => { const el = document.getElementById(`st-${item.id}`) as HTMLInputElement; el.value = nowTime(); setDirty(true) }} className="px-2 rounded-lg border border-gray-300 text-xs">Now</button>}</div></div>
+            <div><label className={lbl}>Start time (military)</label><div className="flex gap-1"><input name="start_time" defaultValue={item.start_time ?? ''} disabled={locked} onChange={() => setDirty(true)} onBlur={e => toMilitary(e.currentTarget)} inputMode="numeric" placeholder="13:00" className={inp} id={`st-${item.id}`} />{!locked && <button type="button" onClick={() => { const el = document.getElementById(`st-${item.id}`) as HTMLInputElement; el.value = nowTime(); setDirty(true) }} className="px-2 rounded-lg border border-gray-300 text-xs">Now</button>}</div></div>
             <div><label className={lbl}>Start reading</label><input name="start_reading" value={startReading} disabled={locked} onChange={e => d(setStartReading)(e.target.value)} placeholder={method === 'vacuum' ? '30" WC' : '22"'} className={inp} /></div>
-            <div><label className={lbl}>End time</label><div className="flex gap-1"><input name="end_time" defaultValue={item.end_time ?? ''} disabled={locked} onChange={() => setDirty(true)} placeholder="11:00 AM" className={inp} id={`et-${item.id}`} />{!locked && <button type="button" onClick={() => { const el = document.getElementById(`et-${item.id}`) as HTMLInputElement; el.value = nowTime(); setDirty(true) }} className="px-2 rounded-lg border border-gray-300 text-xs">Now</button>}</div></div>
+            <div><label className={lbl}>End time (military)</label><div className="flex gap-1"><input name="end_time" defaultValue={item.end_time ?? ''} disabled={locked} onChange={() => setDirty(true)} onBlur={e => toMilitary(e.currentTarget)} inputMode="numeric" placeholder="14:00" className={inp} id={`et-${item.id}`} />{!locked && <button type="button" onClick={() => { const el = document.getElementById(`et-${item.id}`) as HTMLInputElement; el.value = nowTime(); setDirty(true) }} className="px-2 rounded-lg border border-gray-300 text-xs">Now</button>}</div></div>
             <div><label className={lbl}>End reading</label><input name="end_reading" value={endReading} disabled={locked} onChange={e => d(setEndReading)(e.target.value)} placeholder={method === 'vacuum' ? '30" WC' : '22"'} className={inp} /></div>
             <div><label className={lbl}>Change {autoChange && !change ? <span className="text-gray-400">(auto: {autoChange})</span> : null}</label><input name="level_change" value={change} disabled={locked} onChange={e => d(setChange)(e.target.value)} placeholder={autoChange ?? '0'} className={inp} /></div>
             <input type="hidden" name="threshold" value={threshold} />
@@ -107,11 +109,14 @@ export function ContainmentItemCard({ item, state, locked, saveAction, deleteAct
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div><label className={lbl}>Test result</label><Choice name="result" value={result} set={d(setResult)} opts={[{ value: 'pass', label: 'PASS', tone: 'green' }, { value: 'fail', label: 'FAIL', tone: 'red' }]} locked={locked} tone /></div>
           {state !== 'MD' && <div><label className={lbl}>Sensors put back and working after the test?</label><Choice name="sensor_restored" value={sensorRestored} set={d(setSensorRestored)} opts={YES_NO_NA} locked={locked} /></div>}
-          {state === 'MD' && result === 'fail' && <div><label className={lbl}>Reported to MDE (date / time)</label><input name="failure_reported_at" defaultValue={item.failure_reported_at ?? ''} disabled={locked} onChange={() => setDirty(true)} placeholder="11/10/26 2:15 PM" className={inp} /></div>}
+          {state === 'MD' && result === 'fail' && <div><label className={lbl}>Reported to MDE (date / time)</label><input name="failure_reported_at" defaultValue={item.failure_reported_at ?? ''} disabled={locked} onChange={() => setDirty(true)} placeholder="11/10/26 14:15" className={inp} /></div>}
         </div>
         {state === 'MD' && result === 'fail' && <p className="text-xs font-semibold text-red-700">MDE must be told about a failed hydrostatic or vacuum test right away, within 2 hours.</p>}
         <div><label className={lbl}>Notes for the comments box (repairs made, follow-up)</label><textarea name="notes" rows={2} defaultValue={item.notes ?? ''} disabled={locked} onChange={() => setDirty(true)} className={inp} /></div>
 
+        {!locked && missing.length > 0 && (
+          <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2"><span className="font-semibold">Needed before Finish:</span> {missing.join(' · ')}. Save after filling them in.</p>
+        )}
         {!locked && (
           <div className="flex items-center gap-3">
             <button disabled={pending} className={`rounded-lg px-4 py-2 text-sm font-semibold ${dirty ? 'bg-emerald-600 text-white' : 'bg-gray-100 text-gray-700'}`}>{pending ? 'Saving…' : `Save ${itemTitle({ kind, label, kind_other: item.kind_other })}`}</button>

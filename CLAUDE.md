@@ -605,6 +605,28 @@ hydro_test_lookup reads only); a facility ID typed on a test is kept on a site t
 site edit form has "State facility ID #" and "County". The lookup never takes a match in another town (same street names
 repeat across a state). Test: tests/facility-id.test.ts.
 
+HYDRO FORM: EVERY BOX REQUIRED, MILITARY TIME, STORE PHONE (Trae, 12/10/26: "I want the questions on the hydro test form to be
+required so nothing gets missed" — Chevy used RP Assist on SU-597 and UDC 7/8 went out with its sensor question blank; "RP
+uses military time only"; "its not putting the sites phone number").
+- Finish (`missingForFinish` in lib/containment-test.ts) now needs EVERY box the state's form prints: `missingForHeader` (MD:
+  facility ID, owner name / address / city / state / zip / phone, weather, temperature, tester, MDIC cert; RPS form: facility
+  ID, contact, contact phone, tester, method (+ Other), test equipment, precision, reason (+ Other)) and `missingForItem` per
+  bucket / sump (RPS form: material, debris removed, visual, depth, penetration height (sumps), wait; MD: product (not UDCs),
+  single / double wall, when a failure was reported; both: the readings, times, level change, pass / fail; RPS form sumps:
+  sensors put back yes / no / N/A). A text box that truly does not apply takes N/A. The test page opens the header box while
+  any of it is missing and each item card lists its own gaps ("Needed before Finish"). New sumps start with the sensor answer
+  BLANK (it used to be pre-ticked yes on the page). RP Assist's "needed" is the same list; `form_asks` is only the date check.
+- Times: `parseMilitary` (1:05 PM / 1305 / 930 -> 13:05 / 09:30; "1:00" with no AM / PM = 01:00; anything else is refused,
+  never guessed) runs in `saveTestItem` and RP Assist's `cleanItems`; the card's Now button fills 24-hour Eastern time and a
+  typed time is turned to HH:MM when the box is left; both PDFs print through `printTime`; Finish refuses a time that is not
+  HH:MM. RP Assist's clock (prompt.ts `pageNote`) is 24-hour and its rules say military time only, everywhere.
+- Store phone: `con_sites.phone` (migration con_sites_phone.sql, APPLIED 2026-12-10; 426 of 815 sites loaded from
+  ~/rps-contacts/ref/sei.json, Trae's site contact cards and con_directory_sites; Sunoco / Horizon lists added nothing new).
+  `siteFacility` returns it; a new test (page or RP Assist) puts it in Facility contact phone when the last test there had
+  none. Site edit form has a "Store phone" box. A facility ID or phone typed on a test goes onto the site (where it had none)
+  ONLY when the person can write Construction (`canWriteConstruction`); a tech's typing stays on the report. A look-up by an
+  address the tech typed (not the site's own) is never saved on the site. Tests: tests/containment-test.test.ts.
+
 ---
 
 ## PHOTO-FIRST RECEIPTS (added 2026-11-11)

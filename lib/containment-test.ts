@@ -136,16 +136,81 @@ export function itemTitle(i: Pick<ItemRow, 'kind' | 'label' | 'kind_other'>): st
 export const testTitle = (t: Pick<TestRow, 'site_number' | 'facility_name'>) => [t.site_number, t.facility_name].filter(Boolean).join(' · ') || 'Containment test'
 export const overallResult = (items: Pick<ItemRow, 'result'>[]): 'pass' | 'fail' | 'incomplete' => items.some(i => i.result === 'fail') ? 'fail' : items.length && items.every(i => i.result === 'pass') ? 'pass' : 'incomplete'
 
-/** Rows that still block "Finish": the minimum each state's form needs filled in. */
-export function missingForFinish(t: TestRow, items: ItemRow[]): string[] {
+/**
+ * RP writes every time in military (24-hour) time (Trae, 12/10/26). Reads what a tech or RP Assist typed and gives it
+ * back as HH:MM: "13:00", "1300", "930" -> "09:30", "1:05 PM" -> "13:05", "12 am" -> "00:00", "13" -> "13:00".
+ * A plain "1:00" with no AM / PM is read as military (01:00). Empty gives null; anything it cannot read gives undefined.
+ */
+export function parseMilitary(v: string | null | undefined): string | null | undefined {
+  const s = (v ?? '').trim().toLowerCase().replace(/\s*(hrs?|hours)\.?$/, '').replace(/\s+/g, ' ')
+  if (!s) return null
+  const m = s.match(/^(\d{1,2})(?:[:.h](\d{2}))?\s*(a|p)?\.?\s*(?:m\.?)?$/) ?? s.match(/^(\d{1,2})(\d{2})\s*(a|p)?\.?\s*(?:m\.?)?$/)
+  if (!m) return undefined
+  let h = Number(m[1]); const min = Number(m[2] ?? 0), ap = m[3]
+  if (min > 59) return undefined
+  if (ap) { if (h < 1 || h > 12) return undefined; h = (h % 12) + (ap === 'p' ? 12 : 0) }
+  else if (h > 23) return undefined
+  return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`
+}
+export const isMilitary = (v: string | null | undefined) => !!v && /^([01]\d|2[0-3]):[0-5]\d$/.test(v.trim())
+/** A time as it prints on a report: military when it can be read, else exactly as typed. */
+export const printTime = (v: string | null | undefined) => parseMilitary(v) ?? v ?? ''
+/** Any "2:15 PM" inside a longer note ("11/10/26 2:15 PM") written as military ("11/10/26 14:15"). */
+export const militaryInText = (v: string | null) => v ? v.replace(/\b(\d{1,2}):(\d{2})\s*([ap])\.?\s*m\b\.?/gi, (all, h, m, ap) => parseMilitary(`${h}:${m} ${ap}m`) ?? all) : v
+/** Item fields that hold a time of day. */
+export const TIME_FIELDS = ['start_time', 'end_time', 'ist_start_time', 'ist_end_time'] as const
+
+const blank = (v: unknown) => v === null || v === undefined || (typeof v === 'string' && !v.trim())
+
+/**
+ * Every box a bucket or sump fills on its state's form that is still blank (Trae, 12/10/26: "I want the questions on the
+ * hydro test form to be required so nothing gets missed" — a UDC went out with its sensor question blank). A text box that
+ * truly does not apply can say N/A. Times must be military.
+ */
+export function missingForItem(state: TestState, i: Pick<ItemRow, 'kind' | 'label' | 'kind_other' | 'product' | 'construction' | 'material' | 'debris_removed' | 'visual' | 'depth' | 'penetration_height' | 'wait_minutes' | 'start_reading' | 'start_time' | 'end_reading' | 'end_time' | 'level_change' | 'result' | 'sensor_restored' | 'failure_reported_at'>): string[] {
+  const sump = !isBucket(i.kind)
+  const md = state === 'MD'
+  const need: [unknown, string][] = [
+    [i.kind === 'other' ? i.kind_other || i.label : i.label, i.kind === 'udc' ? 'dispenser #' : i.kind === 'other' ? 'what the sump is' : sump ? 'sump ID / product' : 'tank / product'],
+    ...(md
+      ? [...(i.kind === 'udc' ? [] : [[i.product, 'product'] as [unknown, string]]), [i.construction, 'single or double wall'] as [unknown, string]]
+      : [[i.material, 'material (fiberglass or poly)'], [i.debris_removed, 'liquid and debris removed?'], [i.visual, 'visual inspection'], [i.depth, 'depth'],
+         ...(sump ? [[i.penetration_height, 'height to the top penetration'] as [unknown, string]] : []), [i.wait_minutes, 'wait time before the test']] as [unknown, string][]),
+    [i.start_reading, 'starting level'], [i.start_time, 'start time'], [i.end_reading, 'ending level'], [i.end_time, 'end time'],
+    [i.level_change, 'level change'], [i.result, 'pass or fail'],
+    ...(!md && sump ? [[i.sensor_restored, 'sensors put back and working (yes / no / N/A)'] as [unknown, string]] : []),
+    ...(md && i.result === 'fail' ? [[i.failure_reported_at, 'when the failure was reported to MDE'] as [unknown, string]] : []),
+  ]
+  const out = need.filter(([v]) => blank(v)).map(([, l]) => l)
+  if (!blank(i.start_time) && !isMilitary(i.start_time)) out.push('start time in military time (like 13:00)')
+  if (!blank(i.end_time) && !isMilitary(i.end_time)) out.push('end time in military time (like 14:00)')
+  return out
+}
+
+/** The report's own boxes (facility, owner, tester) that are still blank on the state's form. */
+export function missingForHeader(t: TestRow): string[] {
   const out: string[] = []
   if (!t.site_number && !t.facility_name) out.push('Site # or facility name')
   if (!t.address) out.push('Site address')
-  if (!t.tester_name) out.push('Tester name')
-  if (t.state === 'MD' && !t.tester_cert) out.push('MDE certification # (MDIC-…)')
+  if (!t.test_date) out.push('Test date')
+  const head: [unknown, string][] = t.state === 'MD'
+    ? [[t.facility_id, 'MDE facility ID #'], [t.owner_name, 'UST owner name'], [t.owner_address, 'UST owner address'], [t.owner_city, 'UST owner city'],
+       [t.owner_state, 'UST owner state'], [t.owner_zip, 'UST owner zip'], [t.owner_phone, 'UST owner phone'], [t.weather, 'Weather'], [t.temperature, 'Temperature'],
+       [t.tester_name, 'Tester name'], [t.tester_cert, 'MDE certification # (MDIC-…)']]
+    : [[t.facility_id, 'State facility ID #'], [t.facility_contact, 'Facility contact'], [t.contact_phone, 'Facility contact phone'],
+       [t.tester_name, 'Tester name'], [t.method_by, 'Test method developed by'], ...(t.method_by === 'other' ? [[t.method_other, 'Other test method (say what)'] as [unknown, string]] : []),
+       [t.test_equipment, 'Test equipment used'], [t.equipment_precision, 'Equipment precision'],
+       [t.reason, 'Reason for the test'], ...(t.reason === 'other' ? [[t.reason_other, 'Other reason for the test (say what)'] as [unknown, string]] : [])]
+  for (const [v, label] of head) if (blank(v)) out.push(label)
+  return out
+}
+
+/** Everything that still blocks "Finish": every box the state's form prints, the signature, and at least one bucket or sump. */
+export function missingForFinish(t: TestRow, items: ItemRow[]): string[] {
+  const out = missingForHeader(t)
   if (!t.signature) out.push('Tester signature')
   if (!items.length) out.push('At least one bucket or sump')
-  items.forEach(i => { if (!i.result) out.push(`${itemTitle(i)}: pass or fail`) })
+  items.forEach(i => { const gaps = missingForItem(t.state, i); if (gaps.length) out.push(`${itemTitle(i)}: ${gaps.join(', ')}`) })
   return out
 }
 

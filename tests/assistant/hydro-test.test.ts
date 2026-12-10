@@ -36,7 +36,10 @@ describe('hydro test rules', () => {
       const t = testRow({ state })
       const q = hydroQuestions(t, items)
       expect(q.needed).toEqual(missingForFinish(t, asRows(items)).filter(m => m !== 'Tester signature'))
-      expect(q.needed).toContain('UDC 1/2: pass or fail')
+      const udc = q.needed.find(m => m.startsWith('UDC 1/2: '))
+      expect(udc).toMatch(/starting level, start time, ending level, end time, level change, pass or fail/)
+      if (state === 'MD') expect(udc).not.toMatch(/sensors/)
+      else expect(udc).toMatch(/sensors put back and working \(yes \/ no \/ N\/A\)$/)
       expect(q.needed).not.toContain('Tester signature')
       expect(q.on_the_page.join(' ')).toMatch(/signed on the test page, never by RP Assist/)
     }
@@ -44,19 +47,34 @@ describe('hydro test rules', () => {
     expect(hydroQuestions(testRow({ state: 'VA' }), []).needed).not.toContain('MDE certification # (MDIC-…)')
   })
 
-  it('asks for the boxes each form prints', () => {
-    const md = hydroQuestions(testRow({ state: 'MD' }), [{ ...blankItem('stp', 'MD', 1), label: 'RUL' }]).form_asks.join(' | ')
-    expect(md).toMatch(/MDE facility ID #/); expect(md).toMatch(/UST owner name/); expect(md).toMatch(/Weather/)
-    expect(md).toMatch(/STP RUL: product, single or double wall, starting level/)
-    expect(md).not.toMatch(/Facility contact/)
-    const va = hydroQuestions(testRow({ state: 'VA' }), [{ ...blankItem('udc', 'VA', 1), label: '1/2' }]).form_asks.join(' | ')
-    expect(va).toMatch(/State facility ID #/); expect(va).toMatch(/Facility contact/); expect(va).toMatch(/Test equipment used/)
-    expect(va).toMatch(/UDC 1\/2: material \(fiberglass or poly\), liquid and debris removed\?/)
-    expect(va).toMatch(/sensor put back and working/)
-    expect(va).not.toMatch(/UST owner/)
-    // The date is asked about until the person gave it.
-    expect(hydroQuestions(testRow(), []).form_asks[0]).toMatch(/^Test date/)
-    expect(hydroQuestions(testRow(), [], { dateGiven: true }).form_asks.join(' ')).not.toMatch(/Test date/)
+  it('every box each form prints is needed now, and form_asks only checks the date (Trae, 12/10/26)', () => {
+    const md = hydroQuestions(testRow({ state: 'MD', facility_id: null, owner_name: null, weather: null }), [{ ...blankItem('stp', 'MD', 1), label: 'RUL' }])
+    const mdNeed = md.needed.join(' | ')
+    expect(mdNeed).toMatch(/MDE facility ID #/); expect(mdNeed).toMatch(/UST owner name/); expect(mdNeed).toMatch(/Weather/)
+    expect(mdNeed).toMatch(/STP RUL: product, single or double wall, starting level/)
+    expect(mdNeed).not.toMatch(/Facility contact|sensors/)
+    const va = hydroQuestions(testRow({ state: 'VA', facility_id: null, facility_contact: null, test_equipment: null }), [{ ...blankItem('udc', 'VA', 1), label: '1/2' }])
+    const vaNeed = va.needed.join(' | ')
+    expect(vaNeed).toMatch(/State facility ID #/); expect(vaNeed).toMatch(/Facility contact/); expect(vaNeed).toMatch(/Test equipment used/)
+    expect(vaNeed).toMatch(/UDC 1\/2: material \(fiberglass or poly\), liquid and debris removed\?/)
+    expect(vaNeed).toMatch(/sensors put back and working/)
+    expect(vaNeed).not.toMatch(/UST owner/)
+    // A spill bucket has no sensor or penetration question.
+    const bucket = hydroQuestions(testRow({ state: 'VA' }), [{ ...blankItem('spill_bucket', 'VA', 1), label: 'RUL' }]).needed.join(' | ')
+    expect(bucket).not.toMatch(/sensors|penetration/)
+    // The date is asked about until the person gave it; nothing else is left in form_asks.
+    expect(va.form_asks).toEqual([expect.stringMatching(/^Test date/)])
+    expect(hydroQuestions(testRow(), [], { dateGiven: true }).form_asks).toEqual([])
+  })
+
+  it('times are military: "1:05 PM" is saved as 13:05, and something that is not a time is sent back', () => {
+    const { items, errors } = cleanItems([
+      { kind: 'udc', label: '7/8', start_time: '1:05 PM', end_time: '1405' },
+      { kind: 'udc', label: '5/6', start_time: 'after lunch' },
+    ])
+    expect(items[0]).toMatchObject({ start_time: '13:05', end_time: '14:05' })
+    expect(items[1].start_time).toBeUndefined()
+    expect(errors).toEqual([expect.stringMatching(/item 2 \(5\/6\): start_time "after lunch" is not a time\. Use military time, like 13:00/)])
   })
 
   it('checks what the model sends: a bad date or choice is an error, never a guess', () => {
@@ -197,7 +215,9 @@ describe('hydro_test_lookup', () => {
     expect(r.job).toEqual({ job_id: '11111111-1111-1111-1111-111111111111', site: '32311', brand: '7-Eleven' })   // a tech sees what the test page shows them
     expect(r.known_items.map((k: { kind: string; label: string }) => `${k.kind}:${k.label}`)).toEqual(['udc:1/2', 'stp:RUL'])
     expect(JSON.stringify(r.known_items)).not.toMatch(/"9\\"|pass/)   // no old readings or results
-    expect(r.needed).toEqual(['At least one bucket or sump'])
+    // Everything the form prints is needed: the owner's address was never on file, so it is asked for.
+    expect(r.needed).toEqual(expect.arrayContaining(['UST owner address', 'At least one bucket or sump']))
+    expect(r.needed).not.toContain('MDE facility ID #')
     expect(r.can_save).toBe(true)
     // Nothing from the other company.
     expect(JSON.stringify(r)).not.toMatch(/LEAK|OTHER COMPANY|OTHER-CO-JOB|Other Co/)
@@ -258,7 +278,9 @@ describe('save_hydro_test', () => {
     const p = json(r)
     expect(p.items).toHaveLength(2)
     expect(p.items[0]).toMatchObject({ item: 'UDC 1/2', material: 'fiberglass', level_change: '0"', result: 'pass' })
-    expect(p.still_needed_for_finish).toEqual([])
+    // Required boxes not given yet: the owner's address and the bucket's times. The UDC's "9:00" is read as military 09:00.
+    expect(p.still_needed_for_finish).toEqual(['UST owner address', 'UST owner city', 'UST owner state', 'UST owner zip', 'RUL spill bucket: start time, end time'])
+    expect(p.items[0]).toMatchObject({ start_time: '09:00', end_time: '10:00' })
     expect(db.t('con_containment_tests')).toHaveLength(4)
     expect(db.t('con_containment_test_items')).toHaveLength(3)
     expect(ctx.cards).toEqual([])

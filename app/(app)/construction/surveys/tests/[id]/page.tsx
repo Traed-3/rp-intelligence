@@ -4,7 +4,7 @@ import { KeepForm } from '@/components/keep-form'
 import { notFound } from 'next/navigation'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { requireFieldSurveys } from '@/lib/construction-guard'
-import { type TestRow, type ItemRow, testTitle, stateInfo, overallResult, missingForFinish, ITEM_KINDS, FORMS, METHOD_BY, REASONS, CERT_TYPES, DEFAULT_SEND_TO } from '@/lib/containment-test'
+import { type TestRow, type ItemRow, testTitle, stateInfo, overallResult, missingForFinish, missingForHeader, missingForItem, ITEM_KINDS, FORMS, METHOD_BY, REASONS, CERT_TYPES, DEFAULT_SEND_TO } from '@/lib/containment-test'
 import { ContainmentItemCard } from '@/components/construction/containment-item-card'
 import { ContainmentJobFields } from '@/components/construction/containment-job-fields'
 import { resolveJobSites, fullAddress } from '@/lib/containment-test-sites'
@@ -42,6 +42,7 @@ export default async function ContainmentTestPage({ params }: { params: Promise<
   const info = stateInfo(t.state)
   const result = overallResult(items)
   const missing = missingForFinish(t, items)
+  const headerMissing = missingForHeader(t)
   return (
     <div className="p-4 sm:p-6 max-w-4xl mx-auto overflow-x-hidden space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -58,8 +59,9 @@ export default async function ContainmentTestPage({ params }: { params: Promise<
         </div>
       </div>
 
-      <details className="rp-card" open={!locked && (!t.facility_id || (t.state === 'MD' && !t.tester_cert))}>
+      <details className="rp-card" open={!locked && headerMissing.length > 0}>
         <summary className="px-4 py-3 text-sm font-semibold text-gray-800 cursor-pointer">Facility, owner and tester</summary>
+        {!locked && headerMissing.length > 0 && <p className="mx-4 mb-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2"><span className="font-semibold">Needed before Finish:</span> {headerMissing.join(' · ')}. Every box on the form is needed; type N/A only when one truly does not apply.</p>}
         <KeepForm action={saveTestHeader.bind(null, id)} className="p-4 pt-0 grid grid-cols-2 sm:grid-cols-3 gap-2">
           <div><label className={lbl}>Form (from the site&apos;s state{t.state !== 'XX' ? `: ${t.state}` : ''})</label><select name="state" defaultValue={t.state === 'MD' ? 'MD' : 'OTHER'} disabled={locked} className={inp}>{FORMS.map(s => <option key={s.value} value={s.value}>{s.label} — {s.agency} form</option>)}</select></div>
           <ContainmentJobFields split jobs={jobOptions} brands={brands} locked={locked} inp={inp} jobLabel="Job (fills site, facility and address)" emptyLabel="— none —"
@@ -68,7 +70,7 @@ export default async function ContainmentTestPage({ params }: { params: Promise<
           </ContainmentJobFields>
           <HF t={t} locked={locked} name="test_date" label="Test date" type="date" />
           {t.state === 'MD' && <><HF t={t} locked={locked} name="weather" label="Weather" ph="Overcast" /><HF t={t} locked={locked} name="temperature" label="Temperature" ph="63 F" /></>}
-          {t.state !== 'MD' && <><HF t={t} locked={locked} name="facility_contact" label="Facility contact" /><HF t={t} locked={locked} name="contact_phone" label="Contact phone" /></>}
+          {t.state !== 'MD' && <><HF t={t} locked={locked} name="facility_contact" label="Facility contact" /><HF t={t} locked={locked} name="contact_phone" label="Contact phone (the store's)" /></>}
           {t.state === 'MD' && <>
             <div className="col-span-2 sm:col-span-3 pt-2 text-xs font-semibold uppercase tracking-wide text-gray-500">UST owner</div>
             <HF t={t} locked={locked} name="owner_name" label="Owner name" />
@@ -91,7 +93,7 @@ export default async function ContainmentTestPage({ params }: { params: Promise<
       </details>
 
       {items.map(it => (
-        <ContainmentItemCard key={it.id} item={it} state={t.state} locked={locked}
+        <ContainmentItemCard key={it.id} item={it} state={t.state} locked={locked} missing={missingForItem(t.state, it)}
           saveAction={saveTestItem.bind(null, id, it.id)} deleteAction={deleteTestItem.bind(null, id, it.id)} />
       ))}
 

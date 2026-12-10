@@ -73,21 +73,21 @@ describe('siteFacility / rememberSiteFacility', () => {
     const db = new FakeDb()
     db.tables.con_sites = [
       { id: 's1', company_id: 'c1', site_number: 'SU-12080', state_facility_id: null, county: null },
-      { id: 's2', company_id: 'c1', site_number: '40055', state_facility_id: '3024153', county: 'Fairfax' },
+      { id: 's2', company_id: 'c1', site_number: '40055', state_facility_id: '3024153', county: 'Fairfax', phone: '(703) 435-9104' },
       { id: 'x1', company_id: 'c2', site_number: 'SU-12080', state_facility_id: 'OTHER-CO', county: null },
     ]
     return { db, admin: db.client as unknown as ReturnType<typeof createAdminClient> }
   }
   it('uses the site\'s own ID without asking the registry', async () => {
     const { admin } = setup(); const f = vi.fn(); vi.stubGlobal('fetch', f)
-    expect(await siteFacility(admin, 'c1', { id: 's2', address: '2990 Centreville Rd', city: 'Herndon', state: 'VA' })).toEqual({ facility_id: '3024153', county: 'Fairfax' })
+    expect(await siteFacility(admin, 'c1', { id: 's2', address: '2990 Centreville Rd', city: 'Herndon', state: 'VA' })).toEqual({ facility_id: '3024153', county: 'Fairfax', phone: '(703) 435-9104' })
     expect(f).not.toHaveBeenCalled()
   })
   it('looks it up and keeps it on the site only when asked to save', async () => {
     const { db, admin } = setup()
     vi.stubGlobal('fetch', async () => reply([{ TANK_FAC_ID: '3015686', TANK_FAC_NAME: 'x', REGISTERED_ADDRESS1: '12080 Glade Dr', REGISTERED_CITY: 'Reston', REGISTERED_ZIP_CODE: '20191', COUNTY: 'Fairfax', NUMBER_ACTIVE_UST: 3 }]))
     const site = { id: 's1', address: '12080 Glade Dr', city: 'Reston', state: 'VA' }
-    expect(await siteFacility(admin, 'c1', site)).toEqual({ facility_id: '3015686', county: 'Fairfax' })
+    expect(await siteFacility(admin, 'c1', site)).toEqual({ facility_id: '3015686', county: 'Fairfax', phone: null })
     expect(db.tables.con_sites[0].state_facility_id).toBeNull()
     await siteFacility(admin, 'c1', site, { save: true })
     expect(db.tables.con_sites[0]).toMatchObject({ state_facility_id: '3015686', county: 'Fairfax' })
@@ -96,7 +96,7 @@ describe('siteFacility / rememberSiteFacility', () => {
   it('a registry that does not answer leaves the box blank', async () => {
     const { admin } = setup()
     vi.stubGlobal('fetch', async () => { throw new Error('timeout') })
-    expect(await siteFacility(admin, 'c1', { id: 's1', address: '12080 Glade Dr', city: 'Reston', state: 'VA' })).toEqual({ facility_id: null, county: null })
+    expect(await siteFacility(admin, 'c1', { id: 's1', address: '12080 Glade Dr', city: 'Reston', state: 'VA' })).toEqual({ facility_id: null, county: null, phone: null })
   })
   it('a typed ID sticks to a site that has none, and never replaces one it has', async () => {
     const { db, admin } = setup()
@@ -104,5 +104,12 @@ describe('siteFacility / rememberSiteFacility', () => {
     await rememberSiteFacility(admin, 'c1', 's2', 'TYPO')
     expect(db.tables.con_sites[0].state_facility_id).toBe('3015686')
     expect(db.tables.con_sites[1].state_facility_id).toBe('3024153')
+  })
+  it('a store phone typed on a report sticks the same way: only where the site had none', async () => {
+    const { db, admin } = setup()
+    await rememberSiteFacility(admin, 'c1', 's1', null, '(703) 471-7022')
+    await rememberSiteFacility(admin, 'c1', 's2', null, '(555) 555-5555')
+    expect(db.tables.con_sites[0]).toMatchObject({ phone: '(703) 471-7022', state_facility_id: null })
+    expect(db.tables.con_sites[1].phone).toBe('(703) 435-9104')
   })
 })

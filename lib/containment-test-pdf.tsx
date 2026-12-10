@@ -7,7 +7,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { ReactNode } from 'react'
 import { Document, Page, Text, View, Image, StyleSheet, renderToBuffer } from '@react-pdf/renderer'
-import { type TestRow, type ItemRow, isBucket, itemTitle, RPS_COMPANY } from '@/lib/containment-test'
+import { type TestRow, type ItemRow, isBucket, itemTitle, RPS_COMPANY, printTime } from '@/lib/containment-test'
 import { RPS_HYDRO_LOGO } from '@/lib/rps-hydro-logo'
 import { renderMdePdf } from '@/lib/mde-form-pdf'
 
@@ -91,9 +91,9 @@ function HydroPage({ t, items, page, pages }: { t: TestRow; items: ItemRow[]; pa
     { label: 'Height from sump bottom to top of highest sump penetration or seam:', minH: 22, render: i => <HV>{i?.penetration_height}</HV> },
     { label: 'Wait time between applying Pressure, vacuum, water and starting test', minH: 22, render: i => <HV>{i?.wait_minutes ? `${i.wait_minutes} minutes` : ''}</HV> },
     { label: 'Starting Water Level:', render: i => <HV>{i?.start_reading}</HV> },
-    { label: 'Test start time:', render: i => <HV>{i?.start_time}</HV> },
+    { label: 'Test start time:', render: i => <HV>{i ? printTime(i.start_time) : ''}</HV> },
     { label: 'Ending Water Level:', render: i => <HV>{i?.end_reading}</HV> },
-    { label: 'Test End Time:', render: i => <HV>{i?.end_time}</HV> },
+    { label: 'Test End Time:', render: i => <HV>{i ? printTime(i.end_time) : ''}</HV> },
     { label: 'Water Level Change:', render: i => <HV>{i?.level_change}</HV> },
   ]
   const tail: typeof rows = [

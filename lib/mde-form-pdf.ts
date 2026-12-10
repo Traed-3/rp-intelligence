@@ -6,7 +6,7 @@
  * more gets another copy of the 2-page form.
  */
 import { PDFDocument, PDFName, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib'
-import { type TestRow, type ItemRow, type ItemKind, itemTitle, RPS_COMPANY } from '@/lib/containment-test'
+import { type TestRow, type ItemRow, type ItemKind, itemTitle, printTime, RPS_COMPANY } from '@/lib/containment-test'
 import { MDE_FORM_BLANK_B64 } from '@/lib/mde-form-blank'
 
 const INK = rgb(0.04, 0.18, 0.54)
@@ -95,9 +95,9 @@ async function fillCopy(t: TestRow, items: ItemRow[], comments: string): Promise
     if (it.construction === 'sw') tick(pg, BOX_X[c], row.sw)
     if (it.construction === 'dw') tick(pg, BOX_X[c], row.dw)
     put(pg, font, it.start_reading, cell(row.startLevel), { center: true })
-    put(pg, font, it.start_time, cell(row.startTime), { center: true })
+    put(pg, font, printTime(it.start_time), cell(row.startTime), { center: true })
     put(pg, font, it.end_reading, cell(row.endLevel), { center: true })
-    put(pg, font, it.end_time, cell(row.endTime), { center: true })
+    put(pg, font, printTime(it.end_time), cell(row.endTime), { center: true })
     put(pg, font, it.level_change, cell(row.change), { center: true })
     if (it.result === 'pass') tick(pg, PASS_X[c], row.pf)
     if (it.result === 'fail') tick(pg, FAIL_X[c], row.pf)
