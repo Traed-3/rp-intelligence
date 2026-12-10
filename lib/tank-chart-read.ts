@@ -4,6 +4,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { type ChartPoint, cleanPoints } from '@/lib/tank-charts'
 import { noteOutOfCredit } from '@/lib/anthropic-credit'
+import { logClaudeUsage } from '@/lib/ai-usage'
 
 const MODEL = process.env.TANK_CHART_MODEL ?? 'claude-opus-5-5'
 const FALLBACK_MODEL = 'claude-opus-4-8'
@@ -104,7 +105,7 @@ export class ChartReadError extends Error {
   constructor(message: string, readonly outOfCredit = false) { super(message) }
 }
 
-export async function readTankChart(file: Buffer, name: string): Promise<ChartRead[]> {
+export async function readTankChart(file: Buffer, name: string, meta?: { companyId?: string | null; ref?: string | null }): Promise<ChartRead[]> {
   if (!process.env.ANTHROPIC_API_KEY) throw new ChartReadError('Chart reading is not set up here (ANTHROPIC_API_KEY missing). Fill in the gallons and diameter by hand.')
   let block: Anthropic.Beta.BetaContentBlockParam
   if (file.subarray(0, 5).toString() === '%PDF-') {
@@ -139,6 +140,7 @@ export async function readTankChart(file: Buffer, name: string): Promise<ChartRe
     if (e instanceof Anthropic.APIError) throw new ChartReadError(`The chart reader had a problem (${e.status ?? 'network'}). Try again.`)
     throw e
   }
+  await logClaudeUsage({ feature: 'tank_chart', model: msg.model, usage: msg.usage, companyId: meta?.companyId, ref: meta?.ref })
   if (msg.stop_reason === 'refusal') throw new ChartReadError('The reader would not read this file. Fill in the chart by hand.')
   if (msg.stop_reason === 'max_tokens') throw new ChartReadError('This file has more chart than can be read in one go. Split it into one tank size per file and upload those.')
   const text = msg.content.flatMap(b => b.type === 'text' ? [b.text] : []).join('')

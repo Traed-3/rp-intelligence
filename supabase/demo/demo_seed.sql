@@ -763,6 +763,22 @@ begin
     ('Shop', null::uuid, '7:00', array[]::text[], array['NONE'], array[]::text[], 'Details in the morning', 'Clean and restock the trucks.', false, 1, null::timestamptz)
   ) as v(site, job, t, crew, equip, tools, ins, goals, remind, ord, sent);
 
+  -- AI usage (Settings -> AI usage): a month of made-up Claude calls so the page has something to show.
+  insert into ai_usage (company_id, created_at, feature, model, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd, user_id)
+  select c, now() - (g.n || ' hours')::interval - (random() * interval '50 minutes'), f.feature, f.model,
+    (f.inp * (0.6 + random() * 0.8))::int, (f.outp * (0.6 + random() * 0.8))::int, f.cr, 0,
+    round(((f.inp * f.pin + f.outp * f.pout + f.cr * f.pin * 0.1) / 1000000.0)::numeric, 6),
+    case when f.feature = 'rp_assist' then demo end
+  from generate_series(1, 30 * 24, 1) as g(n)
+  cross join (values
+    ('service_ticket', 'claude-sonnet-5', 9000, 1400, 3200, 2.0, 10.0, 3),
+    ('billing_doc',    'claude-sonnet-5', 6000,  900, 3000, 2.0, 10.0, 8),
+    ('rp_assist',      'claude-opus-5-5', 14000, 700, 9000, 4.0, 20.0, 6),
+    ('receipt_scan',   'claude-sonnet-5', 2500,  300, 1200, 2.0, 10.0, 12),
+    ('tank_chart',     'claude-opus-5-5', 30000, 9000, 0,   4.0, 20.0, 48)
+  ) as f(feature, model, inp, outp, cr, pin, pout, every)
+  where g.n % f.every = 0;
+
   return 'demo data reset at ' || now();
 end;
 $$;

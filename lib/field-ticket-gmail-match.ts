@@ -22,6 +22,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { listMessages, getMessage, getAttachment, listAttachments, header, extractText } from '@/lib/billing-gmail-client'
 import { fileFieldTicketDraft, type FieldTicketDraftInput } from '@/lib/field-ticket-backfill'
 import { isOutOfCredit, noteOutOfCredit } from '@/lib/anthropic-credit'
+import { logClaudeUsage } from '@/lib/ai-usage'
 
 const EXTRACT_MODEL = process.env.BILLING_EXTRACT_MODEL ?? 'claude-sonnet-5'
 const FALLBACK_MODEL = 'claude-sonnet-4-6'
@@ -234,6 +235,7 @@ async function ocrTicket(bytes: Buffer, mimeType: string, subject: string): Prom
     if (isOutOfCredit(e)) await noteOutOfCredit('field ticket reader')
     return null
   }
+  await logClaudeUsage({ feature: 'field_ticket', model: response.model, usage: response.usage })
   const tool = response.content.find(b => b.type === 'tool_use') as Anthropic.ToolUseBlock | undefined
   return (tool?.input as TicketOcr) ?? null
 }

@@ -10,6 +10,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { type PlanElement, type PlanShape, type ShapeType, type SurveyData, BOARD, newShape, planInventory, tanksInPad } from '@/lib/site-survey'
 import { CREDIT_USER_MESSAGE, isOutOfCredit, noteOutOfCredit } from '@/lib/anthropic-credit'
+import { logClaudeUsage } from '@/lib/ai-usage'
 
 export const AERIAL_SPANS = [60, 90, 130, 180]   // meters of ground across the picture
 export const AERIAL_PX = 1024
@@ -121,6 +122,7 @@ export async function scanAerial(jpeg: Buffer, spanM: number, data: SurveyData |
     if (isOutOfCredit(e)) { await noteOutOfCredit('site picture scan'); throw new Error(CREDIT_USER_MESSAGE) }
     throw e
   }
+  await logClaudeUsage({ feature: 'site_aerial', model: res.model, usage: res.usage })
   const block = res.content.find(b => b.type === 'tool_use') as Anthropic.ToolUseBlock | undefined
   const input = (block?.input ?? {}) as { found?: Found[]; note?: string }
   return buildFromScan(Array.isArray(input.found) ? input.found : [], String(input.note ?? ''), data)
