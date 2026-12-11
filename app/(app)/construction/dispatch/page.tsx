@@ -7,7 +7,8 @@ import { SectionCard } from '@/components/ui/section-card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { buttonVariants } from '@/components/ui/button'
 import { AddPerson, DayActions, DispatchCard, NewDispatch, type CardData, type Choice } from '@/components/construction/dispatch-card'
-import { DISPATCH_ALSO_PROFILE_IDS, DISPATCH_CC_ROLES, DISPATCH_COPY_TO, DISPATCH_PEOPLE_ROLES, addressLine, everyone, fmtDispatchDay, isCurrent, siteKey, type Dispatch, type DispatchPerson } from '@/lib/crew-dispatch'
+import { DISPATCH_ALSO_PROFILE_IDS, DISPATCH_CC_ROLES, DISPATCH_COPY_TO, DISPATCH_PEOPLE_ROLES, TRUCK_LOG_MAILBOXES, addressLine, everyone, fmtDispatchDay, isCurrent, siteKey, truckLogVisits, visitText, type Dispatch, type DispatchPerson, type TruckLogLine } from '@/lib/crew-dispatch'
+import { crewName, loadRoster } from '@/lib/crew-board'
 import { loadSiteAddresses } from '@/lib/crew-dispatch-send'
 import { addDays, iso, parseISO } from '@/lib/date'
 import { nyDay } from '@/lib/time-clock'
@@ -31,7 +32,7 @@ export default async function CrewDispatchPage({ searchParams }: { searchParams:
   const date = sp.date && DATE_RE.test(sp.date) ? sp.date : today
   const tomorrow = nextWorkDay(today)
 
-  const [{ data: rows }, { data: lastDay }, { data: profiles }, { data: options }, { data: jobs }, { data: scheduled }, { data: office }] = await Promise.all([
+  const [{ data: rows }, { data: lastDay }, { data: profiles }, { data: options }, { data: jobs }, { data: scheduled }, { data: office }, { data: boardRows }, { data: logBoxes }, roster] = await Promise.all([
     admin.from('con_dispatches').select('*').eq('company_id', company_id).eq('dispatch_date', date).order('sort_order').order('created_at'),
     admin.from('con_dispatches').select('dispatch_date').eq('company_id', company_id).lt('dispatch_date', date).order('dispatch_date', { ascending: false }).limit(1),
     admin.from('profiles').select('id, full_name, email, role').eq('company_id', company_id).eq('is_active', true).or(`role.in.(${DISPATCH_PEOPLE_ROLES.join(',')}),id.in.(${DISPATCH_ALSO_PROFILE_IDS.join(',')})`),
@@ -39,6 +40,9 @@ export default async function CrewDispatchPage({ searchParams }: { searchParams:
     admin.from('con_jobs').select('site_number').eq('company_id', company_id).neq('stage', 'complete').order('site_number'),
     admin.from('con_schedule_entries').select('id, site_number, task_description, crew, entry_type').eq('company_id', company_id).eq('schedule_date', date),
     admin.from('profiles').select('id, full_name, email, role').eq('company_id', company_id).eq('is_active', true).in('role', [...DISPATCH_CC_ROLES]).order('full_name'),
+    admin.from('con_crew_assignments').select('site_key, crew').eq('company_id', company_id).eq('work_date', date),
+    admin.from('rpmail_mailboxes').select('id').eq('company_id', company_id).in('address', [...TRUCK_LOG_MAILBOXES]),
+    loadRoster(admin, company_id),
   ])
   // CC list (Trae, 12/8/26): the office and the managers. The Construction Department mailbox already gets the day's email.
   const ccPeople: Choice[] = (office ?? []).filter(p => p.full_name && p.email && p.email.toLowerCase() !== DISPATCH_COPY_TO)
@@ -89,6 +93,16 @@ export default async function CrewDispatchPage({ searchParams }: { searchParams:
 
   // What the master schedule shows for the day, and whether a crew card covers it.
   const covered = new Set(dispatches.map(d => siteKey(d.site_number)))
+  // A crew set on the Crew Board covers the site too, and so does a construction person's truck log (Trae, 12/11/26:
+  // Drew delivered to 28960 and this still said "no crew yet").
+  const boardCrew = new Map((boardRows ?? []).filter(a => (a.crew ?? []).length).map(a => [a.site_key as string, (a.crew as string[]).map(i => crewName(roster, i))]))
+  const boxIds = (logBoxes ?? []).map(b => b.id as string)
+  const from = iso(addDays(parseISO(date), -1)), to = iso(addDays(parseISO(date), 2))
+  const { data: logLines } = boxIds.length
+    ? await admin.from('rpmail_messages').select('date, from_addr, site, subject, snippet').in('mailbox_id', boxIds).not('site', 'is', null).gte('date', from).lt('date', to).limit(2000)
+    : { data: [] }
+  const nameByEmail = new Map((profiles ?? []).filter(p => p.email && p.full_name).map(p => [(p.email as string).toLowerCase(), p.full_name as string]))
+  const visits = truckLogVisits((logLines ?? []) as TruckLogLine[], date, nameByEmail)
   const onSchedule = (scheduled ?? []).filter(e => e.entry_type !== 'time_off' && e.site_number)
   const timeOff = (scheduled ?? []).filter(e => e.entry_type === 'time_off')
 
@@ -148,15 +162,23 @@ export default async function CrewDispatchPage({ searchParams }: { searchParams:
           <SectionCard title="On the schedule" hint="From the master schedule for this day" action={<Link href={`/construction/schedule?view=week&date=${date}`} className="font-medium text-brand hover:underline">Schedule</Link>}>
             {onSchedule.length === 0 ? <p className="text-sm text-muted-foreground">Nothing on the schedule this day.</p> : (
               <ul className="space-y-2">
-                {onSchedule.map(e => (
-                  <li key={e.id} className="text-sm">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-foreground">{e.site_number}</span>
-                      <span className={covered.has(siteKey(e.site_number)) ? 'text-xs text-success' : 'text-xs text-warning'}>{covered.has(siteKey(e.site_number)) ? 'has a crew' : 'no crew yet'}</span>
-                    </div>
-                    <p className="text-xs text-muted-foreground">{[e.task_description, (e.crew ?? []).length ? `Crew: ${(e.crew ?? []).join(', ')}` : ''].filter(Boolean).join(' · ')}</p>
-                  </li>
-                ))}
+                {onSchedule.map(e => {
+                  const k = siteKey(e.site_number)
+                  const board = boardCrew.get(k)
+                  const seen = visits.get(k) ?? []
+                  const status = covered.has(k) || board ? 'has a crew' : seen.some(v => v.arrived) ? 'on the truck log' : seen.length ? 'on the way' : 'no crew yet'
+                  return (
+                    <li key={e.id} className="text-sm">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-foreground">{e.site_number}</span>
+                        <span className={status === 'no crew yet' ? 'text-xs text-warning' : 'text-xs text-success'}>{status}</span>
+                      </div>
+                      <p className="text-xs text-muted-foreground">{[e.task_description, (e.crew ?? []).length ? `Crew: ${(e.crew ?? []).join(', ')}` : ''].filter(Boolean).join(' · ')}</p>
+                      {board && !covered.has(k) && <p className="text-xs text-muted-foreground">Crew Board: {board.join(', ')}</p>}
+                      {seen.length > 0 && <p className="text-xs text-muted-foreground">Truck log: {seen.map(visitText).join('; ')}</p>}
+                    </li>
+                  )
+                })}
               </ul>
             )}
           </SectionCard>
