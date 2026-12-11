@@ -48,7 +48,7 @@ export function PlateShortcuts({ items }: { items: ShortcutTarget[] }) {
 /** A Dashboard square for a shortcut, drawn like the department squares, so it moves around with them. */
 export function ShortcutCard({ item, look, className }: { item: ShortcutTarget; look: CardStyle; className?: string }) {
   return (
-    <div className={cn('group relative h-full', className)}>
+    <div className={cn('group relative', className)}>
       <DepartmentCard cardKey="shortcut" look={look} href={item.href} title={item.label} icon={item.icon} figures={[]} note="Shortcut" />
       <ShortcutRemove place="dashboard" href={item.href} label={item.label} className="absolute bottom-3 right-3 size-6" />
     </div>
