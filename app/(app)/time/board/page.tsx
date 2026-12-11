@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { StatusPill } from '@/components/ui/status-pill'
 import { buttonVariants } from '@/components/ui/button'
 import { AutoRefresh } from '@/components/time/auto-refresh'
+import { ClockSyncNow } from '@/components/time/clock-sync-now'
 import { addDaysTo, hoursSince, hoursText, canSeeClockBoard, isTimeManager, nyDateLabel, nyDay, nyRange, nyTime } from '@/lib/time-clock'
 import { baseOf, buildBoard, doingOf, homeOf, isMoving, type BoardEntry } from '@/lib/clock-board'
 
@@ -63,7 +64,10 @@ export default async function ClockBoardPage() {
         title="On the Clock"
         description={`Who is clocked in right now, where they are, and the last thing they logged. ${nyDateLabel(now)}, as of ${nyTime(now)}; refreshes every minute.`}
         crumbs={[{ label: 'Time Entries', href: '/time' }, { label: 'On the Clock' }]}
-        actions={isTimeManager(profile.role) ? <Link href="/time/approvals" className={buttonVariants({ variant: 'outline' })}>Fix &amp; Approve</Link> : undefined}
+        actions={<>
+          <ClockSyncNow />
+          {isTimeManager(profile.role) && <Link href="/time/approvals" className={buttonVariants({ variant: 'outline' })}>Fix &amp; Approve</Link>}
+        </>}
       />
 
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
