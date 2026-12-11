@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { signedWorkOrderDocUrl } from '@/lib/svc-gmail-sync'
 import { WorkOrderDocReviewForm } from '@/components/svc/work-order-doc-review-form'
+import { canWriteServiceTickets } from '@/lib/service-tickets'
 import { PAGE_KIND_LABEL, type TicketPart, type TicketPage, fmtDay, hoursLabel } from '@/lib/ticket-log'
 
 export default async function WorkOrderDocReviewPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string }> }) {
@@ -12,7 +13,7 @@ export default async function WorkOrderDocReviewPage({ params, searchParams }: {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   const admin = createAdminClient()
-  const { data: profile } = await admin.from('profiles').select('company_id').eq('id', user!.id).single()
+  const { data: profile } = await admin.from('profiles').select('company_id, role').eq('id', user!.id).single()
   const companyId = profile!.company_id
 
   const { data: doc } = await admin
@@ -202,6 +203,8 @@ export default async function WorkOrderDocReviewPage({ params, searchParams }: {
             extractError={doc.extract_error}
             aiDraft={ai ? { transcript: ai.transcript, manager_signature_visible: ai.manager_signature_visible, notes: ai.notes } : null}
             hasWorkOrder={!!wo}
+            hasJob={!!job}
+            canSend={canWriteServiceTickets(profile?.role)}
             existingTickets={existingTickets ?? []}
           />
         </div>
