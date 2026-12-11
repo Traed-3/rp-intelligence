@@ -70,18 +70,24 @@ const SHOP = /(?:^|[\s@])(?:the\s+)?shop\b/i
 export function placeOf(e: Pick<BoardEntry, 'job_site' | 'store_number' | 'notes' | 'home' | 'base'>): string {
   if (e.home) return e.home
   const d = doingOf(e.notes)
-  if (d && /^(?:@|at|arrived at|now at)\s*(?:the\s+)?shop\b/i.test(d.text)) return 'Shop'
+  if (d && new RegExp(ARRIVE.source + '(?:the\\s+)?shop\\b', 'i').test(d.text)) return 'Shop'
   if (isMoving(e.notes)) return ROAD                       // "L 10654 to shop": they have left, wherever they are headed
   const site = (e.job_site ?? e.store_number ?? '').trim()
   if (site) return site
-  return d && SHOP.test(d.text) ? 'Shop' : e.base ?? NO_SITE
+  if (d && SHOP.test(d.text)) return 'Shop'
+  if (e.base && d && ARRIVE.test(d.text)) return NO_SITE   // "Arrive Maaco": the shop crew is somewhere else, not at the shop
+  return e.base ?? NO_SITE
 }
+/** An arriving line: "@ ...", "at ...", "now at ...", "arrive(d) (at) ...". */
+const ARRIVE = /^(?:@|at\b|now at\b|arrived?\b(?:\s+at\b)?)\s*/i
 
 /** "On the way" when the newest line is a leaving line ("L shop to 46623", "Leaving 46623 heading to 22095"). */
 export function isMoving(notes: string | null | undefined): boolean {
   const d = doingOf(notes)
-  if (!d || /^(?:@|at\b|now at\b|arrived\b)/i.test(d.text)) return false
-  return /(?:^|\s)(?:(?:L|LT|leaving|left)\s+\S|L(?=\d))/i.test(d.text)
+  if (!d || /^(?:@|at\b|now at\b|arrived?\b)/i.test(d.text)) return false
+  // "L46623 to 22095" is leaving; "L12 tie rod ends" is the shop working on truck L12 (Trae's shop, 12/11/26), so a glued L
+  // needs a "to" after it.
+  return /(?:^|\s)(?:(?:L|LT|leaving|left)\s+\S|L\d\S*\s+to\s)/i.test(d.text)
 }
 
 export type PlaceGroup = { place: string; people: BoardEntry[] }

@@ -112,4 +112,14 @@ describe('the board', () => {
     expect(deptOf(null, 'viewer')).toBe('Office')
     expect(baseOf('mechanic')).toBe('Shop')
   })
+
+  it('reads the shop crew\'s truck numbers and trips out (12/11/26 board)', () => {
+    expect(isMoving(live('L12 tie rod ends (8:31 AM)'))).toBe(false)              // truck L12, not leaving
+    expect(isMoving(live('L46623 to 22095 (8:31 AM)'))).toBe(true)
+    expect(placeOf({ job_site: null, store_number: null, notes: live('L12 tie rod ends (8:31 AM)'), base: 'Shop' })).toBe('Shop')
+    expect(placeOf({ job_site: null, store_number: null, notes: live('Arrive Maaco Ariel (8:08 AM)'), base: 'Shop' })).toBe('No site logged')
+    expect(placeOf({ job_site: null, store_number: null, notes: live('Arrived at shop (9:08 AM)'), base: 'Shop' })).toBe('Shop')
+    expect(placeOf({ job_site: null, store_number: null, notes: live('Arrive shop (9:08 AM)') })).toBe('Shop')
+    expect(placeOf({ job_site: null, store_number: null, notes: live('NN14 cab corners and rocker panels install (7:32 AM)'), base: 'Shop' })).toBe('Shop')
+  })
 })
