@@ -12,7 +12,12 @@ import { TRUCK_PARTS_ROLES } from '@/lib/truck-parts'
  * Used by the sidebar / phone bar (components/app-nav.tsx) and by
  * Settings → Personalize, so the two can never disagree.
  */
-export type NavItem = { key: string; href: string; label: string; short?: string; icon: AppIcon; match?: string[]; construction?: boolean; billing?: boolean; compliance?: boolean; module?: string; gold?: boolean; roles?: readonly string[]; children?: NavItem[]; toggle?: boolean }
+export type NavItem = { key: string; href: string; label: string; short?: string; icon: AppIcon; match?: string[]; construction?: boolean; billing?: boolean; compliance?: boolean; module?: string; gold?: boolean; roles?: readonly string[]; children?: NavItem[]; toggle?: boolean; parts?: NavPart[] }
+/**
+ * Two pages on one menu line, each its own link (Trae, 12/11/26: "make the Crew Board/Dispatch on one line"). `label` is
+ * the word on the line, `title` the page's full name where it stands alone (a shortcut, the phone list).
+ */
+export type NavPart = { href: string; label: string; title?: string }
 
 const item = (i: Omit<NavItem, 'key'>): NavItem => ({ key: i.href, ...i })
 
@@ -65,10 +70,12 @@ const navItems: NavItem[] = [
     item({ href: '/construction/permits', label: 'Permits', icon: FileCheck2, construction: true, module: 'construction' }),
     item({ href: '/construction/vendors', label: 'Vendors', icon: Truck, construction: true, module: 'construction' }),
     item({ href: '/construction/schedule', label: 'Schedule', icon: CalendarCheck, construction: true, module: 'construction' }),
-    // Who goes where each day; takes the place of the Smartsheet dispatcher (Trae, 12/4/26).
-    item({ href: '/construction/dispatch', label: 'Crew Dispatch', short: 'Dispatch', icon: Users, construction: true, module: 'construction' }),
-    // Where everyone is for the day and who they are with (Trae, 12/8/26).
-    item({ href: '/construction/crew', label: 'Crew Board', short: 'Crew', icon: Users, construction: true, module: 'construction' }),
+    // Crew Board (where everyone is for the day and who they are with, Trae 12/8/26) and Crew Dispatch (who goes where each
+    // day, the Smartsheet dispatcher's replacement, 12/4/26) share one line, each half its own link (Trae, 12/11/26).
+    item({ href: '/construction/crew', label: 'Crew Board / Dispatch', short: 'Crew', icon: Users, construction: true, module: 'construction', match: ['/construction/crew', '/construction/dispatch'], parts: [
+      { href: '/construction/crew', label: 'Crew Board' },
+      { href: '/construction/dispatch', label: 'Dispatch', title: 'Crew Dispatch' },
+    ] }),
     item({ href: '/construction/jobs', label: 'Jobs', icon: ClipboardList, construction: true, module: 'construction' }),
     // What was bought and what has come in, per project (Trae, 12/9/26). Construction techs get it too (lib/role-access.ts).
     item({ href: '/construction/received', label: 'Purchased & Received', short: 'Received', icon: Package, construction: true, module: 'construction' }),

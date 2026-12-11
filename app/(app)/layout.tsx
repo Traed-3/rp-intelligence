@@ -11,6 +11,9 @@ import { isSurveyOnly, DEFAULT_NEW_USER_ROLE } from '@/lib/field-surveys'
 import { hasRpmail } from '@/lib/rpmail/has'
 import { loadUiPrefs, textSizeCss, textSizeOf } from '@/lib/ui-prefs'
 import { CreditBanner } from '@/components/credit-banner'
+import { buildNav } from '@/lib/nav-items'
+import { shortcutTargets, shortcutsFor } from '@/lib/shortcuts'
+import { ShortcutBar } from '@/components/shortcuts/shortcut-tiles'
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient()
@@ -52,6 +55,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const prefs = await loadUiPrefs(admin, user.id)   // the person's own menu order / hidden entries / phone tabs
 
   const textCss = textSizeCss(textSizeOf(prefs))   // the person's phone text size (set on the phone home screen)
+  // The Menu bar: the pages the person right-clicked in the menu and put there (lib/shortcuts.ts). Only pages in their own menu.
+  const barShortcuts = surveyOnly || !prefs.shortcuts?.bar?.length ? [] : shortcutsFor(prefs.shortcuts, 'bar',
+    shortcutTargets(buildNav({ role: profile?.role ?? DEFAULT_NEW_USER_ROLE, userId: user.id, blockedModules, complianceGranted, hasRpmail: !!rpmail }).sidebar))
 
   return (
     <div className="flex min-h-screen bg-surface">
@@ -68,6 +74,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
       <main className="rp-main flex-1 min-w-0 pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0 overflow-y-auto overflow-x-hidden">
         <CreditBanner role={profile?.role ?? null} />
+        <ShortcutBar items={barShortcuts} />
         {children}
       </main>
 

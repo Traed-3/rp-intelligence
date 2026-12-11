@@ -6,6 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { allowedDashboardCards, DASHBOARD_CARDS } from '@/lib/nav-items'
 import { hasComplianceGrant } from '@/lib/compliance-guard'
 import { loadUiPrefs } from '@/lib/ui-prefs'
+import { DASH_SHORTCUT, dashShortcutKey } from '@/lib/shortcuts'
 
 const KNOWN = new Set<string>(DASHBOARD_CARDS.map(c => c.key))
 
@@ -29,7 +30,9 @@ export async function saveDashboardOrder(order: string[]): Promise<{ ok: boolean
   ])
   // Only cards this person may have, each once, in the order they dropped them.
   const allowed = new Set<string>(allowedDashboardCards({ role: profile.role, userId: user.id, blockedModules: (blocks ?? []).map(b => b.module), complianceGranted }).map(c => c.key))
-  const moved = [...new Set(order.filter(k => typeof k === 'string' && KNOWN.has(k) && allowed.has(k)))]
+  // Shortcut squares (lib/shortcuts.ts) move with the rest: only ones the person has on their Dashboard.
+  for (const href of prefs.shortcuts?.dashboard ?? []) allowed.add(dashShortcutKey(href))
+  const moved = [...new Set(order.filter(k => typeof k === 'string' && (KNOWN.has(k) || k.startsWith(DASH_SHORTCUT)) && allowed.has(k)))]
   if (!moved.length) return { ok: false }
   const rest = (prefs.dashboard?.order ?? []).filter(k => !moved.includes(k))
 

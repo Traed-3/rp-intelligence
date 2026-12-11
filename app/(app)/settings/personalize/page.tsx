@@ -9,6 +9,9 @@ import { PageHeader } from '@/components/ui/page-header'
 import { hasRpmail } from '@/lib/rpmail/has'
 import { PersonalizeEditor } from './editor'
 import { NavFoldPicker } from './nav-fold'
+import { NavAutoHide } from './nav-autohide'
+import { ShortcutList } from './shortcut-list'
+import { shortcutTargets, shortcutsFor } from '@/lib/shortcuts'
 import { SlidersHorizontal } from '@/components/icons/solar'
 import { TitleIcon } from '@/components/ui/title-icon'
 
@@ -32,6 +35,7 @@ export default async function PersonalizePage() {
   const rpmail = await hasRpmail(admin, user.id)   // RPMail is per user: turned on by the person, or their own linked one
   const who = { role: profile.role, userId: user.id, blockedModules: (blocks ?? []).map(b => b.module), complianceGranted, hasRpmail: !!rpmail }
   const { sidebar, defaultTabs, tabChoices } = buildNav(who)
+  const targets = shortcutTargets(sidebar)
 
   const cards = arrange([...allowedDashboardCards(who)], prefs.dashboard).map(c => ({ key: c.key, label: c.label, desc: c.desc, hidden: c.hidden }))
   const menu = arrange(sidebar, prefs.nav, ['/settings']).map(i => ({ key: i.key, label: i.label, hidden: i.hidden, locked: i.key === '/settings' }))
@@ -49,7 +53,9 @@ export default async function PersonalizePage() {
         crumbs={isAdmin ? [{ label: 'Settings', href: '/settings' }, { label: 'Personalize' }] : undefined}
       />
       <PersonalizeEditor cards={cards} menu={menu} tabChoices={choices} tabs={picked} standardTabs={standard} maxTabs={MAX_TABS} cardStyle={cardStyleOf(prefs)} />
+      <NavAutoHide start={!!prefs.navAutoHide} />
       <NavFoldPicker start={prefs.navFold ?? 0} />
+      <ShortcutList lists={{ bar: shortcutsFor(prefs.shortcuts, 'bar', targets), plate: shortcutsFor(prefs.shortcuts, 'plate', targets), dashboard: shortcutsFor(prefs.shortcuts, 'dashboard', targets) }} />
     </div>
   )
 }

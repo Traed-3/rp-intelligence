@@ -1,4 +1,6 @@
 import Link from 'next/link'
+import { loadShortcuts } from '@/lib/shortcuts-server'
+import { PlateShortcuts } from '@/components/shortcuts/shortcut-tiles'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { buildPlate, dueDelta, type TaskRow } from '@/lib/my-plate'
 import { canAssignPlate } from '@/lib/role-access'
@@ -7,13 +9,18 @@ import { addTask, completeTask, reopenTask, saveNote } from './actions'
 const fmt = (iso: string | null) => iso ? new Date(iso + (iso.length === 10 ? 'T12:00:00Z' : '')).toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' }) : ''
 const inp = 'w-full rounded-md border border-gray-300 bg-card px-2.5 py-2 text-sm text-foreground'
 
-/** Clock In / Clock Out button for the top of My Plate (it is the first screen now, so the clock has to be on it). */
-export async function ClockButton({ profileId }: { profileId: string }) {
-  const { data } = await createAdminClient().from('employee_statuses').select('clock_status').eq('profile_id', profileId).maybeSingle()
+/** Clock In / Clock Out for the top of My Plate (it is the first screen, so the clock has to be on it), with the person's My Plate shortcut squares to its left, square 1 first (Trae, 12/11/26). */
+export async function ClockButton({ profile }: { profile: { id: string; company_id: string; role: string } }) {
+  const admin = createAdminClient()
+  const [{ data }, shortcuts] = await Promise.all([
+    admin.from('employee_statuses').select('clock_status').eq('profile_id', profile.id).maybeSingle(),
+    loadShortcuts(admin, profile, 'plate'),
+  ])
   const clockedIn = data?.clock_status === 'clocked_in'
   return (
-    <div className="mb-3 flex justify-end">
-      <Link href="/shop/clock" title={clockedIn ? 'You are clocked in' : 'You are clocked out'} className={`rp-round-button inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${clockedIn ? 'rp-round-red' : 'rp-round-green'}`}>
+    <div className="mb-3 flex items-center justify-between gap-3">
+      <PlateShortcuts items={shortcuts} />
+      <Link href="/shop/clock" title={clockedIn ? 'You are clocked in' : 'You are clocked out'} className={`rp-round-button ml-auto inline-flex shrink-0 items-center rounded-full px-3 py-1 text-xs font-semibold ${clockedIn ? 'rp-round-red' : 'rp-round-green'}`}>
         {clockedIn ? 'Clock Out' : 'Clock In'}
       </Link>
     </div>
@@ -55,7 +62,7 @@ export async function SimplePlate({ profile }: { profile: { id: string; company_
         </div>
       </header>
 
-      <ClockButton profileId={profile.id} />
+      <ClockButton profile={profile} />
 
       <section className="space-y-2.5 mb-6">
         {open.length === 0 && plate.waiting.length === 0 && <div className="rp-empty"><p>Nothing on your plate right now.</p></div>}
