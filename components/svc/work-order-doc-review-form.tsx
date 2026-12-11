@@ -6,7 +6,7 @@ import { Sparkles, Send, X, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   saveWorkOrderDocumentReview, dismissWorkOrderDocument, reopenWorkOrderDocument,
-  relinkWorkOrderDocument, runDocumentExtraction, createTicketFromDocument,
+  relinkWorkOrderDocument, runDocumentExtraction, createTicketFromDocument, linkDocumentToJob,
   type ActionState,
 } from '@/app/(app)/service/tickets/inbox/actions'
 
@@ -25,6 +25,8 @@ export function WorkOrderDocReviewForm({
   extractError,
   aiDraft,
   hasWorkOrder,
+  hasJob = false,
+  canSend = true,
   existingTickets,
 }: {
   docId: string
@@ -37,6 +39,10 @@ export function WorkOrderDocReviewForm({
   extractError: string | null
   aiDraft: { transcript: string; manager_signature_visible: boolean; notes: string | null } | null
   hasWorkOrder: boolean
+  /** Already tied to a construction job. */
+  hasJob?: boolean
+  /** May turn it into a field ticket for invoicing (the field-ticket writers; office staff fix but do not send). */
+  canSend?: boolean
   existingTickets: ExistingTicket[]
 }) {
   const router = useRouter()
@@ -46,6 +52,9 @@ export function WorkOrderDocReviewForm({
   )
   const [linkState, linkAction, linkPending] = useActionState<ActionState, FormData>(
     (s, fd) => relinkWorkOrderDocument(docId, s, fd), null,
+  )
+  const [jobState, jobAction, jobPending] = useActionState<ActionState, FormData>(
+    async (s, fd) => { const r = await linkDocumentToJob(docId, s, fd); if (!r) router.refresh(); return r }, null,
   )
   const [sendState, sendAction, sendPending] = useActionState<ActionState, FormData>(
     (s, fd) => createTicketFromDocument(docId, s, fd), null,
@@ -121,7 +130,18 @@ export function WorkOrderDocReviewForm({
             </form>
           )}
 
-          <form action={sendAction} className="space-y-2">
+          {!hasWorkOrder && !hasJob && (
+            <form action={jobAction} className="flex items-end gap-2">
+              <div className="flex-1">
+                <label className="block text-xs font-medium text-gray-500 mb-1">Or tie it to a construction job</label>
+                <input name="job" className={inp} placeholder="Job # (33453-26), or site # if the site has one job" />
+                {jobState?.error && <p className="mt-1 text-xs text-red-600">{jobState.error}</p>}
+              </div>
+              <Button type="submit" disabled={jobPending} variant="outline" size="sm">{jobPending ? 'Tying…' : 'Tie to job'}</Button>
+            </form>
+          )}
+
+          {canSend && <form action={sendAction} className="space-y-2">
             {sendState?.error && <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-700">{sendState.error}</div>}
             {existingTickets.length > 0 && (
               <div>
@@ -140,7 +160,7 @@ export function WorkOrderDocReviewForm({
             >
               <Send className="w-4 h-4" />{sendPending ? 'Sending…' : 'Send to Ticket / Invoicing'}
             </Button>
-          </form>
+          </form>}
 
           <button
             type="button"

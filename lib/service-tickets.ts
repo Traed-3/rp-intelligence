@@ -114,3 +114,12 @@ export function buildInvoiceLines(labor: TicketLabor[], parts: TicketPart[], car
  */
 export const SERVICE_TICKET_WRITE_ROLES = ['owner', 'manager', 'shop_manager', 'construction_manager', 'construction_superintendent', 'estimator', 'service_tech']
 export function canWriteServiceTickets(role: string | null | undefined) { return !!role && SERVICE_TICKET_WRITE_ROLES.includes(role) }
+/**
+ * Who may FIX a ticket in the ticket log / review queue: tie it to its call or construction job, type it up, confirm the
+ * signature, dismiss, re-read. The field-ticket writers plus office staff (Trae, 12/11/26: "let her fix", Kelly). Turning
+ * one into a field ticket for invoicing stays with the writers (canWriteServiceTickets).
+ */
+export const TICKET_REVIEW_ROLES: readonly string[] = [...SERVICE_TICKET_WRITE_ROLES, 'office_staff']
+export function canReviewTicketDocs(role: string | null | undefined) { return !!role && TICKET_REVIEW_ROLES.includes(role) }
+/** One spelling of a site for matching a typed site to a job: letters and digits only, upper case ("SU -8001" = "SU8001"). */
+export const siteKeyOf = (s: string | null | undefined) => (s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')

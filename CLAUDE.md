@@ -1478,6 +1478,13 @@ if they were using it and how we can see whos clocked in and what they are doing
   its rptrucklog thread joins the construction one). `SENDER` maps Trae's Work Proton (tdodson) to his login (finance.trae).
   Both live.py (board) and the 7:15 AM hours import use it, so service, shop and office hours load from rptrucklog too.
 
+## OFFICE STAFF FIX TICKETS (Trae, 12/11/26: Kelly, "let her fix")
+`TICKET_REVIEW_ROLES` / `canReviewTicketDocs` in lib/service-tickets.ts = the field-ticket writers + office_staff. They may save
+a ticket's review, tie it to a call ("No work order matched — link one"), tie it to a construction job (`linkDocumentToJob`:
+job number, or a site with only one job; saved job_link_source 'manual' so the hourly linker leaves it), dismiss, reopen and
+re-read, from the ticket page (/service/tickets/inbox/[id], reached from All Tickets -> "Not tied to a call or job"). Sending it
+on as a field ticket for invoicing stays with the writers (the button is hidden for office staff). Test: tests/ticket-review-roles.test.ts.
+
 ## CONSTRUCTION FOR OFFICE STAFF (Trae, 12/11/26: "I want office staff to have access to construction as well")
 `office_staff` is in CON_READ_ROLES and CON_WRITE_ROLES (lib/construction.ts) and in the database functions con_can_read() /
 con_can_write() (migration construction_office_staff.sql, APPLIED 2026-12-11). They get the whole Construction module, Site

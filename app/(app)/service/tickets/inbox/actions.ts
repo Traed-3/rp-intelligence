@@ -4,7 +4,8 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { brandFromWorkOrder, canWriteServiceTickets } from '@/lib/service-tickets'
+import { brandFromWorkOrder, canReviewTicketDocs, canWriteServiceTickets, siteKeyOf } from '@/lib/service-tickets'
+import { safeSearch } from '@/lib/ticket-log'
 import { extractWorkOrderDocument } from '@/lib/svc-work-order-docs-extract'
 
 export type ActionState = { error?: string } | null
@@ -29,7 +30,7 @@ function paths(id?: string) {
  * AI's draft guess. */
 export async function saveWorkOrderDocumentReview(id: string, _state: ActionState, formData: FormData): Promise<ActionState> {
   const p = await me()
-  if (!p || !canWriteServiceTickets(p.role)) return { error: 'You do not have permission to review these.' }
+  if (!p || !canReviewTicketDocs(p.role)) return { error: 'You do not have permission to review these.' }
   const admin = createAdminClient()
 
   const { data: doc } = await admin.from('svc_work_order_documents').select('status, manager_signature_verified').eq('id', id).eq('company_id', p.company_id).single()
@@ -58,7 +59,7 @@ export async function saveWorkOrderDocumentReview(id: string, _state: ActionStat
 
 export async function dismissWorkOrderDocument(id: string): Promise<void> {
   const p = await me()
-  if (!p || !canWriteServiceTickets(p.role)) return
+  if (!p || !canReviewTicketDocs(p.role)) return
   const admin = createAdminClient()
   await admin.from('svc_work_order_documents').update({ status: 'dismissed', reviewed_by: p.id, reviewed_at: new Date().toISOString() }).eq('id', id).eq('company_id', p.company_id)
   paths()
@@ -67,7 +68,7 @@ export async function dismissWorkOrderDocument(id: string): Promise<void> {
 
 export async function reopenWorkOrderDocument(id: string): Promise<void> {
   const p = await me()
-  if (!p || !canWriteServiceTickets(p.role)) return
+  if (!p || !canReviewTicketDocs(p.role)) return
   const admin = createAdminClient()
   await admin.from('svc_work_order_documents').update({ status: 'needs_review' }).eq('id', id).eq('company_id', p.company_id)
   paths(id)
@@ -77,9 +78,9 @@ export async function reopenWorkOrderDocument(id: string): Promise<void> {
  * arrived without a matching WO# (typo, or the tech skipped the WO number). */
 export async function relinkWorkOrderDocument(id: string, _state: ActionState, formData: FormData): Promise<ActionState> {
   const p = await me()
-  if (!p || !canWriteServiceTickets(p.role)) return { error: 'No permission.' }
+  if (!p || !canReviewTicketDocs(p.role)) return { error: 'No permission.' }
   const admin = createAdminClient()
-  const q = (formData.get('site_or_wo') as string | null)?.trim()
+  const q = safeSearch(formData.get('site_or_wo') as string | null)   // no commas / brackets that would break the filter
   if (!q) return { error: 'Type a site number or WO#.' }
   const { data: wo } = await admin.from('svc_work_orders').select('id')
     .eq('company_id', p.company_id).or(`portal_wo_number.ilike.%${q}%,site_number.ilike.%${q}%`)
@@ -90,9 +91,43 @@ export async function relinkWorkOrderDocument(id: string, _state: ActionState, f
   return null
 }
 
+/**
+ * Tie a ticket to a construction job by hand (Trae, 12/11/26: Kelly fixes the tickets "not connected to job"). Takes a job
+ * number (33453-26), or a site number when that site has only one job. Saved with job_link_source 'manual', so the hourly
+ * linker leaves it alone.
+ */
+export async function linkDocumentToJob(id: string, _state: ActionState, formData: FormData): Promise<ActionState> {
+  const p = await me()
+  if (!p || !canReviewTicketDocs(p.role)) return { error: 'No permission.' }
+  const q = safeSearch(formData.get('job') as string | null)
+  if (!q) return { error: 'Type a job number or site number.' }
+  const admin = createAdminClient()
+  const { data: doc } = await admin.from('svc_work_order_documents').select('id').eq('id', id).eq('company_id', p.company_id).maybeSingle()
+  if (!doc) return { error: 'Ticket not found.' }
+
+  const { data: byNumber } = await admin.from('con_jobs').select('id, job_number').eq('company_id', p.company_id).ilike('job_number', q).limit(2)
+  let jobId = byNumber?.length === 1 ? byNumber[0].id : null
+  if (!jobId) {
+    const key = siteKeyOf(q)
+    const digits = key.replace(/^[A-Z]+/, '')
+    const { data: near } = digits.length >= 3
+      ? await admin.from('con_jobs').select('id, job_number, site_number, created_at').eq('company_id', p.company_id).ilike('site_number', `%${digits}%`).order('created_at', { ascending: false }).limit(40)
+      : { data: [] as { id: string; job_number: string | null; site_number: string | null; created_at: string }[] }
+    const atSite = (near ?? []).filter(j => siteKeyOf(j.site_number) === key || siteKeyOf(j.site_number) === digits)
+    if (atSite.length === 1) jobId = atSite[0].id
+    else if (atSite.length > 1) return { error: `That site has ${atSite.length} jobs. Type the job number: ${atSite.slice(0, 6).map(j => j.job_number ?? '?').join(', ')}.` }
+    else return { error: `No job matches "${q}".` }
+  }
+  const { error } = await admin.from('svc_work_order_documents').update({ con_job_id: jobId, job_link_source: 'manual' }).eq('id', id).eq('company_id', p.company_id)
+  if (error) return { error: error.message }
+  paths(id)
+  revalidatePath('/service/tickets/log')
+  return null
+}
+
 export async function runDocumentExtraction(id: string): Promise<void> {
   const p = await me()
-  if (!p || !canWriteServiceTickets(p.role)) return
+  if (!p || !canReviewTicketDocs(p.role)) return
   const admin = createAdminClient()
   await admin.from('svc_work_order_documents').update({ extract_status: 'pending', extract_error: null }).eq('id', id).eq('company_id', p.company_id)
   await extractWorkOrderDocument(id)
