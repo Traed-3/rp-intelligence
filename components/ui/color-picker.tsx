@@ -4,7 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, Palette, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { ACCENTS, ACCENT_KEY, COLOR_ATTRS, DARK_SCHEMES, LIGHT_SCHEMES, SCHEME_DARK_KEY, SCHEME_LIGHT_KEY, type Scheme } from '@/lib/color-schemes'
+import { ACCENTS, ACCENT_KEY, COLOR_ATTRS, COLOR_DEFAULTS, DARK_SCHEMES, LIGHT_SCHEMES, SCHEME_DARK_KEY, SCHEME_LIGHT_KEY, type Scheme } from '@/lib/color-schemes'
 
 const CHANGE = 'rp-colors-change'
 function subscribe(cb: () => void) {
@@ -17,7 +17,7 @@ function read(): string {
   return COLOR_ATTRS.map(c => {
     let v: string | null = null
     try { v = localStorage.getItem(c.store) } catch {}
-    return v && c.keys.includes(v) ? v : c.standard
+    return v && c.keys.includes(v) ? v : c.fallback
   }).join('|')
 }
 function choose(store: string, value: string) {
@@ -51,7 +51,7 @@ function SchemeTile({ s, on, accent, onPick }: { s: Scheme; on: boolean; accent:
 export function ColorPicker({ className }: { className?: string }) {
   const [open, setOpen] = useState(false)
   const value = useSyncExternalStore<string | null>(subscribe, read, () => null)
-  const [light, dark, accent] = (value ?? 'classic|classic|gold').split('|')
+  const [light, dark, accent] = (value ?? COLOR_DEFAULTS).split('|')
   const accentColor = ACCENTS.find(a => a.key === accent)?.color ?? ACCENTS[0].color
 
   useEffect(() => {
