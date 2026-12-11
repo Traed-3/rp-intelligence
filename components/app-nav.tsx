@@ -3,9 +3,9 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
-import { useState } from 'react'
+import { Fragment, useEffect, useRef, useState, useTransition } from 'react'
 import { useAutoFold } from '@/components/use-auto-fold'
-import { ChevronDown, LogOut, Menu, X } from 'lucide-react'
+import { Check, ChevronDown, LogOut, Menu, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
@@ -14,6 +14,8 @@ import { ColorPicker } from '@/components/ui/color-picker'
 import { buildNav, byNavGroup, flatNav, navGroup, type NavItem } from '@/lib/nav-items'
 import { visible, MAX_TABS, type UiPrefs } from '@/lib/ui-prefs'
 import { openMailWindow } from '@/lib/rpmail/window'
+import { SHORTCUT_PLACES, type ShortcutPlace } from '@/lib/shortcuts'
+import { saveShortcut } from '@/app/(app)/settings/personalize/actions'
 
 export default function AppNav({ email, role, userId, blockedModules, complianceGranted, prefs, hasRpmail }: { email: string; role?: string; userId?: string; blockedModules?: string[]; complianceGranted?: boolean; prefs?: UiPrefs; hasRpmail?: boolean }) {
   const pathname = usePathname()
@@ -49,6 +51,81 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
   // you open Construction I want a way to automatically close the menu back up"); never while the pointer is on the menu.
   // Pressing the entry, its arrow or one of its pages starts its time again. Never (the standard) = as it always was.
   const { touch, hover } = useAutoFold(prefs?.navFold ?? 0, visibleNavItems.filter(isOpen).map(i => i.key), key => setOpenLists(o => ({ ...o, [key]: false })))
+  // RIGHT-CLICK -> CREATE SHORTCUT ON (Trae, 12/11/26): Menu bar, My Plate or Dashboard (lib/shortcuts.ts). A tick shows where
+  // the page already is; pressing a ticked place takes it off. The menu stays open until a click elsewhere, Esc or a scroll.
+  type ScMenu = { x: number; y: number; href: string; label: string }
+  const [scMenu, setScMenu] = useState<ScMenu | null>(null)
+  const [scNote, setScNote] = useState<{ text: string; bad?: boolean } | null>(null)
+  const [scPending, startSc] = useTransition()
+  // What was pressed shows at once; it is dropped as soon as the page comes back with the saved choices.
+  const [scOpt, setScOpt] = useState<{ base: unknown; on: Record<string, boolean> }>({ base: undefined, on: {} })
+  const scOn = (place: ShortcutPlace, href: string) => {
+    const k = `${place}|${href}`
+    return scOpt.base === prefs?.shortcuts && k in scOpt.on ? scOpt.on[k] : (prefs?.shortcuts?.[place] ?? []).includes(href)
+  }
+  const scMenuRef = useRef<HTMLDivElement>(null)
+  const openScMenu = (href: string, label: string) => (e: React.MouseEvent) => {
+    if (surveyOnly) return
+    e.preventDefault()
+    setScNote(null)
+    setScMenu({ x: Math.max(8, Math.min(e.clientX, window.innerWidth - 248)), y: Math.max(8, Math.min(e.clientY, window.innerHeight - 200)), href, label })
+  }
+  function toggleShortcut(place: ShortcutPlace) {
+    if (!scMenu) return
+    const { href } = scMenu
+    const on = !scOn(place, href)
+    setScOpt(o => ({ base: prefs?.shortcuts, on: { ...(o.base === prefs?.shortcuts ? o.on : {}), [`${place}|${href}`]: on } }))
+    startSc(async () => {
+      const r = await saveShortcut(place, href, on).catch(() => ({ ok: false, message: 'That shortcut could not be saved. Try again.' }))
+      setScNote({ text: r.message, bad: !r.ok })
+      if (!r.ok) setScOpt(o => { const next = { ...o.on }; delete next[`${place}|${href}`]; return { ...o, on: next } })
+      router.refresh()
+    })
+  }
+  useEffect(() => {
+    if (!scMenu) return
+    const away = (e: Event) => { if (!scMenuRef.current?.contains(e.target as Node)) setScMenu(null) }
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setScMenu(null) }
+    const close = () => setScMenu(null)
+    document.addEventListener('pointerdown', away, true)
+    document.addEventListener('keydown', key)
+    window.addEventListener('resize', close)
+    window.addEventListener('scroll', close, true)
+    return () => {
+      document.removeEventListener('pointerdown', away, true)
+      document.removeEventListener('keydown', key)
+      window.removeEventListener('resize', close)
+      window.removeEventListener('scroll', close, true)
+    }
+  }, [scMenu])
+
+  // AUTO-HIDE (Trae, 12/11/26; Settings -> Personalize): the menu stays out of sight until the pointer touches the left edge of
+  // the screen, then slides in over the page and slides away again when the pointer leaves it. Tabbing into it shows it too.
+  const autoHide = !surveyOnly && !!prefs?.navAutoHide
+  const [peek, setPeek] = useState(false)
+  const peekTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const scOpen = useRef(false)
+  const overAside = useRef(false)
+  const showMenu = () => { clearTimeout(peekTimer.current); setPeek(true) }
+  const hideMenuSoon = () => { clearTimeout(peekTimer.current); peekTimer.current = setTimeout(() => { if (!scOpen.current) setPeek(false) }, 350) }
+  useEffect(() => {
+    scOpen.current = !!scMenu
+    // The shortcut menu closed while the pointer is elsewhere: put the menu away.
+    if (!scMenu && autoHide && !overAside.current) hideMenuSoon()
+  }, [scMenu]) // eslint-disable-line react-hooks/exhaustive-deps
+  // A new page closes it (and the shortcut menu).
+  const [seenPath, setSeenPath] = useState(pathname)
+  if (seenPath !== pathname) { setSeenPath(pathname); setPeek(false); setScMenu(null) }
+  const asideRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!autoHide || !peek) return
+    // A tap outside it (touch screens have no pointer leaving) puts it away.
+    const away = (e: PointerEvent) => { if (!asideRef.current?.contains(e.target as Node) && !scMenuRef.current?.contains(e.target as Node)) setPeek(false) }
+    document.addEventListener('pointerdown', away)
+    return () => document.removeEventListener('pointerdown', away)
+  }, [autoHide, peek])
+  useEffect(() => () => clearTimeout(peekTimer.current), [])
+
   const rowClass = (active: boolean, within = false) => cn(
     'group relative flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-left text-sm transition-colors',
     active ? 'bg-sidebar-accent text-foreground'
@@ -74,7 +151,19 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
   return (
     <>
       {/* Desktop sidebar */}
-      <aside className="dark rp-sidebar hidden md:flex print:hidden sticky top-0 h-screen w-60 shrink-0 flex-col border-r border-sidebar-border text-foreground" {...hover}>
+      {autoHide && !peek && (
+        // The edge the pointer touches to bring the menu out; the short gold line shows where it is.
+        <div aria-hidden className="fixed left-0 top-0 z-40 hidden h-screen w-2 md:block print:hidden" onPointerEnter={showMenu} onClick={showMenu}>
+          <span className="absolute left-0 top-1/2 h-16 w-[3px] -translate-y-1/2 rounded-r-full bg-amber-brand/70" />
+        </div>
+      )}
+      <aside ref={asideRef}
+        className={cn('dark rp-sidebar hidden md:flex print:hidden h-screen w-60 shrink-0 flex-col border-r border-sidebar-border text-foreground',
+          autoHide ? cn('fixed left-0 top-0 z-40 transition-transform duration-200 ease-out', peek ? 'translate-x-0 shadow-2xl' : '-translate-x-full') : 'sticky top-0')}
+        onPointerEnter={() => { hover.onPointerEnter(); overAside.current = true; if (autoHide) showMenu() }}
+        onPointerLeave={e => { hover.onPointerLeave(); overAside.current = false; if (autoHide && e.pointerType === 'mouse') hideMenuSoon() }}
+        onFocus={autoHide ? showMenu : undefined}
+        onBlur={autoHide ? e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) hideMenuSoon() } : undefined}>
         {/* Brand */}
         <div className="px-4 pt-4 pb-3">
           <Link href="/dashboard" aria-label="RP Intelligence home" className="rp-flat inline-block rounded-lg bg-white px-1.5 py-1 dark:ring-1 dark:ring-white/10">
@@ -120,6 +209,7 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
                 // Pressing an entry that has a list opens the list, even after its arrow closed it.
                 onClick={item.href === '/rpmail' ? e => { if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && openMailWindow()) e.preventDefault() } : kids.length ? () => setOpen(true) : undefined}
                 title={item.href === '/rpmail' ? 'Opens in its own window' : undefined}
+                onContextMenu={openScMenu(item.href, item.label)}
                 aria-current={isActive ? 'page' : undefined}
                 className={cn(rowClass(isActive, within), kids.length > 0 && 'pr-9')}
               >
@@ -143,8 +233,30 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
                 <div className="mb-1 ml-[19px] mt-px space-y-px border-l border-white/15 pl-2">
                   {kids.map(kid => {
                     const kidActive = lit(kid)
+                    // Two pages on one line (Crew Board / Dispatch): each half is its own link, the open one in bold.
+                    if (kid.parts?.length) return (
+                      <div key={kid.key} className={cn('group relative flex items-center gap-2 rounded-md px-2 py-[5px] text-[13px] transition-colors',
+                        kidActive ? 'bg-sidebar-accent text-foreground' : 'text-gray-600 hover:bg-sidebar-accent hover:text-foreground')}>
+                        {kidActive && <span aria-hidden className="absolute -left-[9px] top-1 bottom-1 w-[2px] rounded-full bg-amber-brand" />}
+                        <kid.icon className={cn('size-4 shrink-0 transition-colors', kidActive ? 'text-gold' : 'text-gray-400 group-hover:text-gold')} strokeWidth={1.9} />
+                        <span className="flex min-w-0 items-center gap-1 truncate">
+                          {kid.parts.map((part, n) => {
+                            const partOn = pathname === part.href || pathname.startsWith(part.href + '/')
+                            return (
+                              <Fragment key={part.href}>
+                                {n > 0 && <span aria-hidden className="text-gray-400">/</span>}
+                                <Link href={part.href} aria-current={partOn ? 'page' : undefined} onClick={() => touch(item.key)} onContextMenu={openScMenu(part.href, part.title ?? part.label)}
+                                  className={cn('rounded-sm underline-offset-2 hover:text-foreground hover:underline focus-visible:underline', partOn ? 'font-bold text-foreground' : 'font-normal')}>
+                                  {part.label}
+                                </Link>
+                              </Fragment>
+                            )
+                          })}
+                        </span>
+                      </div>
+                    )
                     return (
-                      <Link key={kid.key} href={kid.href} aria-current={kidActive ? 'page' : undefined} onClick={() => touch(item.key)}
+                      <Link key={kid.key} href={kid.href} aria-current={kidActive ? 'page' : undefined} onClick={() => touch(item.key)} onContextMenu={openScMenu(kid.href, kid.label)}
                         className={cn('group relative flex items-center gap-2 rounded-md px-2 py-[5px] text-[13px] transition-colors',
                           kidActive ? 'bg-sidebar-accent text-foreground' : 'text-gray-600 hover:bg-sidebar-accent hover:text-foreground focus-visible:bg-sidebar-accent focus-visible:text-foreground')}>
                         {kidActive && <span aria-hidden className="absolute -left-[9px] top-1 bottom-1 w-[2px] rounded-full bg-amber-brand" />}
@@ -174,6 +286,27 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
           </button>
         </div>
       </aside>
+
+      {/* The right-click menu. Drawn outside the side menu: a menu that slides (auto-hide) would carry it along. */}
+      {scMenu && (
+        <div ref={scMenuRef} role="menu" aria-label={`Create a shortcut to ${scMenu.label}`} style={{ left: scMenu.x, top: scMenu.y }}
+          className="fixed z-[60] w-60 rounded-xl border border-border bg-card p-1.5 text-sm text-foreground shadow-xl print:hidden">
+          <p className="truncate px-2.5 pt-1 text-xs font-semibold text-foreground">{scMenu.label}</p>
+          <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Create shortcut on</p>
+          {SHORTCUT_PLACES.map(p => {
+            const on = scOn(p.key, scMenu.href)
+            return (
+              <button key={p.key} type="button" role="menuitemcheckbox" aria-checked={on} disabled={scPending} onClick={() => toggleShortcut(p.key)}
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-sidebar-accent disabled:opacity-60">
+                <Check aria-hidden className={cn('size-4 shrink-0 text-success', !on && 'invisible')} strokeWidth={2.5} />
+                <span className="flex-1">{p.label}</span>
+                {on && <span className="text-[11px] text-muted-foreground">take off</span>}
+              </button>
+            )
+          })}
+          {scNote && <p role="status" className={cn('px-2.5 pb-1 pt-1.5 text-[11px]', scNote.bad ? 'text-danger' : 'text-success')}>{scNote.text}</p>}
+        </div>
+      )}
 
       {/* Mobile bottom nav: the desktop side menu laid along the bottom, so it is the same navy with the same gold icons. */}
       <nav aria-label="Main" className="dark rp-sidebar md:hidden print:hidden fixed bottom-0 left-0 right-0 z-50 flex border-t border-sidebar-border pb-[env(safe-area-inset-bottom)] text-foreground shadow-[0_-4px_16px_oklch(0_0_0/0.18)]">

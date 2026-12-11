@@ -21,7 +21,8 @@ export async function helpViewer() {
     hasRpmail(admin, profile.id),
   ])
   const { sidebar } = buildNav({ role: profile.role, userId: profile.id, blockedModules: (blocks ?? []).map(b => b.module), complianceGranted, hasRpmail: !!rpmail })
-  return { role: profile.role as string | undefined, menu: new Set(flatNav(sidebar).map(i => i.href)) }
+  // A split line (Crew Board / Dispatch) counts both of its pages.
+  return { role: profile.role as string | undefined, menu: new Set(flatNav(sidebar).flatMap(i => [i.href, ...(i.parts ?? []).map(p => p.href)])) }
 }
 
 export type HelpViewer = Awaited<ReturnType<typeof helpViewer>>

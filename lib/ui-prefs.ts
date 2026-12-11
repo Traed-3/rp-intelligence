@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { foldMinutes } from './auto-fold'
 import { parseClockReminder, type ClockReminder } from '@/lib/time-clock'
+import { parseShortcuts, type Shortcuts } from '@/lib/shortcuts'
 
 /**
  * Per-person layout choices, stored in profiles.ui_prefs and edited on
@@ -36,7 +37,10 @@ const isTextSize = (v: unknown): v is TextSize => TEXT_SIZES.some(t => t.key ===
 /** `clock_reminder` is the person's own "remind me to clock out" time, set on the Time Clock page (lib/time-clock.ts). */
 /** `navFold` = minutes after which an opened list in the main menu (Construction, HR-Employee ...) folds back up by
  *  itself; absent / 0 = never, as it always was (Trae, 12/9/26). Set on Settings -> Personalize. */
-export type UiPrefs = { dashboard?: ListPref; nav?: ListPref; tabs?: string[]; cardStyle?: CardStyle; textSize?: TextSize; clock_reminder?: ClockReminder; navFold?: number }
+/** `shortcuts` = the pages the person put on the Menu bar, My Plate and the Dashboard (lib/shortcuts.ts). `navAutoHide` = the
+ *  main menu stays out of sight until the pointer touches the left edge of the screen (Trae, 12/11/26). Both are set
+ *  outside the Personalize layout editor, so its save and reset keep them. */
+export type UiPrefs = { dashboard?: ListPref; nav?: ListPref; tabs?: string[]; cardStyle?: CardStyle; textSize?: TextSize; clock_reminder?: ClockReminder; navFold?: number; shortcuts?: Shortcuts; navAutoHide?: boolean }
 
 /** The person's square style, or the standard one. */
 export const cardStyleOf = (prefs: UiPrefs): CardStyle => prefs.cardStyle ?? DEFAULT_CARD_STYLE
@@ -85,6 +89,8 @@ export function parsePrefs(raw: unknown): UiPrefs {
   if (isTextSize(o.textSize) && o.textSize !== DEFAULT_TEXT_SIZE) out.textSize = o.textSize
   const r = parseClockReminder(o.clock_reminder); if (r) out.clock_reminder = r
   const f = foldMinutes(o.navFold); if (f) out.navFold = f
+  const sc = parseShortcuts(o.shortcuts); if (sc) out.shortcuts = sc
+  if (o.navAutoHide === true) out.navAutoHide = true
   return out
 }
 

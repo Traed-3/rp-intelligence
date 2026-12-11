@@ -140,7 +140,7 @@ export default async function MyPlatePage({ searchParams }: { searchParams: Prom
         </div>
       </header>
 
-      <ClockButton profileId={profile.id} />
+      <ClockButton profile={profile} />
 
       {partner && <PlateSwitch partner={partner} count={partnerLive} mine />}
 

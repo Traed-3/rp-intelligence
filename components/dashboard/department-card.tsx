@@ -23,7 +23,7 @@ const ACCENT: Record<string, string> = {
  *  - navy-gold:   white square with a navy cap on top, navy title with a short gold bar under it, colored icons
  * `href` left out = a picture of the card (Personalize preview), not a link.
  */
-export function DepartmentCard({ cardKey, href, title, icon: Icon, figures, allClear, badge, look = DEFAULT_CARD_STYLE }: {
+export function DepartmentCard({ cardKey, href, title, icon: Icon, figures, allClear, badge, note, look = DEFAULT_CARD_STYLE }: {
   cardKey: string
   href?: string
   title: string
@@ -31,6 +31,8 @@ export function DepartmentCard({ cardKey, href, title, icon: Icon, figures, allC
   figures: Figure[]
   allClear?: boolean
   badge?: string
+  /** A line of words in place of the figures (a shortcut square has no numbers). */
+  note?: string
   look?: CardStyle
 }) {
   const banded = look !== 'navy-gold'
@@ -62,7 +64,9 @@ export function DepartmentCard({ cardKey, href, title, icon: Icon, figures, allC
         </div>
       )}
 
-      {allClear ? (
+      {note && !figures.length ? (
+        <p className="py-2 text-sm text-gray-500">{note}</p>
+      ) : allClear ? (
         <div className="flex items-center gap-2 text-green-700 text-sm font-medium py-2">
           <CheckCircle className="w-4 h-4" /> All caught up
         </div>

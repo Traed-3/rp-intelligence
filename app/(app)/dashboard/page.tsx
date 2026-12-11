@@ -12,6 +12,10 @@ import { allowedDashboardCards, type DashboardCardKey } from '@/lib/nav-items'
 import { loadUiPrefs, visible, cardStyleOf } from '@/lib/ui-prefs'
 import { DepartmentCard } from '@/components/dashboard/department-card'
 import { SortableGrid } from '@/components/dashboard/sortable-grid'
+import { buildNav } from '@/lib/nav-items'
+import { hasRpmail } from '@/lib/rpmail/has'
+import { dashShortcutKey, shortcutTargets, shortcutsFor } from '@/lib/shortcuts'
+import { ShortcutCard } from '@/components/shortcuts/shortcut-tiles'
 
 const SVC_OPEN_STATUSES = ['dispatched', 'new', 'on_site', 'in_progress', 'waiting_parts', 'rtn_needed']
 
@@ -38,6 +42,11 @@ export default async function CompanyDashboardPage({
   ])
   const allowed = allowedDashboardCards({ role: profile?.role, userId: user!.id, blockedModules: (blocks ?? []).map(b => b.module), complianceGranted })
   const cards = visible([...allowed], prefs.dashboard)
+  // Shortcut squares made by right-clicking the menu (Trae, 12/11/26), placed among the department squares in the person's order.
+  const shortcuts = prefs.shortcuts?.dashboard?.length
+    ? shortcutsFor(prefs.shortcuts, 'dashboard', shortcutTargets(buildNav({ role: profile?.role, userId: user!.id, blockedModules: (blocks ?? []).map(b => b.module), complianceGranted, hasRpmail: !!(await hasRpmail(admin, user!.id)) }).sidebar))
+    : []
+  const squares = visible([...cards.map(c => ({ key: c.key as string })), ...shortcuts.map(s => ({ key: dashShortcutKey(s.href) }))], prefs.dashboard)
   const look = cardStyleOf(prefs)   // the square style picked in Settings → Personalize
   const show = (k: DashboardCardKey) => cards.some(c => c.key === k)
   const none = Promise.resolve(null)
@@ -223,14 +232,17 @@ export default async function CompanyDashboardPage({
       </div>
 
       {/* Department cards: the ones this person switched on, in their order (drag them here, or Settings → Personalize) */}
-      {cards.length === 0 ? (
+      {squares.length === 0 ? (
         <div className="rp-empty">
           <p>Every dashboard card is switched off.</p>
           {canUseSettings(profile?.role) && <Link href="/settings/personalize" className="text-blue-600">Choose your cards</Link>}
         </div>
       ) : (
         <SortableGrid className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
-          items={cards.map(c => ({ key: c.key, node: cardFor[c.key] }))} />
+          items={squares.map(c => {
+            const sc = shortcuts.find(s => dashShortcutKey(s.href) === c.key)
+            return { key: c.key, node: sc ? <ShortcutCard key={c.key} item={sc} look={look} /> : cardFor[c.key as DashboardCardKey] }
+          })} />
       )}
 
       {canUseSettings(profile?.role) && <p className="text-center">

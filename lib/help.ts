@@ -44,7 +44,7 @@ export const HELP_GUIDES: HelpGuide[] = [
     audience: 'Construction office',
     pdf: { path: 'crew-dispatch/guide.pdf', filename: 'RPS - Crew Dispatch (Office Guide).pdf', pages: 2 },
     recap: [
-      'Construction → Crew Dispatch. The page opens on today; use the arrows or the date box for another day.',
+      'Construction → Crew Board / Dispatch, then Dispatch on that line. The page opens on today; use the arrows or the date box for another day.',
       "An empty day offers Copy the last day's crews. They come over as drafts; nothing is sent yet.",
       'Fix each card: site, shop spot time, lead, team, trucks, tools, instructions, goals.',
       'Save and dispatch tells that crew. Dispatch all sends every card that has not gone out or that changed.',
