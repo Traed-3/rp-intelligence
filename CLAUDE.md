@@ -1460,6 +1460,15 @@ if they were using it and how we can see whos clocked in and what they are doing
   (after 10:40 PM `--final`) under the same lock file as run_live.sh (.live.lock, `lockf`) and writes `summary`
   ("2 clocked in (A, B); 13 still on the clock."); `clockSyncStatus` is polled every 2 s and the page refreshes when it is done.
   No answer in 60 s = the Mac Studio is off or asleep (the button says so). Typical press: about 10-20 s.
+- DEPARTMENTS (Trae, 12/11/26: the company truck log rptrucklog@gmail.com "encompasses the company - I want the service department
+  and the shop separated out from each other"). The board is in sections: Construction (split by site underneath, as before),
+  Service Department, Shop, Parts, Office (`DEPTS` / `deptOf` in lib/clock-board.ts). Department = the person's DQF & Certs record
+  (hr_employees.department: construction, service, mechanics = Shop, parts, office / management = Office), else the login role;
+  the construction admin is always Construction. Clocked out today and Not in today are grouped the same way.
+  The Mac Studio reads BOTH truck logs (~/rps-timeclock/daily.py `MAILBOXES`: const.log.rp, then rptrucklog, RPMail mailbox
+  95dda911-...; the construction crews send to both, so an email already read from const.log.rp is dropped by its Message-ID and
+  its rptrucklog thread joins the construction one). `SENDER` maps Trae's Work Proton (tdodson) to his login (finance.trae).
+  Both live.py (board) and the 7:15 AM hours import use it, so service, shop and office hours load from rptrucklog too.
 
 ## TRAINING: WATCH-THROUGH + SIGN-OFF (11/30/26)
 - `/training` videos are listed in `lib/training.ts` (pure). Every video must be watched all the way through and then signed; the record is `training_records` (migration training_records.sql, APPLIED; service role only), one row per person per video per `version`.
