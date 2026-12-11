@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { baseOf, buildBoard, doingOf, homeOf, isMoving, placeOf, type BoardEntry } from '@/lib/clock-board'
+import { baseOf, buildBoard, deptOf, doingOf, homeOf, isMoving, placeOf, type BoardEntry } from '@/lib/clock-board'
 
 const NOW = new Date('2026-12-08T20:00:00Z')                       // 3:00 PM Eastern
 const e = (o: Partial<BoardEntry> & { profile_id: string; name: string }): BoardEntry => ({
@@ -49,9 +49,10 @@ describe('the board', () => {
     e({ profile_id: 'old', name: 'Old Shift', clock_in: '2026-12-07T12:00:00Z', clock_out: '2026-12-07T22:00:00Z' }),    // yesterday, closed: not on today's board
     e({ profile_id: 'late', name: 'Late', clock_in: '2026-12-07T23:00:00Z' }),                                          // yesterday, never clocked out: still on it
   ]
-  const board = buildBoard(rows, [{ profile_id: 'glen', name: 'Glen' }, { profile_id: 'ray', name: 'Ray' }, { profile_id: 'old', name: 'Old Shift' }], NOW)
+  const board = buildBoard(rows.map(r => ({ ...r, dept: 'Construction' as const })), [{ profile_id: 'glen', name: 'Glen' }, { profile_id: 'ray', name: 'Ray' }, { profile_id: 'old', name: 'Old Shift' }], NOW)
   it('groups the people on the clock by place, biggest site first, then the road, the shop and no site', () => {
-    expect(board.on.map(g => [g.place, g.people.map(p => p.name)])).toEqual([['SU-8001', ['Drew', 'Glen']], ['17206', ['Don']], ['On the road', ['Brandon']], ['Shop', ['Will']], ['No site logged', ['Late']]])
+    expect(board.on.map(d => d.dept)).toEqual(['Construction'])
+    expect(board.on[0].places.map(g => [g.place, g.people.map(p => p.name)])).toEqual([['SU-8001', ['Drew', 'Glen']], ['17206', ['Don']], ['On the road', ['Brandon']], ['Shop', ['Will']], ['No site logged', ['Late']]])
   })
   it('lists who clocked out today and who has not been in', () => {
     expect(board.out.map(p => p.name)).toEqual(['Peggy'])
@@ -60,6 +61,7 @@ describe('the board', () => {
   it('shows someone once: back on the clock after clocking out counts as on', () => {
     const b = buildBoard([e({ profile_id: 'x', name: 'X', clock_out: '2026-12-08T16:00:00Z' }), e({ profile_id: 'x', name: 'X', clock_in: '2026-12-08T17:00:00Z' })], [], NOW)
     expect(b.on.flatMap(g => g.people).length).toBe(1)
+    expect(b.on.flatMap(g => g.places).flatMap(g => g.people).length).toBe(1)
     expect(b.out.length).toBe(0)
   })
 
@@ -80,5 +82,34 @@ describe('the board', () => {
     expect(canSeeClockBoard('construction_admin')).toBe(true)
     expect(isTimeManager('construction_admin')).toBe(false)
     expect(canSeeClockBoard('field_tech')).toBe(false)
+  })
+
+  it('splits the board into Construction, Service Department, Shop, Parts and Office (Trae, 12/11/26)', () => {
+    const b = buildBoard([
+      e({ profile_id: 'svc2', name: 'Tyler', dept: 'Service', store_number: '40051' }),
+      e({ profile_id: 'svc1', name: 'Brian', dept: 'Service', notes: live('@ GB fuel stop (7:58 AM)') }),
+      e({ profile_id: 'shop', name: 'Ritchie', dept: 'Shop', base: 'Shop' }),
+      e({ profile_id: 'off', name: 'Starlynn', dept: 'Office' }),
+      e({ profile_id: 'con', name: 'Glen', dept: 'Construction', job_site: 'SU-8001' }),
+      e({ profile_id: 'gone', name: 'Kelly', dept: 'Office', clock_out: '2026-12-08T19:00:00Z' }),
+      e({ profile_id: 'gone2', name: 'Chevy', dept: 'Construction', clock_out: '2026-12-08T19:00:00Z' }),
+    ], [{ profile_id: 'away', name: 'Jason', dept: 'Service' }, { profile_id: 'away2', name: 'Ariel', dept: 'Shop' }, { profile_id: 'away3', name: 'Andrew', dept: 'Construction' }], NOW)
+    expect(b.on.map(d => [d.dept, d.people.map(p => p.name)])).toEqual([['Construction', ['Glen']], ['Service', ['Brian', 'Tyler']], ['Shop', ['Ritchie']], ['Office', ['Starlynn']]])
+    expect(b.out.map(p => p.name)).toEqual(['Chevy', 'Kelly'])
+    expect(b.absent.map(p => p.name)).toEqual(['Andrew', 'Jason', 'Ariel'])
+  })
+
+  it('takes the department from the DQF record, else the login role', () => {
+    expect(deptOf('service', 'manager')).toBe('Service')           // Chris Hullihen, Assistant Service Manager
+    expect(deptOf('mechanics', 'mechanic')).toBe('Shop')
+    expect(deptOf('office', 'manager')).toBe('Office')             // Starlynn
+    expect(deptOf('management', 'owner')).toBe('Office')
+    expect(deptOf('parts', 'parts_manager')).toBe('Parts')
+    expect(deptOf('office', 'construction_admin')).toBe('Construction')   // Peggy: her office is in the construction department
+    expect(deptOf(null, 'construction_tech')).toBe('Construction')
+    expect(deptOf(null, 'service_tech')).toBe('Service')
+    expect(deptOf(null, 'shop_employee')).toBe('Shop')
+    expect(deptOf(null, 'viewer')).toBe('Office')
+    expect(baseOf('mechanic')).toBe('Shop')
   })
 })

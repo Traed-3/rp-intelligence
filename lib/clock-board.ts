@@ -16,6 +16,8 @@ export type BoardEntry = {
   home?: string | null
   /** Where they are when the log names no site: the shop crew is at the shop. See baseOf. */
   base?: string | null
+  /** Which part of the company they work in, for the board's sections. See deptOf. */
+  dept?: Dept | null
 }
 export type Doing = { text: string; at: string | null }
 
@@ -38,7 +40,30 @@ export function homeOf(role: string | null | undefined): string | null {
 }
 /** The shop crew works at the shop unless the log puts them somewhere else, so a line like "NN14 cab rust repair" means Shop. */
 export function baseOf(role: string | null | undefined): string | null {
-  return role === 'shop_employee' || role === 'shop_manager' ? 'Shop' : null
+  return role === 'shop_employee' || role === 'shop_manager' || role === 'mechanic' ? 'Shop' : null
+}
+
+/**
+ * The board's sections (Trae, 12/11/26: the company truck log rptrucklog@ "encompasses the company - I want the service
+ * department and the shop separated out from each other"). Construction is split by site underneath; the rest are one list.
+ */
+export const DEPTS = ['Construction', 'Service', 'Shop', 'Parts', 'Office'] as const
+export type Dept = typeof DEPTS[number]
+export const DEPT_LABEL: Record<Dept, string> = { Construction: 'Construction', Service: 'Service Department', Shop: 'Shop', Parts: 'Parts', Office: 'Office' }
+const HR_DEPT: Record<string, Dept> = { construction: 'Construction', service: 'Service', mechanics: 'Shop', shop: 'Shop', parts: 'Parts', office: 'Office', management: 'Office' }
+/**
+ * The department from the person's DQF & Certs record (hr_employees.department), else from their login role.
+ * The construction admin is Construction whatever her record says: her office is in the construction department (Trae, 12/9/26).
+ */
+export function deptOf(department: string | null | undefined, role: string | null | undefined): Dept {
+  if (role === 'construction_admin') return 'Construction'
+  const d = HR_DEPT[(department ?? '').trim().toLowerCase()]
+  if (d) return d
+  if ((role ?? '').startsWith('construction')) return 'Construction'
+  if (role === 'service_tech') return 'Service'
+  if (role === 'mechanic' || role === 'shop_employee' || role === 'shop_manager') return 'Shop'
+  if (role === 'parts_manager') return 'Parts'
+  return 'Office'
 }
 const SHOP = /(?:^|[\s@])(?:the\s+)?shop\b/i
 /** Where the person is, for grouping: on the road, the job's site, the site named in the log, "Shop", or no site logged. */
@@ -59,29 +84,39 @@ export function isMoving(notes: string | null | undefined): boolean {
   return /(?:^|\s)(?:(?:L|LT|leaving|left)\s+\S|L(?=\d))/i.test(d.text)
 }
 
+export type PlaceGroup = { place: string; people: BoardEntry[] }
+/** One section of the board. `places`: the section split by where people are (used for Construction); `people`: everyone in it by name. */
+export type DeptGroup = { dept: Dept; people: BoardEntry[]; places: PlaceGroup[] }
 export type Board = {
-  on: { place: string; people: BoardEntry[] }[]
+  on: DeptGroup[]
   out: BoardEntry[]
-  absent: { profile_id: string; name: string }[]
+  absent: { profile_id: string; name: string; dept?: Dept | null }[]
 }
+const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name)
+const deptRank = (d: Dept | null | undefined) => DEPTS.indexOf(d ?? 'Office')
 
 /**
  * Today's board. `entries`: every shift that started today (Eastern) or is still open. `regulars`: the people who have
  * had time lately, so someone with nothing today shows as "not in". One line per person: an open shift wins over a closed one.
  */
-export function buildBoard(entries: BoardEntry[], regulars: { profile_id: string; name: string }[], now: Date = new Date()): Board {
+export function buildBoard(entries: BoardEntry[], regulars: { profile_id: string; name: string; dept?: Dept | null }[], now: Date = new Date()): Board {
   const today = nyDay(now)
   const mine = entries.filter(e => !e.clock_out || nyDay(e.clock_in) === today)
   const open = new Map<string, BoardEntry>(), closed = new Map<string, BoardEntry>()
   for (const e of [...mine].sort((a, b) => a.clock_in.localeCompare(b.clock_in))) (e.clock_out ? closed : open).set(e.profile_id, e)
-  const groups = new Map<string, BoardEntry[]>()
-  for (const e of open.values()) groups.set(placeOf(e), [...(groups.get(placeOf(e)) ?? []), e])
   const rank = (p: string) => p === ROAD ? 1 : p === 'Shop' ? 2 : p === OFFICE ? 3 : p === NO_SITE ? 4 : 0
-  const on = [...groups.entries()]
-    .map(([place, people]) => ({ place, people: people.sort((a, b) => a.name.localeCompare(b.name)) }))
-    .sort((a, b) => rank(a.place) - rank(b.place) || b.people.length - a.people.length || a.place.localeCompare(b.place, undefined, { numeric: true }))
-  const out = [...closed.values()].filter(e => !open.has(e.profile_id)).sort((a, b) => a.name.localeCompare(b.name))
+  const depts = new Map<Dept, BoardEntry[]>()
+  for (const e of open.values()) { const d = e.dept ?? 'Office'; depts.set(d, [...(depts.get(d) ?? []), e]) }
+  const on = [...depts.entries()].sort((a, b) => deptRank(a[0]) - deptRank(b[0])).map(([dept, people]) => {
+    const groups = new Map<string, BoardEntry[]>()
+    for (const e of people) groups.set(placeOf(e), [...(groups.get(placeOf(e)) ?? []), e])
+    const places = [...groups.entries()]
+      .map(([place, ps]) => ({ place, people: ps.sort(byName) }))
+      .sort((a, b) => rank(a.place) - rank(b.place) || b.people.length - a.people.length || a.place.localeCompare(b.place, undefined, { numeric: true }))
+    return { dept, people: [...people].sort(byName), places }
+  })
+  const out = [...closed.values()].filter(e => !open.has(e.profile_id)).sort((a, b) => deptRank(a.dept) - deptRank(b.dept) || byName(a, b))
   const seen = new Set([...open.keys(), ...closed.keys()])
-  const absent = regulars.filter(r => !seen.has(r.profile_id)).sort((a, b) => a.name.localeCompare(b.name))
+  const absent = regulars.filter(r => !seen.has(r.profile_id)).sort((a, b) => deptRank(a.dept) - deptRank(b.dept) || byName(a, b))
   return { on, out, absent }
 }
