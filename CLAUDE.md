@@ -1478,6 +1478,11 @@ if they were using it and how we can see whos clocked in and what they are doing
   its rptrucklog thread joins the construction one). `SENDER` maps Trae's Work Proton (tdodson) to his login (finance.trae).
   Both live.py (board) and the 7:15 AM hours import use it, so service, shop and office hours load from rptrucklog too.
 
+## CONSTRUCTION FOR OFFICE STAFF (Trae, 12/11/26: "I want office staff to have access to construction as well")
+`office_staff` is in CON_READ_ROLES and CON_WRITE_ROLES (lib/construction.ts) and in the database functions con_can_read() /
+con_can_write() (migration construction_office_staff.sql, APPLIED 2026-12-11). They get the whole Construction module, Site
+Lookup, Forms (hydro tests included) and the full My Plate. They already had Quotes & Invoices with prices.
+
 ## HUMAN RESOURCES MENU: MANAGERS ONLY (Trae, 12/11/26)
 "make sure that office staff has the ability to see on the clock and employee look up but the rest of human resources should be
 removed ... that goes for anyone who is not a manager". Managers = `HR_MANAGER_ROLES` in lib/time-clock.ts (owner, manager,

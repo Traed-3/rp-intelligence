@@ -19,8 +19,9 @@
 // Who may see and change construction data. Mirrors the database policies con_can_read() / con_can_write() exactly,
 // so Settings → role is the one place access is decided (Trae 10/1/26, retiring the user-id lock that only let his
 // two logins in). Trim CON_READ_ROLES / CON_WRITE_ROLES here if a role should wait.
-export const CON_READ_ROLES: readonly string[] = ['owner', 'manager', 'construction_manager', 'construction_superintendent', 'construction_admin', 'estimator', 'viewer']
-export const CON_WRITE_ROLES: readonly string[] = ['owner', 'manager', 'construction_manager', 'construction_superintendent', 'construction_admin', 'estimator']
+// office_staff added (Trae, 12/11/26: "I want office staff to have access to construction as well").
+export const CON_READ_ROLES: readonly string[] = ['owner', 'manager', 'construction_manager', 'construction_superintendent', 'construction_admin', 'estimator', 'office_staff', 'viewer']
+export const CON_WRITE_ROLES: readonly string[] = ['owner', 'manager', 'construction_manager', 'construction_superintendent', 'construction_admin', 'estimator', 'office_staff']
 
 type ConGateProfile = { id?: string | null; role?: string | null } | null | undefined
 
