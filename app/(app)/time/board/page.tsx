@@ -110,7 +110,9 @@ export default async function ClockBoardPage() {
 
       {board.on.map(g => (
         <section key={g.dept} className="mb-8">
-          <h2 className="mb-3 border-b border-hairline pb-1 text-lg font-bold text-foreground">{DEPT_LABEL[g.dept]} ({g.people.length})</h2>
+          <h2 className="mb-4 flex items-baseline gap-2 border-b-2 pb-1.5 text-xl font-extrabold uppercase tracking-wide" style={{ borderColor: 'var(--acc)', color: 'var(--heading)' }}>
+            {DEPT_LABEL[g.dept]}<span className="text-base font-semibold text-muted-foreground">{g.people.length} on the clock</span>
+          </h2>
           {g.dept === 'Construction' ? g.places.map(pg => (
             <div key={pg.place} className="mb-5">
               <h3 className="rp-card-title mb-2">{pg.place} ({pg.people.length})</h3>
