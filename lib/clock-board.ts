@@ -55,7 +55,7 @@ export type Dept = typeof DEPTS[number]
 export const DEPT_LABEL: Record<Dept, string> = { Construction: 'Construction', Service: 'Service Department', Maintenance: 'Maintenance Department', Parts: 'Parts', Office: 'Office' }
 const HR_DEPT: Record<string, Dept> = { construction: 'Construction', service: 'Service', mechanics: 'Maintenance', maintenance: 'Maintenance', shop: 'Maintenance', parts: 'Parts', office: 'Office', management: 'Office' }
 /**
- * The board section: the person's own setting (`profiles.board_dept`, e.g. Trae in Office and Chris Hullihen with the shop crew,
+ * The board section: the person's own setting (`profiles.board_dept`, e.g. Trae and Chris Hullihen (assistant service manager) in Office,
  * Trae 12/11/26), else their DQF & Certs record (hr_employees.department), else their login role.
  * The construction admin (Peggy) is in Office (Trae, 12/11/26: "I should show up in office along with kelley and pw"); her
  * place card still says Construction Office (homeOf).
