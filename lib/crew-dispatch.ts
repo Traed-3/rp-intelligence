@@ -4,6 +4,8 @@
  * Construction Department mailbox and the person who sent it, the same people the Smartsheet workflow emailed.
  * This file is the rules only (safe for the browser); reading sites and sending live in crew-dispatch-send.ts.
  */
+import { nyParts } from '@/lib/time-clock'
+
 export type DispatchPerson = { name: string; email: string | null; profile_id: string | null }
 
 export type Dispatch = {
@@ -98,4 +100,39 @@ export function dispatchSummary(d: Dispatch): string {
     d.lead?.name ? `Lead: ${d.lead.name}.` : '',
     d.instructions ?? '',
   ].filter(Boolean).join(' ')
+}
+
+/** The truck-log mailboxes in RPMail: the construction log, and the company log the crews copy. */
+export const TRUCK_LOG_MAILBOXES: readonly string[] = ['const.log.rp@gmail.com', 'rptrucklog@gmail.com']
+
+export type TruckLogLine = { date: string; from_addr: string | null; site: string | null; subject: string | null; snippet: string | null }
+export type SiteVisit = { name: string; time: string; arrived: boolean }
+
+/**
+ * Who the truck log puts at each site on a day (Trae, 12/11/26: Drew delivered to 28960 and Crew Dispatch still said
+ * "no crew yet"). Only people in `nameByEmail` count, so a service call at the same store does not cover a construction job.
+ * A line sent under another day's subject ("Re: 12/10/26 DML" sent the next morning) belongs to that day.
+ * "@ 28960" = there; "L shop to 28960" = on the way. One entry per person per site: there beats on the way, earliest first.
+ */
+export function truckLogVisits(lines: TruckLogLine[], day: string, nameByEmail: Map<string, string>): Map<string, SiteVisit[]> {
+  const best = new Map<string, Map<string, SiteVisit>>()
+  for (const l of lines) {
+    const name = nameByEmail.get((l.from_addr ?? '').toLowerCase())
+    const key = siteKey(l.site)
+    if (!name || !key) continue
+    const when = nyParts(l.date)
+    const m = /\b(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})\b/.exec(l.subject ?? '')
+    const logDay = m ? `${m[3].length === 2 ? `20${m[3]}` : m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}` : when.day
+    if (logDay !== day) continue
+    const v: SiteVisit = { name, time: when.hhmm, arrived: /^\W*@/.test(l.snippet ?? '') }
+    const at = best.get(key) ?? new Map<string, SiteVisit>()
+    const had = at.get(name)
+    if (!had || (v.arrived && !had.arrived) || (v.arrived === had.arrived && v.time < had.time)) at.set(name, v)
+    best.set(key, at)
+  }
+  return new Map([...best].map(([k, at]) => [k, [...at.values()].sort((a, b) => a.time.localeCompare(b.time))]))
+}
+
+export function visitText(v: SiteVisit): string {
+  return `${v.name} ${v.arrived ? 'there' : 'on the way'} ${v.time}`
 }
