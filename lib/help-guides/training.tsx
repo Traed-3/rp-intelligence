@@ -5,7 +5,7 @@ import type { WrittenGuide } from './types'
 export const guide: WrittenGuide = {
   slug: 'training',
   title: 'Training: watch, quiz and sign',
-  summary: 'How to watch a training video, answer its questions, pass the quiz, sign for it, and see what you have finished.',
+  summary: 'How to watch a training video, answer its questions, pass the quiz, sign for it, get your certificate, and see what you have finished.',
   audience: 'Everyone',
   group: 'field',
   needs: { path: '/training' },
@@ -51,6 +51,11 @@ export const guide: WrittenGuide = {
       <>Press the box to see your signed statement and signature again. <b>Watch again</b> lets you replay the video any time.</>,
       <>The DOT Pre-Trip Inspection course has a <b>Fill out a Pre-Trip Inspection</b> button under the video, for people who can open that form.</>,
     ] },
+    { id: 'certificate', title: 'Your certificate', steps: [
+      <>When a course is completed (signed, and the hands-on evaluation passed if it has one), RP Intelligence makes a certificate with your name, the course, the date and your signature.</>,
+      <>A copy is emailed to the Construction Department (econstruction) by itself. You do not have to send it.</>,
+      <>Open the course. Under the video, the box <b>Your certificate</b> has <b>Open certificate</b> and <b>Download</b>.</>,
+    ], note: <>A course you have not finished has no certificate yet.</> },
     { id: 'foreman', title: 'Foremen: hands-on evaluations waiting', steps: [
       <>If the office has approved you to sign hands-on evaluations, the top of <b>Training</b> shows a box called <b>Hands-on evaluations waiting</b>. It lists each person who has watched, passed the quiz and signed.</>,
       <>Watch the person run the machine, then press <b>Do hands-on evaluation</b> beside their name.</>,
@@ -60,6 +65,7 @@ export const guide: WrittenGuide = {
       <>Open <b>Training</b> and press <b>Who has completed what</b> at the top right. This button shows for an Owner, Manager, Construction Manager, Construction Superintendent, Construction Admin, Shop Manager and Office Staff.</>,
       <>The boxes at the top show, for each course, how many people have signed out of everyone active, and how many passed the hands-on evaluation.</>,
       <>The table has one row per person and one column per course. Each square shows the same tag the person sees, their signature, the quiz score and number of tries, and the hands-on date, who signed it and the machine.</>,
+      <>Under each completed course: <b>Certificate</b> opens that person&rsquo;s certificate, the line under it says when it was emailed to econstruction, and <b>Send again</b> (or <b>Send to econstruction</b> if it never went) emails it again.</>,
       <>To let a foreman sign hands-on evaluations, tick <b>Foreman: can sign hands-on evaluations</b> under that person&rsquo;s name. Untick it to take it away. Office people already can: their row says <b>Office: can sign hands-on evaluations</b>.</>,
     ] },
     { id: 'evaluate', title: 'Office: sign a hands-on evaluation', steps: [

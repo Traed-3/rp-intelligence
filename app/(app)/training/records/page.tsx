@@ -6,6 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { TRAINING_VIDEOS, type TrainingRecord, isTrainingOffice, trainingStatus, trainingDate, clock, STATUS_LABEL, STATUS_TONE } from '@/lib/training'
 import { TitleIcon } from '@/components/ui/title-icon'
 import { EvaluatorToggle } from '@/components/training/evaluator-toggle'
+import { CertificateSend } from '@/components/training/certificate-send'
 
 export const dynamic = 'force-dynamic'
 
@@ -79,6 +80,7 @@ export default async function TrainingRecordsPage() {
                       {r?.signed_at && st !== 'complete' && <p className="text-xs text-gray-500 mt-1">Signed {trainingDate(r.signed_at)}</p>}
                       {v.hasQuiz && r?.quiz_total != null && <p className="text-xs text-gray-500 mt-1">Quiz: {r.quiz_score} of {r.quiz_total}{r.quiz_passed_at ? '' : ' (not passed yet)'}{r.quiz_attempts > 1 ? `, ${r.quiz_attempts} tries` : ''}</p>}
                       {v.hasPractical && r?.practical_at && <p className="text-xs text-gray-500 mt-1">Hands-on: {trainingDate(r.practical_at)} with {r.practical_by_name}{r.practical_machine ? ` (${r.practical_machine})` : ''}</p>}
+                      {st === 'complete' && r && <CertificateSend recordId={r.id} href={`/training/${v.slug}/certificate?person=${p.id}`} sentAt={r.certificate_sent_at ? trainingDate(r.certificate_sent_at) : null} error={r.certificate_error ?? null} />}
                       {st === 'needs_evaluation' && p.id !== user.id && <Link href={`/training/records/evaluate?slug=${v.slug}&person=${p.id}`} className="inline-block mt-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground">Do hands-on evaluation</Link>}
                     </td>
                   )

@@ -1,10 +1,12 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { after } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { type TrainingRecord, TRAINING_VIDEOS, trainingVideosFor, isTrainingOffice, canEvaluateTraining, nextFurthest, isWatchedThrough, trainingStatement } from '@/lib/training'
 import { TRAINING_QUIZZES, TRAINING_PRACTICALS, gradeQuiz, checkpointsFor } from '@/lib/training-quiz'
+import { sendTrainingCertificate } from '@/lib/training-certificate-send'
 
 const TABLE = 'training_records'
 
@@ -65,6 +67,9 @@ export async function signTraining(slug: string, dataUrl: string): Promise<{ err
     const now = new Date().toISOString()
     const { error } = await admin.from(TABLE).update({ signature: dataUrl, signed_name: p.full_name ?? p.email, person_name: p.full_name ?? p.email, statement: trainingStatement(video), signed_at: now, updated_at: now }).eq('id', row.id).is('signed_at', null)
     if (error) return { error: error.message }
+    // No hands-on evaluation: signing finishes the course, so its certificate goes to the Construction Department now
+    // (after the answer is sent, so the person does not wait on the PDF and the email).
+    if (!video.hasPractical) after(async () => { await sendTrainingCertificate(admin, row.id) })
     revalidatePath('/training'); revalidatePath(`/training/${slug}`); revalidatePath('/training/records')
     return {}
   } catch (e) {
@@ -124,6 +129,8 @@ export async function saveTrainingPractical(slug: string, profileId: string, inp
       practical_machine: machine, practical_notes: String(input.notes ?? '').trim().slice(0, 2000) || null, practical_items: practical.items, updated_at: now,
     }).eq('id', row.id).is('practical_at', null)
     if (error) return { error: error.message }
+    // The hands-on evaluation finishes the course: send its certificate to the Construction Department.
+    after(async () => { await sendTrainingCertificate(admin, row.id) })
     revalidatePath('/training'); revalidatePath(`/training/${slug}`); revalidatePath('/training/records')
     return {}
   } catch (e) {
@@ -176,5 +183,24 @@ export async function answerTrainingCheckpoint(slug: string, index: number, answ
     return { correct: true, wrong: [], passed: index + 1 }
   } catch (e) {
     return { error: e instanceof Error ? e.message : 'Could not check the answer' }
+  }
+}
+
+/** Training records: the office sends a finished record's certificate to the Construction Department (again). */
+export async function sendTrainingCertificateNow(recordId: string): Promise<{ error?: string; to?: string[] }> {
+  try {
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return { error: 'Not signed in' }
+    const admin = createAdminClient()
+    const { data: me } = await admin.from('profiles').select('company_id, role').eq('id', user.id).single()
+    if (!me || !isTrainingOffice(me.role)) return { error: 'Only the office can send certificates.' }
+    const res = await sendTrainingCertificate(admin, String(recordId), { resend: true, companyId: me.company_id })
+    revalidatePath('/training/records')
+    if (res.sent) return { to: res.to }
+    if (res.error) return { error: `The email did not go: ${res.error}` }
+    return { error: res.skipped === 'not complete' ? 'This training is not complete yet.' : res.skipped === 'being sent' ? 'It is being sent right now. Check again in a minute.' : res.skipped === 'demo' ? 'Email is turned off in the demo.' : 'Could not send it.' }
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : 'Could not send it' }
   }
 }
