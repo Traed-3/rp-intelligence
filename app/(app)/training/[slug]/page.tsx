@@ -1,11 +1,12 @@
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
-import { ClipboardCheck, GraduationCap } from '@/components/icons/solar'
+import { ClipboardCheck, FileBadge, GraduationCap } from '@/components/icons/solar'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { roleMayVisit } from '@/lib/role-access'
 import { canUseFieldSurveys } from '@/lib/field-surveys'
 import { TRAINING_BUCKET, type TrainingRecord, trainingVideosFor, trainingStatement, trainingDate } from '@/lib/training'
+import { isCertificateReady } from '@/lib/training-certificate'
 import { TrainingPlayer } from '@/components/training/training-player'
 import { quizForClient, checkpointsForClient } from '@/lib/training-quiz'
 import { TitleIcon } from '@/components/ui/title-icon'
@@ -62,6 +63,22 @@ export default async function TrainingVideoPage({ params }: { params: Promise<{ 
           signed={record?.signed_at ? { name: record.signed_name ?? me, date: trainingDate(record.signed_at), signature: record.signature, statement: record.statement ?? trainingStatement(item) } : null} />
       ) : (
         <div className="rp-card p-4 mb-4"><p className="text-sm text-gray-500">The video has not been loaded yet.</p></div>
+      )}
+
+      {isCertificateReady(record, item) && (
+        <div className="rp-card p-4 mb-4 flex flex-wrap items-center justify-between gap-3" data-training-certificate>
+          <div className="flex items-center gap-3">
+            <span className="rounded-lg p-2 rp-icon-navy"><FileBadge className="w-5 h-5" /></span>
+            <div>
+              <p className="font-semibold text-gray-900">Your certificate</p>
+              <p className="text-xs text-gray-500">{record?.certificate_sent_at ? `A copy was emailed to the Construction Department on ${trainingDate(record.certificate_sent_at)}.` : 'A copy goes to the Construction Department.'}</p>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <a href={`/training/${item.slug}/certificate`} target="_blank" rel="noreferrer" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Open certificate</a>
+            <a href={`/training/${item.slug}/certificate?download=1`} className="rounded-lg border border-gray-300 bg-card px-4 py-2 text-sm font-semibold text-gray-700">Download</a>
+          </div>
+        </div>
       )}
 
       {item.form && showForm && (

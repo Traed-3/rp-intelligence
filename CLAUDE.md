@@ -1551,6 +1551,22 @@ Resources at all, as before. Test: tests/hr-menu.test.ts.
 - Scissor lift course (12/07/26): slug `scissor-lift`, built in ~/Developer/scissor-lift-training (same pipeline; RP's lift is a 2014 JLG 260MRT, asset "Scissor Lift", hauled on trailer T862 with red tie-down marks). Facts come from the JLG 260MRT ANSI manual P/N 3121219 (2 people, 1,250 lb, extension 300 lb, 26 ft, 28 mph, 5 deg tilt). Quiz (16 of 20), 17 stops, 14-line evaluation in lib/training-quiz.ts. Released to everyone 12/07/26 (Trae). The lift runs on DIESEL (Trae 12/07/26); the video and the last stop say diesel only. No scissor lift fuel code in Field Procedures, so the video says ask your supervisor. Homebrew Python lost its packages; the build uses ~/Developer/scissor-lift-training/.venv.
 - Quiz + hands-on evaluation (12/04/26): a video flagged `hasQuiz` / `hasPractical` in lib/training.ts has its questions and checklist in `lib/training-quiz.ts` (server only, so answers never reach the phone). Order: watch -> pass the quiz (`submitTrainingQuiz`, retakes allowed, skid steer needs 16 of 20) -> sign -> hands-on evaluation filled in and signed by someone in TRAINING_OFFICE_ROLES at `/training/records/evaluate` (`saveTrainingPractical`; every line checked, never self, never changed once saved). Columns `quiz_*` / `practical_*` on training_records (migration training_quiz_practical.sql). There is no foreman role: the office ticks "Foreman: can sign hands-on evaluations" per person on Training records (`profiles.training_evaluator`, `canEvaluateTraining`); a foreman sees a "Hands-on evaluations waiting" list on /training, not the records page.
 - The LOTO video is built from `~/Developer/loto-training/build` (content.py = script, make_video.py; narration ElevenLabs). Source: RP's October 2026 Electrical Safety / LOTO presentation and the RP LOTO form.
+- TRAINING CERTIFICATES (Trae, 12/11/26: "when an employee complete the training video I would like a little certification made
+  and sent to econstruction"). When a record turns `complete` (`trainingStatus`: signed, plus the hands-on evaluation where the
+  course has one) the app draws a one-page landscape certificate (lib/training-certificate-pdf.tsx: flat black/silver LLC logo
+  public/rp-logo-llc-flat.png, name, course, what they did, the person's own signature, date, the evaluator's signature where
+  there is one; NO company officer signature is ever printed) and emails it to `TRAINING_CERT_EMAIL_TO` = econstruction.rp@gmail.com
+  (no pricing on it). Wording + rules: lib/training-certificate.ts (pure; subject "Training Certificate - <name> - <course>",
+  body "Attached is the training certificate for ..."); sending: lib/training-certificate-send.ts `sendTrainingCertificate`
+  (claims the row with `certificate_claimed_at` so two senders never both send; records certificate_sent_at / _sent_to /
+  _email_id / _error; skips in the demo). Triggered by `signTraining` (courses with no hands-on) and `saveTrainingPractical`,
+  through next/server `after`, so the person never waits on it. Catch-up: GET /api/training/certificates (Vault token
+  `rps_sync_token` or CRON_SECRET; public path in proxy.ts), pg_cron `training-certificates` every hour at :20, resends any
+  course completed in the last 14 days whose email did not go. Columns: migration training_certificates.sql; cron:
+  training_certificates_cron.sql. Nothing is stored in a bucket: GET /training/<slug>/certificate draws the PDF from the record
+  (own record; the office may add ?person=<profile id>; ?download=1 saves it). Course page: "Your certificate" box (Open /
+  Download). Training records: under each completed course, "Certificate" + when it was emailed + Send again
+  (`sendTrainingCertificateNow`, office only). Test: tests/training-certificate.test.ts.
 ---
 
 ## JSA: JOB SAFETY ANALYSIS FORM (added 2026-11-30)

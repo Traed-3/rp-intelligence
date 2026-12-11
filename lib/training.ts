@@ -227,6 +227,8 @@ export type TrainingRecord = {
   quiz_score: number | null; quiz_total: number | null; quiz_attempts: number; quiz_passed_at: string | null
   practical_at: string | null; practical_by: string | null; practical_by_name: string | null; practical_signature: string | null
   practical_machine: string | null; practical_notes: string | null; practical_items: string[] | null
+  /** Certificate email (lib/training-certificate-send.ts). */
+  certificate_sent_at?: string | null; certificate_error?: string | null
 }
 export type TrainingStatus = 'not_started' | 'in_progress' | 'needs_quiz' | 'needs_signature' | 'needs_evaluation' | 'complete'
 type StatusRecord = Pick<TrainingRecord, 'watched_at' | 'signed_at' | 'furthest_seconds'> & Partial<Pick<TrainingRecord, 'quiz_passed_at' | 'practical_at'>>
