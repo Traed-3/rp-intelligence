@@ -20,7 +20,7 @@ export const HR_BUCKET = 'hr-compliance'
 export const DEPARTMENTS = [
   { value: 'construction', label: 'Construction' },
   { value: 'service',      label: 'Service' },
-  { value: 'mechanics',    label: 'Mechanics / Warehouse' },
+  { value: 'mechanics',    label: 'Maintenance Department' },   // the shop crew (Trae, 12/11/26)
   { value: 'parts',        label: 'Parts Department' },
   { value: 'office',       label: 'Office' },
   { value: 'management',   label: 'Management' },
