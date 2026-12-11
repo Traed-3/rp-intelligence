@@ -3,7 +3,7 @@ import { canReadConstruction } from '@/lib/construction'
 import { canUseFieldSurveys, isSurveyOnly } from '@/lib/field-surveys'
 import { BILLING_READ_ROLES } from '@/lib/billing'
 import { canReadCompliance } from '@/lib/compliance'
-import { CLOCK_BOARD_ROLES, PAYROLL_ROLES } from '@/lib/time-clock'
+import { CLOCK_BOARD_ROLES, HR_MANAGER_ROLES, PAYROLL_ROLES } from '@/lib/time-clock'
 import { roleMayVisit, isFieldRole, isShopWorkRole, noAccountingOrHr } from '@/lib/role-access'
 
 /**
@@ -85,9 +85,10 @@ const navItems: NavItem[] = [
     // New-hire packets, the truck log guide and the blank DOT forms (Trae, 12/01/26: its own entry under Human Resources).
     item({ href: '/compliance/forms', label: 'New Hire & Forms', short: 'New Hire', icon: UserPlus, compliance: true, module: 'compliance' }),
     item({ href: '/reports/payroll', label: 'Payroll Hours', short: 'Payroll', icon: Clock, roles: PAYROLL_ROLES, module: 'reports_payroll' }),
-    // Who is clocked in right now and the last thing they logged (managers; Trae, 12/8/26).
+    // Who is clocked in right now and the last thing they logged (Trae, 12/8/26). Every office login sees it (12/11/26).
     item({ href: '/time/board', label: 'On the Clock', short: 'On Clock', icon: Clock, roles: CLOCK_BOARD_ROLES, module: 'shop' }),
-    item({ href: '/time', label: 'Time Entries', short: 'Time', icon: CalendarClock, module: 'shop' }),
+    // Managers only (Trae, 12/11/26: non-managers get just On the Clock and Employee Lookup here).
+    item({ href: '/time', label: 'Time Entries', short: 'Time', icon: CalendarClock, roles: HR_MANAGER_ROLES, module: 'shop' }),
     // Everyone at the company in one searchable list (app/(app)/employees). Open to the office and manager roles.
     item({ href: '/employees', label: 'Employee Lookup', short: 'Employees', icon: Contact }),
   ] }),
