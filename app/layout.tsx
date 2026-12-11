@@ -3,6 +3,7 @@ import { Barlow_Condensed, IBM_Plex_Sans, IBM_Plex_Mono } from 'next/font/google
 import './globals.css'
 import { PWARegister } from '@/components/pwa-register'
 import { themeScript } from '@/components/ui/theme-toggle'
+import { desktopAppStartScript } from '@/lib/pwa-desktop-start'
 import { DemoBanner } from '@/components/demo-banner'
 import { IS_DEMO } from '@/lib/demo'
 
@@ -50,6 +51,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-full flex flex-col">
         {/* Sets light/dark before first paint so there is no flash. */}
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        {/* The installed app on a computer opens the person's start page, not the phone tiles (lib/pwa-desktop-start.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: desktopAppStartScript }} />
         <PWARegister />
         <DemoBanner />
         {children}

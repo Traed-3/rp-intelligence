@@ -1842,3 +1842,15 @@ Only for senders on RESEND_COPY_DOMAINS (default rpintelligence.app); RESEND_COP
 filter files the copies (From alerts@/dot@) into a "Sent by RP Intel" folder. A NEW send must go through withSenderCopy. EXCEPTION: invites (temporary passwords) use { copy: false } (reply-to only);
 any new email that carries a password, reset link or token must do the same.
 Test: tests/email-copy.test.ts.
+
+---
+
+## INSTALLED APP ON A COMPUTER OPENS THE START PAGE (added 2026-12-11)
+
+Trae, 12/11/26, after installing RP Intelligence on a Windows PC from the browser: the installed app opened the phone tiles
+(`/mobile`, the manifest's `start_url`). Now `desktopAppStartScript` (lib/pwa-desktop-start.ts, inline in app/layout.tsx
+beside themeScript, so it runs before first paint) sends a full load of `/mobile` to `/` (the person's own landing page)
+when the page runs as the INSTALLED app (`display-mode` is not `browser`) and the main pointer is a mouse or trackpad
+(`(pointer: fine) and (hover: hover)`). Phones, iPads, touch tablets and a normal browser tab keep the tiles; a click to
+/mobile inside the app (client navigation) and `/mobile?stay=1` keep them too. Do NOT change `start_url` to do this:
+without a manifest `id`, Chrome and Edge treat the start_url as the app's identity, and changing it breaks installed icons.
