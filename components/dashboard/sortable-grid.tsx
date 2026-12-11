@@ -30,7 +30,7 @@ export function SortableGrid({ items, className }: { items: Item[]; className?: 
   useEffect(() => {
     const root = grid.current
     if (!root) return
-    type Drag = { key: string; el: HTMLElement; pointerId: number; touch: boolean; startX: number; startY: number; offX: number; offY: number; tx: number; ty: number; live: boolean; timer?: ReturnType<typeof setTimeout>; before: string }
+    type Drag = { key: string; el: HTMLElement; pointerId: number; touch: boolean; startX: number; startY: number; offX: number; offY: number; tx: number; ty: number; live: boolean; timer?: ReturnType<typeof setTimeout>; before: string; now?: string[] }
     let d: Drag | null = null
     let swallowClick = false
 
@@ -82,11 +82,13 @@ export function SortableGrid({ items, className }: { items: Item[]; className?: 
         return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom
       })
       if (over) {
-        const cur = keys()
+        // The order this drag has made so far. Read from the drag, not the page: React may not have redrawn the squares yet.
+        const cur = [...(d.now ?? keys())]
         const from = cur.indexOf(d.key), to = cur.indexOf(over.dataset.key!)
         if (from !== -1 && to !== -1) {
           cur.splice(from, 1)
           cur.splice(to, 0, d.key)
+          d.now = cur
           setOrder(cur)
         }
       }
@@ -100,7 +102,8 @@ export function SortableGrid({ items, className }: { items: Item[]; className?: 
       was.el.style.transform = ''
       if (!was.live) return
       setDragKey(null)
-      const now = keys()
+      // A quick drag can end before the squares are redrawn, so the page may still show the old order.
+      const now = was.now ?? keys()
       if (now.join('|') === was.before) return
       setNote({ text: 'Saving your order…' })
       saveDashboardOrder(now)

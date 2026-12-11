@@ -1854,3 +1854,32 @@ when the page runs as the INSTALLED app (`display-mode` standalone, window-contr
 (`(pointer: fine) and (hover: hover)`). Phones, iPads, touch tablets and a normal browser tab keep the tiles; a click to
 /mobile inside the app (client navigation) and `/mobile?stay=1` keep them too. Do NOT change `start_url` to do this:
 without a manifest `id`, Chrome and Edge treat the start_url as the app's identity, and changing it breaks installed icons.
+
+---
+
+## MENU: CREW BOARD / DISPATCH ON ONE LINE, RIGHT-CLICK SHORTCUTS, AUTO-HIDE (added 2026-12-11)
+
+Trae, 12/11/26: remove Crew Dispatch from the Construction list and make Crew Board / Dispatch one line; right-click any menu
+entry -> "create shortcut on" menu bar, My Plate or dashboard; an option in settings to auto-hide the main menu.
+- One line, two pages: a NavItem may carry `parts` (lib/nav-items.ts, `NavPart` {href, label, title?}); the side menu draws each
+  part as its own link on one row, the open one in bold. Construction's "Crew Board / Dispatch" is the only one so far. The phone
+  list (flatNav) shows it as one entry (Crew Board); Dispatch is also on the Crew Board's own button and the Construction hub tile.
+- Shortcuts: `profiles.ui_prefs.shortcuts` {bar, plate, dashboard: href[]} (lib/shortcuts.ts, pure; at most 12 per place; no
+  migration, ui_prefs is jsonb). Only pages in the person's OWN menu (`shortcutTargets(buildNav(who).sidebar)`, both halves of a
+  split line), checked again on the server in `saveShortcut` (settings/personalize/actions.ts) and again when drawn
+  (`shortcutsFor`), so a page someone loses access to drops off by itself. Survey-only logins get none.
+  - Right-click menu: components/app-nav.tsx (`openScMenu`), drawn outside the aside. Tick = already there; pressing again takes it off.
+  - Menu bar = a strip of buttons across the top of every page on the computer (`ShortcutBar`, components/shortcuts/shortcut-tiles.tsx,
+    in the (app) layout). It is separate from the side menu ("main menu").
+  - My Plate = squares left of Clock In / Clock Out (`PlateShortcuts` in `ClockButton`, app/(app)/my/simple-plate.tsx; loads through
+    lib/shortcuts-server.ts `loadShortcuts`).
+  - Dashboard = `ShortcutCard` squares in the SortableGrid, key `sc:<href>` (`dashShortcutKey`), saved in dashboard.order with the
+    department cards (`saveDashboardOrder` accepts them). `savePrefs` (Personalize Save / Back to standard) keeps the shortcuts,
+    the `sc:` keys and navAutoHide.
+  - Each shortcut has a small X (`ShortcutRemove`); Settings -> Personalize -> Shortcuts lists them by place.
+- Auto-hide: `ui_prefs.navAutoHide` (Settings -> Personalize -> Main menu, `saveNavAutoHide`). The aside becomes fixed and slides
+  out when the pointer touches the left 8 px (a short gold line marks it), away 350 ms after it leaves, on focus (Tab), and away
+  on a tap outside it or a new page. Computer only; the phone is unchanged.
+- SortableGrid fix (same day): the drop reads the order from the drag itself (`d.now`), not the page, because a quick drag can
+  end before React redraws the squares (the order was then never saved).
+- Test: tests/shortcuts.test.ts.
