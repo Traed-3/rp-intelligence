@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { buildNav, flatNav, HR_KEY } from '@/lib/nav-items'
+import { buildNav, byNavGroup, flatNav, HR_KEY, navGroup } from '@/lib/nav-items'
 import { canReadCompliance } from '@/lib/compliance'
 import { canSeeClockBoard } from '@/lib/time-clock'
 
-/** HR-Employee's own pages for a person (Trae, 12/11/26: non-managers get only On the Clock and Employee Lookup).
- *  The Expenses / All Tickets copies every department lists are left out here; they have their own test below. */
+/** What a person sees under HR-Employee (Trae, 12/11/26: non-managers get only On the Clock and Employee Lookup). */
 const hrFor = (role: string, complianceGranted = false) => {
   const hr = buildNav({ role, userId: 'u1', complianceGranted }).sidebar.find(i => i.href === HR_KEY)
-  return hr ? (hr.children ?? []).filter(c => !c.copy).map(c => c.label) : null
+  return hr ? (hr.children ?? []).map(c => c.label) : null
 }
 
 describe('HR-Employee menu', () => {
@@ -46,41 +45,26 @@ describe('HR-Employee menu', () => {
   })
 })
 
-describe('Expenses and All Tickets under each department (Trae, 12/11/26)', () => {
+describe('the departments group (Trae, 12/11/26)', () => {
   const nav = buildNav({ role: 'owner', userId: 'u1', complianceGranted: true }).sidebar
-  const under = (href: string) => (nav.find(i => i.href === href)?.children ?? [])
+  const ordered = byNavGroup(nav)
 
-  it('lists both under Maintenance, Service Dispatch, Construction, Inventory and HR-Employee', () => {
-    for (const dept of ['/maintenance', '/service', '/construction', '/inventory', HR_KEY]) {
-      const labels = under(dept).map(c => c.label)
-      expect(labels, dept).toContain('Expenses')
-      expect(labels, dept).toContain('All Tickets')
-    }
+  it('is Maintenance, Service Dispatch, Construction, Inventory, HR-Employee, Expenses, All Tickets', () => {
+    expect(ordered.filter(i => navGroup(i) === 2).map(i => i.label))
+      .toEqual(['Maintenance', 'Service Dispatch', 'Construction', 'Inventory', 'HR-Employee', 'Expenses', 'All Tickets'])
   })
 
-  it("opens each department's Expenses on its own kind", () => {
-    const exp = (dept: string) => under(dept).find(c => c.label === 'Expenses')?.href
-    expect(exp('/maintenance')).toBe('/expenses?type=asset')
-    expect(exp('/service')).toBe('/expenses?type=store')
-    expect(exp('/construction')).toBe('/expenses?type=project')
-    expect(exp('/inventory')).toBe('/expenses?type=general')
-    expect(exp(HR_KEY)).toBe('/expenses')
+  it('lists Expenses and All Tickets on their own, never under a department', () => {
+    expect(nav.flatMap(i => i.children ?? []).some(c => c.label === 'Expenses' || c.label === 'All Tickets')).toBe(false)
   })
 
-  it('keeps the main-list entries and never lists a page twice on the phone', () => {
-    expect(nav.some(i => i.href === '/expenses')).toBe(true)
-    expect(nav.some(i => i.href === '/service/tickets/log')).toBe(true)
+  it('moves Truck Parts out of the main list and under Inventory, and nothing else is under Inventory', () => {
+    expect(nav.some(i => i.href === '/reports/truck-parts')).toBe(false)
+    expect((nav.find(i => i.href === '/inventory')?.children ?? []).map(c => c.label)).toEqual(['Truck Parts'])
+  })
+
+  it('never lists a page twice on the phone', () => {
     const flat = flatNav(nav).map(i => i.href)
     expect(flat.filter((h, n) => flat.indexOf(h) !== n)).toEqual([])
-  })
-
-  it('moves Truck Parts out of the main list and under Inventory', () => {
-    expect(nav.some(i => i.href === '/reports/truck-parts')).toBe(false)
-    expect(under('/inventory').map(c => c.label)).toContain('Truck Parts')
-  })
-
-  it('gives techs no Expenses copies (they cannot open Expenses)', () => {
-    const tech = buildNav({ role: 'service_tech', userId: 'u1' }).sidebar
-    expect(tech.flatMap(i => i.children ?? []).some(c => c.label === 'Expenses')).toBe(false)
   })
 })
