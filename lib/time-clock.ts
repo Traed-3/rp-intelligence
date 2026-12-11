@@ -12,8 +12,19 @@ export const TIME_ZONE = 'America/New_York'
 /** Who may fix, add, approve and delete time. construction_manager is here because the crews answer to him. */
 export const TIME_MANAGER_ROLES: readonly string[] = ['owner', 'manager', 'shop_manager', 'construction_manager', 'construction_superintendent']
 export const isTimeManager = (role: string | null | undefined) => TIME_MANAGER_ROLES.includes(role ?? '')
-/** Who may open the On the Clock board (/time/board): the time managers plus the construction admin (Peggy), who needs to see where the crews are but does not fix or approve time (Trae, 12/9/26). */
-export const CLOCK_BOARD_ROLES: readonly string[] = [...TIME_MANAGER_ROLES, 'construction_admin']
+/**
+ * The managers. Under Human Resources they keep what their role allows (DQF & Certs, New Hire & Forms, Payroll Hours,
+ * Time Entries); everyone else gets ONLY On the Clock and Employee Lookup (Trae, 12/11/26: "office staff has the ability
+ * to see on the clock and employee look up but the rest of human resources should be removed ... that goes for anyone
+ * who is not a manager"). Techs, mechanics and shop employees still get no Human Resources at all.
+ */
+export const HR_MANAGER_ROLES: readonly string[] = ['owner', 'manager', 'shop_manager', 'construction_manager']
+export const isHrManager = (role: string | null | undefined) => HR_MANAGER_ROLES.includes(role ?? '')
+/**
+ * Who may open the On the Clock board (/time/board): every office login, managers or not (Trae, 12/11/26), never the
+ * techs, mechanics or shop employees. Only the time managers fix or approve time from it.
+ */
+export const CLOCK_BOARD_ROLES: readonly string[] = [...TIME_MANAGER_ROLES, 'construction_admin', 'parts_manager', 'office_staff', 'viewer']
 export const canSeeClockBoard = (role: string | null | undefined) => CLOCK_BOARD_ROLES.includes(role ?? '')
 /** Who may open the payroll report (unchanged). */
 export const PAYROLL_ROLES: readonly string[] = ['owner', 'manager', 'shop_manager']

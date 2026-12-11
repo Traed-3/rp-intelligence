@@ -497,7 +497,7 @@ module key `compliance`; roles owner/manager/construction_manager — `lib/compl
 - 2026-11-05: per-person DQF access. `hr_compliance_settings.access_profile_ids` (migration hr_compliance_access.sql, APPLIED)
   lists people of ANY role with full DQF & Certs access (`hasComplianceGrant` in lib/compliance-guard.ts; nav gets
   `complianceGranted` from the (app) layout). Edited in DQF → Notices & settings → "Who else can use DQF & Certs" (owners/managers).
-  Peggy Wilmoth (role viewer) is on it.
+  Peggy Wilmoth was on it; taken off 12/11/26 (Trae: only managers keep DQF & Certs). The list is empty.
 - 2026-11-16: blank RP-letterhead DOT forms + "no previous DOT employer" check mark.
 - 2026-11-16: "Drivers Statement of On-Duty Hours" is required for a DOT driver hired in the last 6 months, optional after (Trae; matches the 11/13/26 requirements sheet). The type stays `applies_to: optional`; the rule is by name in `isRequiredFor` (lib/compliance.ts, `ON_DUTY_TYPE_NAME` / `ON_DUTY_KEEP_MONTHS`). Do not rename that type without updating the constant.
   Forms: `/compliance/forms` (button "Forms" on the DQF home, "Blank forms" on a driver file and the audit) lists every form
@@ -1438,7 +1438,7 @@ time - maybe thru a manager", plus his own reminder at 7 PM Mon-Fri, plus two we
 
 Trae, 12/8/26: "clock in the techs that are clocked in on their logs ... so we can get an idea of how the software would work
 if they were using it and how we can see whos clocked in and what they are doing", then "wheres my board".
-- `/time/board` (`CLOCK_BOARD_ROLES` = the time managers + construction_admin, who may look but not fix or approve: Trae 12/9/26, Peggy; menu: Human Resources -> On the Clock; buttons on /time and /time/approvals). Rules are
+- `/time/board` (`CLOCK_BOARD_ROLES` = the time managers + every other office login: construction_admin, parts_manager, office_staff, viewer, who may look but not fix or approve (Trae 12/11/26); menu: Human Resources -> On the Clock; buttons on /time and /time/approvals). Rules are
   pure in lib/clock-board.ts (tests/clock-board.test.ts): `doingOf` (the newest log line and its time, from `notes`),
   `placeOf`, `isMoving`, `buildBoard`. People on the clock are grouped by site (biggest first), then On the road, Shop,
   No site logged; then Clocked out today; then Not in today (anyone with time in the last 14 days and none today).
@@ -1477,6 +1477,16 @@ if they were using it and how we can see whos clocked in and what they are doing
   95dda911-...; the construction crews send to both, so an email already read from const.log.rp is dropped by its Message-ID and
   its rptrucklog thread joins the construction one). `SENDER` maps Trae's Work Proton (tdodson) to his login (finance.trae).
   Both live.py (board) and the 7:15 AM hours import use it, so service, shop and office hours load from rptrucklog too.
+
+## HUMAN RESOURCES MENU: MANAGERS ONLY (Trae, 12/11/26)
+"make sure that office staff has the ability to see on the clock and employee look up but the rest of human resources should be
+removed ... that goes for anyone who is not a manager". Managers = `HR_MANAGER_ROLES` in lib/time-clock.ts (owner, manager,
+shop_manager, construction_manager). Everyone else who signs in to the office side (construction_superintendent, construction_admin,
+parts_manager, office_staff, viewer) gets ONLY On the Clock and Employee Lookup under Human Resources. DQF & Certs / New Hire & Forms
+by role = owner, manager, construction_manager (`COMPLIANCE_*_ROLES`); the DQF access list by name still opens it (empty since
+12/11/26). Time Entries in the menu = `HR_MANAGER_ROLES`; the /time page itself still shows a person their own hours. Ernie (the
+superintendent) is still a time manager, so Fix & Approve stays on his board. Techs, mechanics and shop employees: no Human
+Resources at all, as before. Test: tests/hr-menu.test.ts.
 
 ## TRAINING: WATCH-THROUGH + SIGN-OFF (11/30/26)
 - `/training` videos are listed in `lib/training.ts` (pure). Every video must be watched all the way through and then signed; the record is `training_records` (migration training_records.sql, APPLIED; service role only), one row per person per video per `version`.

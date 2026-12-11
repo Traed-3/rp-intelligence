@@ -20,7 +20,7 @@ describe('Construction Superintendent', () => {
     expect(roleMayVisit(role, '/construction/jobs')).toBe(true)
     expect(canAssignPlate(role)).toBe(true)
     expect(TIME_MANAGER_ROLES).toContain(role)
-    expect(canReadCompliance(me)).toBe(true)
+    expect(canReadCompliance(me)).toBe(false)   // not a manager: Human Resources = On the Clock + Employee Lookup (Trae, 12/11/26)
     expect(noAccountingOrHr(role)).toBe(false)
   })
 
