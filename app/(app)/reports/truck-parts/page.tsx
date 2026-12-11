@@ -19,6 +19,9 @@ import {
 export const metadata = { title: 'Truck Parts by Person' }
 export const maxDuration = 60
 
+/** The shared table has no cell padding of its own; every page adds it (as Receipts by payment type does). */
+const CELLS = 'text-left [&_th]:px-3 [&_th]:py-2 [&_td]:px-3 [&_td]:py-2 [&_td]:align-top'
+
 type SP = { view?: string; person?: string; issue?: string; range?: string; from?: string; to?: string; all?: string }
 
 const fmt = (day: string) => `${day.slice(5, 7)}/${day.slice(8, 10)}/${day.slice(2, 4)}`
@@ -119,7 +122,7 @@ function People({ report, keep }: { report: Report; keep: Keep }) {
   return (
     <>
       <SectionCard title="By person" flush>
-        <DataTable>
+        <DataTable className={CELLS}>
           <thead>
             <tr>
               <th>Person</th><th className="text-right">Tickets</th><th className="text-right">With parts</th><th className="text-right">Part lines</th>
@@ -190,7 +193,7 @@ function PersonView({ report, personKey, ticketHref, keep }: { report: Report; p
       </div>
       {most.length > 0 && (
         <SectionCard title="Parts used most" flush>
-          <DataTable>
+          <DataTable className={CELLS}>
             <thead><tr><th>Part</th><th>Part #</th><th className="text-right">Tickets</th><th className="text-right">Pieces</th><th className="text-right">Sell value</th></tr></thead>
             <tbody>
               {most.map((m, i) => (
@@ -206,7 +209,7 @@ function PersonView({ report, personKey, ticketHref, keep }: { report: Report; p
       )}
       <SectionCard title={`Every part line (${num(lines.length)})`} hint="Click a line to open the ticket and its scan." flush>
         {lines.length === 0 ? <EmptyState>No parts on {p.name}&apos;s tickets in these dates.</EmptyState> : (
-          <DataTable>
+          <DataTable className={CELLS}>
             <thead>
               <tr><th>Date</th><th>Site</th><th>WO / job</th><th>Truck</th><th className="text-right">Qty</th><th>Part #</th><th>Description</th><th>From</th><th className="text-right">Price ea</th><th className="text-right">Value</th><th>Problem</th></tr>
             </thead>
@@ -256,7 +259,7 @@ function Fix({ report, issue, all, ticketHref, keep }: { report: Report; issue?:
       </p>
       {rows.length === 0 ? <EmptyState>Nothing to fix here.</EmptyState> : (
         <SectionCard title={`${num(rows.length)} ticket${rows.length === 1 ? '' : 's'}`} flush>
-          <DataTable>
+          <DataTable className={CELLS}>
             <thead><tr><th>Date</th><th>Person</th><th>Site</th><th>WO / job</th><th>What is wrong</th><th>Lines to look at</th><th /></tr></thead>
             <tbody>
               {shown.map(r => {
