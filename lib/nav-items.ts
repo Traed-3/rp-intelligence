@@ -12,19 +12,31 @@ import { TRUCK_PARTS_ROLES } from '@/lib/truck-parts'
  * Used by the sidebar / phone bar (components/app-nav.tsx) and by
  * Settings → Personalize, so the two can never disagree.
  */
-export type NavItem = { key: string; href: string; label: string; short?: string; icon: AppIcon; match?: string[]; construction?: boolean; billing?: boolean; compliance?: boolean; module?: string; gold?: boolean; roles?: readonly string[]; children?: NavItem[]; toggle?: boolean }
+export type NavItem = { key: string; href: string; label: string; short?: string; icon: AppIcon; match?: string[]; construction?: boolean; billing?: boolean; compliance?: boolean; module?: string; gold?: boolean; roles?: readonly string[]; children?: NavItem[]; toggle?: boolean; copy?: boolean }
 
 const item = (i: Omit<NavItem, 'key'>): NavItem => ({ key: i.href, ...i })
 
 /**
  * Drop-down entries (Trae, 11/30/26). `children` are pages listed under an entry once it is opened: Quotes & Invoices
  * under Construction. `toggle: true` is a heading with no page of its own that only opens and closes its list:
- * Human Resources. Its href is a name, never an address.
+ * HR-Employee. Its href is a name, never an address.
+ * `copy: true` is a second link to a page that already has its own entry in the main list (Expenses and All Tickets
+ * under each department). It shows only in the computer's drop-down lists, never twice on the phone.
  */
 export const HR_KEY = '#hr'
-/** The same entries as one plain list (phone bar, phone menu): a heading is left out, its pages are kept. */
-export const flatNav = <T extends { toggle?: boolean; children?: T[] }>(items: T[]): T[] =>
-  items.flatMap(i => (i.toggle ? i.children ?? [] : [i, ...(i.children ?? [])]))
+/** The same entries as one plain list (phone bar, phone menu): a heading is left out, its pages are kept, copies are dropped. */
+export const flatNav = <T extends { toggle?: boolean; copy?: boolean; children?: T[] }>(items: T[]): T[] =>
+  items.flatMap(i => (i.toggle ? i.children ?? [] : [i, ...(i.children ?? [])])).filter(i => !i.copy)
+
+/**
+ * Expenses and All Tickets listed under Maintenance, Service Dispatch, Construction, Inventory and HR-Employee
+ * (Trae, 12/11/26). Each department's Expenses opens on its own kind of expense (truck/asset, store, project, shop
+ * stock); HR-Employee opens on all of them. The filter chips on the page still reach the rest.
+ */
+const deptLinks = (dept: string, expenseType?: string): NavItem[] => [
+  { key: `${dept}>expenses`, href: expenseType ? `/expenses?type=${expenseType}` : '/expenses', label: 'Expenses', icon: Receipt, match: ['/expenses'], copy: true },
+  { key: `${dept}>tickets`, href: '/service/tickets/log', label: 'All Tickets', short: 'Tickets', icon: ScrollText, module: 'service_dispatch', copy: true },
+]
 
 const surveysLink = item({ href: '/construction/surveys', label: 'Field Surveys', short: 'Surveys', icon: ClipboardCheck })
 /** Forms: site surveys, ICON boot surveys, hydrostatic and spill bucket test reports (and later pre-trip, accident report). */
@@ -33,7 +45,7 @@ const formsLink = item({ href: '/forms', label: 'Forms', icon: ClipboardCheck, g
 /**
  * The sidebar comes in three groups with an amber line between them (Trae, 11/28/26):
  * 1) Dashboard, RPMail, My Plate  2) the departments: Maintenance, Service Dispatch, Construction, Inventory,
- *    Human Resources (Inventory and Human Resources added 11/30/26)  3) everything else.
+ *    HR-Employee (Inventory and HR added 11/30/26; HR renamed HR-Employee 12/11/26)  3) everything else.
  * The first two groups keep this order; a person's own order (Settings → Personalize) applies to the rest.
  */
 const NAV_GROUPS: Record<string, number> = { '/dashboard': 1, '/rpmail': 1, '/my': 1, '/maintenance': 2, '/service': 2, '/construction': 2, '/inventory': 2, [HR_KEY]: 2 }
@@ -53,9 +65,9 @@ const navItems: NavItem[] = [
   // (they keep their own URLs, so the module stays highlighted while you're in any of them).
   // Shop/Tickets can be blocked separately from Maintenance itself (see lib/modules.ts),
   // so this hub link only disappears if the Maintenance & Assets module specifically is blocked.
-  item({ href: '/maintenance', label: 'Maintenance', short: 'Maint.', icon: Wrench, match: ['/maintenance', '/assets', '/tickets', '/shop'], module: 'maintenance' }),
+  item({ href: '/maintenance', label: 'Maintenance', short: 'Maint.', icon: Wrench, match: ['/maintenance', '/assets', '/tickets', '/shop'], module: 'maintenance', children: deptLinks('/maintenance', 'asset') }),
   // 7-Eleven / Wawa / Sunoco service calls, synced from rpdispatcher + rpinvoicing.
-  item({ href: '/service', label: 'Service Dispatch', short: 'Service', icon: Fuel, module: 'service_dispatch' }),
+  item({ href: '/service', label: 'Service Dispatch', short: 'Service', icon: Fuel, module: 'service_dispatch', children: deptLinks('/service', 'store') }),
   // `construction: true` marks a link as gated to the Construction roles.
   item({ href: '/construction', label: 'Construction', short: 'Build', icon: HardHat, construction: true, module: 'construction', children: [
     // Listed under Construction once Construction is opened. A person with billing but no Construction keeps it in the main list (see buildNav).
@@ -72,6 +84,7 @@ const navItems: NavItem[] = [
     // What was bought and what has come in, per project (Trae, 12/9/26). Construction techs get it too (lib/role-access.ts).
     item({ href: '/construction/received', label: 'Purchased & Received', short: 'Received', icon: Package, construction: true, module: 'construction' }),
     item({ href: '/construction/reports', label: 'Reports', icon: ChartColumn, construction: true, module: 'construction' }),
+    ...deptLinks('/construction', 'project'),
   ] }),
   // Find any site by number, street, city or brand (Trae, 11/18/26: straight from the main menu, not only the Construction hub).
   item({ href: '/construction/sites', label: 'Site Lookup', short: 'Sites', icon: Search, construction: true, module: 'construction' }),
@@ -79,13 +92,15 @@ const navItems: NavItem[] = [
   formsLink,
   // Every ticket the techs emailed in, typed out and searchable (Trae, 11/25/26: one click from the main menu).
   item({ href: '/service/tickets/log', label: 'All Tickets', short: 'Tickets', icon: ScrollText, module: 'service_dispatch' }),
-  // Parts written on the tickets, by tech and truck, and the tickets to fix (Trae, 12/11/26).
-  item({ href: '/reports/truck-parts', label: 'Truck Parts', short: 'Parts', icon: Package, roles: TRUCK_PARTS_ROLES, module: 'service_dispatch' }),
-  item({ href: '/inventory', label: 'Inventory', short: 'Stock', icon: Package, module: 'inventory' }),
-  // Human Resources: a heading that opens a list. Each page keeps its own rule for who may open it.
-  item({ href: HR_KEY, label: 'Human Resources', short: 'HR', icon: Users, toggle: true, children: [
+  item({ href: '/inventory', label: 'Inventory', short: 'Stock', icon: Package, module: 'inventory', children: [
+    // Parts written on the tickets, by tech and truck, and the tickets to fix (Trae, 12/11/26: under Inventory, not the main list).
+    item({ href: '/reports/truck-parts', label: 'Truck Parts', short: 'Parts', icon: Package, roles: TRUCK_PARTS_ROLES, module: 'service_dispatch' }),
+    ...deptLinks('/inventory', 'general'),
+  ] }),
+  // HR-Employee (was Human Resources; Trae, 12/11/26): a heading that opens a list. Each page keeps its own rule for who may open it.
+  item({ href: HR_KEY, label: 'HR-Employee', short: 'HR', icon: Users, toggle: true, children: [
     item({ href: '/compliance', label: 'DQF & Certs', short: 'DQF', icon: ShieldCheck, compliance: true, module: 'compliance' }),
-    // New-hire packets, the truck log guide and the blank DOT forms (Trae, 12/01/26: its own entry under Human Resources).
+    // New-hire packets, the truck log guide and the blank DOT forms (Trae, 12/01/26: its own entry under HR-Employee).
     item({ href: '/compliance/forms', label: 'New Hire & Forms', short: 'New Hire', icon: UserPlus, compliance: true, module: 'compliance' }),
     item({ href: '/reports/payroll', label: 'Payroll Hours', short: 'Payroll', icon: Clock, roles: PAYROLL_ROLES, module: 'reports_payroll' }),
     // Who is clocked in right now and the last thing they logged (Trae, 12/8/26). Every office login sees it (12/11/26).
@@ -94,6 +109,7 @@ const navItems: NavItem[] = [
     item({ href: '/time', label: 'Time Entries', short: 'Time', icon: CalendarClock, roles: HR_MANAGER_ROLES, module: 'shop' }),
     // Everyone at the company in one searchable list (app/(app)/employees). Open to the office and manager roles.
     item({ href: '/employees', label: 'Employee Lookup', short: 'Employees', icon: Contact }),
+    ...deptLinks(HR_KEY),
   ] }),
   // Company-wide calendar that overlays Maintenance and Construction items.
   item({ href: '/calendar', label: 'Calendar', icon: CalendarDays }),
@@ -131,13 +147,14 @@ export function buildNav({ role, userId, blockedModules, complianceGranted, hasR
     (canReadCompliance({ id: userId, role }, !!complianceGranted) || !i.compliance) &&
     (!i.roles || i.roles.includes(role ?? '')) &&
     !(i.module && blocked.has(i.module)) &&
-    roleMayVisit(role, i.href)   // techs, mechanics, shop employees: only what lib/role-access.ts lists
+    roleMayVisit(role, i.href.split('?')[0])   // techs, mechanics, shop employees: only what lib/role-access.ts lists
   const sidebar: NavItem[] = (surveyOnly ? [surveysLink] : navItems.filter(i => i !== formsLink || canForms).flatMap(i => {
     const kids = (i.children ?? []).filter(ok)
-    // A heading shows when at least one of its pages does. Human Resources never shows for techs, mechanics and shop employees.
-    if (i.toggle) return kids.length && !noAccountingOrHr(role) ? [{ ...i, children: kids }] : []
-    // A person who may not open the entry itself still gets the pages under it, in the main list.
-    return ok(i) ? [{ ...i, children: kids }] : kids
+    // A heading shows when at least one of its own pages does (Expenses / All Tickets copies don't count).
+    // HR-Employee never shows for techs, mechanics and shop employees.
+    if (i.toggle) return kids.some(k => !k.copy) && !noAccountingOrHr(role) ? [{ ...i, children: kids }] : []
+    // A person who may not open the entry itself still gets the pages under it, in the main list (copies already are there).
+    return ok(i) ? [{ ...i, children: kids }] : kids.filter(k => !k.copy)
   })
   ).flatMap(i => (i.href === '/calendar' && isFieldRole(role) ? [i, receiptLink] : [i]))
     .flatMap(i => (i.href === '/dashboard' && hasRpmail ? [i, rpmailLink] : [i]))

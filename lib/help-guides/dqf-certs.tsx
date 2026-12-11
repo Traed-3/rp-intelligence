@@ -13,7 +13,7 @@ export const guide: WrittenGuide = {
   open: { href: '/compliance', label: 'Open DQF & Certs' },
   parts: [
     { id: 'open', title: 'Get to DQF & Certs', steps: [
-      <>Press <b>Human Resources</b> in the menu to open its list, then press <b>DQF &amp; Certs</b>. On a phone, press the <b>DQF &amp; Certs</b> square on the home screen.</>,
+      <>Press <b>HR-Employee</b> in the menu to open its list, then press <b>DQF &amp; Certs</b>. On a phone, press the <b>DQF &amp; Certs</b> square on the home screen.</>,
       <>The page is titled <b>DQF &amp; Certifications</b>. The buttons at the top go to <b>DOT file audit</b>, <b>Forms &amp; new-hire packets</b>, <b>Matrix</b>, <b>Notices &amp; settings</b> and <b>Add employee</b>.</>,
       <>On the other pages, the link <b>DQF &amp; Certifications</b> at the top left brings you back here.</>,
     ] },
@@ -65,7 +65,7 @@ export const guide: WrittenGuide = {
       <>Press <b>Add employee</b>. Certifications are added afterward from the person&rsquo;s file.</>,
     ], note: <>To change someone later, open their file and press <b>Edit employee details</b> at the bottom. When someone leaves, tick <b>Former employee</b> there and press <b>Save</b>: tracking and notices stop, and they move to the <b>Former employees</b> filter.</> },
     { id: 'forms', title: 'New hire packets and blank forms', steps: [
-      <>Press <b>New Hire &amp; Forms</b> under <b>Human Resources</b> in the menu, or <b>Forms &amp; new-hire packets</b> on the main page.</>,
+      <>Press <b>New Hire &amp; Forms</b> under <b>HR-Employee</b> in the menu, or <b>Forms &amp; new-hire packets</b> on the main page.</>,
       <>At the top is <b>Company new-hire packet</b>: the whole packet for every new hire, then each piece of it by itself (handbook, drug testing policy, direct deposit, tax forms, I-9 and the guides).</>,
       <>Next is <b>New-hire driver packets</b>. Pick the one for a driver who has driven before and has a DOT card, or the one for a first-time driver. Each has an instruction sheet and every form that driver fills out.</>,
       <>Then <b>New-hire handouts</b> (the truck log guide), and the blank DOT forms one at a time: <b>At hire (once)</b>, <b>Kept current</b>, <b>Every 12 months</b>, <b>Company practice</b> and <b>Reference</b>.</>,
@@ -86,7 +86,7 @@ export const guide: WrittenGuide = {
       <>Only an Owner or a Manager can change this list. For everyone else the boxes are grayed out.</>,
     ], note: <>Service techs, construction techs, mechanics and shop employees can never open DQF &amp; Certs, even if they are ticked on the list.</> },
     { id: 'lookup', title: 'Employee Lookup', steps: [
-      <>Press <b>Human Resources</b> in the menu, then <b>Employee Lookup</b>. It lists everyone with a login.</>,
+      <>Press <b>HR-Employee</b> in the menu, then <b>Employee Lookup</b>. It lists everyone with a login.</>,
       <>Type a name, job, phone number or email in the box. The list narrows as you type.</>,
       <>Each person shows their job, phone, email and whether they are <b>Clocked in</b> or <b>Clocked out</b>. Press the phone number to call or the email to write.</>,
       <>An Owner, Manager or Shop Manager also sees an <b>Hours</b> link that goes to that person&rsquo;s time. An Owner or Manager also sees former employees, grayed out at the bottom.</>,

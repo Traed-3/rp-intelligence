@@ -40,10 +40,15 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
   // A page with its own menu entry (Site Lookup, under /construction) lights up alone, not together with its parent.
   const lit = (i: NavItem) => on(i) && !flatItems.some(o => o !== i && o.href.startsWith(i.href + '/') && on(o))
   // Drop-down lists (Trae, 11/30/26). Construction shows its list while you are in Construction or on one of its pages.
-  // Human Resources is a heading: pressing it opens or closes its list, and it starts open when you are on one of its pages.
+  // HR-Employee is a heading: pressing it opens or closes its list, and it starts open when you are on one of its pages.
   // The arrow on any entry opens or closes its list without leaving the page (Trae, 12/1/26); what the arrow last did wins.
   const [openLists, setOpenLists] = useState<Record<string, boolean>>({})
-  const kidOn = (i: NavItem) => (i.children ?? []).some(lit)
+  // Expenses and All Tickets are listed under every department (Trae, 12/11/26). Only the department they were opened
+  // from keeps its list open and lights the entry; the main-list entry stays dark meanwhile. Any other menu press clears it.
+  const [copyFrom, setCopyFrom] = useState<string>()
+  const kidLit = (parent: NavItem, k: NavItem) => (!k.copy || parent.key === copyFrom) && lit(k)
+  const copyPaths = new Set(visibleNavItems.flatMap(p => (p.children ?? []).filter(k => k.copy && kidLit(p, k)).map(k => k.href.split('?')[0])))
+  const kidOn = (i: NavItem) => (i.children ?? []).some(k => kidLit(i, k))
   const isOpen = (i: NavItem) => !!i.children?.length && (openLists[i.key] ?? (i.toggle ? kidOn(i) : on(i) || kidOn(i)))
   // An opened list folds back up by itself when the person chose a time on Settings -> Personalize (Trae, 12/9/26: "when
   // you open Construction I want a way to automatically close the menu back up"); never while the pointer is on the menu.
@@ -92,7 +97,7 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
         {/* Nav links */}
         <nav aria-label="Main" className="flex-1 space-y-px overflow-y-auto px-3 py-2">
           {visibleNavItems.map((item, idx) => {
-            const isActive = !item.toggle && lit(item)
+            const isActive = !item.toggle && lit(item) && !copyPaths.has(item.href)
             // A short amber line where one group ends and the next begins (Trae, 11/28/26).
             const newGroup = !surveyOnly && idx > 0 && navGroup(item) !== navGroup(visibleNavItems[idx - 1])
             const kids = item.children ?? []
@@ -100,6 +105,7 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
             const within = !isActive && kidOn(item)   // one of its pages is the open page
             const arrowClass = cn('size-4 shrink-0 text-gray-400 transition-transform', open && 'rotate-180')
             const setOpen = (to: boolean) => { touch(item.key); setOpenLists(o => ({ ...o, [item.key]: to })) }
+            const pressed = () => { setCopyFrom(undefined); if (kids.length) setOpen(true) }
             return (
               <div key={item.key}>
               {newGroup && <div aria-hidden className="mx-2.5 my-2 h-px bg-amber-brand/70" />}
@@ -118,7 +124,7 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
                 // RPMail opens in a window of its own (Trae, 11/25/26), so it stays loaded while the rest of the app is used.
                 // A second press brings that window back without reloading it. Ctrl / Cmd / middle click still opens a tab.
                 // Pressing an entry that has a list opens the list, even after its arrow closed it.
-                onClick={item.href === '/rpmail' ? e => { if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && openMailWindow()) e.preventDefault() } : kids.length ? () => setOpen(true) : undefined}
+                onClick={item.href === '/rpmail' ? e => { if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && openMailWindow()) e.preventDefault() } : pressed}
                 title={item.href === '/rpmail' ? 'Opens in its own window' : undefined}
                 aria-current={isActive ? 'page' : undefined}
                 className={cn(rowClass(isActive, within), kids.length > 0 && 'pr-9')}
@@ -142,9 +148,9 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
               {open && (
                 <div className="mb-1 ml-[19px] mt-px space-y-px border-l border-white/15 pl-2">
                   {kids.map(kid => {
-                    const kidActive = lit(kid)
+                    const kidActive = kidLit(item, kid)
                     return (
-                      <Link key={kid.key} href={kid.href} aria-current={kidActive ? 'page' : undefined} onClick={() => touch(item.key)}
+                      <Link key={kid.key} href={kid.href} aria-current={kidActive ? 'page' : undefined} onClick={() => { touch(item.key); setCopyFrom(kid.copy ? item.key : undefined) }}
                         className={cn('group relative flex items-center gap-2 rounded-md px-2 py-[5px] text-[13px] transition-colors',
                           kidActive ? 'bg-sidebar-accent text-foreground' : 'text-gray-600 hover:bg-sidebar-accent hover:text-foreground focus-visible:bg-sidebar-accent focus-visible:text-foreground')}>
                         {kidActive && <span aria-hidden className="absolute -left-[9px] top-1 bottom-1 w-[2px] rounded-full bg-amber-brand" />}

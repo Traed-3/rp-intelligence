@@ -13,10 +13,10 @@ export const TIME_ZONE = 'America/New_York'
 export const TIME_MANAGER_ROLES: readonly string[] = ['owner', 'manager', 'shop_manager', 'construction_manager', 'construction_superintendent']
 export const isTimeManager = (role: string | null | undefined) => TIME_MANAGER_ROLES.includes(role ?? '')
 /**
- * The managers. Under Human Resources they keep what their role allows (DQF & Certs, New Hire & Forms, Payroll Hours,
+ * The managers. Under HR-Employee they keep what their role allows (DQF & Certs, New Hire & Forms, Payroll Hours,
  * Time Entries); everyone else gets ONLY On the Clock and Employee Lookup (Trae, 12/11/26: "office staff has the ability
  * to see on the clock and employee look up but the rest of human resources should be removed ... that goes for anyone
- * who is not a manager"). Techs, mechanics and shop employees still get no Human Resources at all.
+ * who is not a manager"). Techs, mechanics and shop employees still get no HR-Employee at all.
  */
 // construction_admin (Peggy) is here too: "peggy needs access to everything - shes an admin" (Trae, 12/11/26).
 export const HR_MANAGER_ROLES: readonly string[] = ['owner', 'manager', 'shop_manager', 'construction_manager', 'construction_admin']
