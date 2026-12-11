@@ -8,7 +8,7 @@ import { buttonVariants } from '@/components/ui/button'
 import { AutoRefresh } from '@/components/time/auto-refresh'
 import { ClockSyncNow } from '@/components/time/clock-sync-now'
 import { addDaysTo, hoursSince, hoursText, canSeeClockBoard, isTimeManager, nyDateLabel, nyDay, nyRange, nyTime } from '@/lib/time-clock'
-import { baseOf, buildBoard, deptOf, doingOf, homeOf, isMoving, placeOf, DEPT_LABEL, NO_SITE, type BoardEntry, type Dept } from '@/lib/clock-board'
+import { baseOf, buildBoard, deptOf, deskOf, doingOf, homeOf, isMoving, placeOf, DEPT_LABEL, NO_SITE, type BoardEntry, type Dept } from '@/lib/clock-board'
 
 export const dynamic = 'force-dynamic'
 
@@ -45,13 +45,13 @@ export default async function ClockBoardPage() {
       .eq('company_id', profile.company_id).gte('clock_in', lately.from).lt('clock_in', lately.before).limit(3000),
     admin.from('hr_employees').select('profile_id, department').eq('company_id', profile.company_id).not('profile_id', 'is', null).limit(1000),
   ])
-  // Sections by department (Trae, 12/11/26): from each person's DQF & Certs record, else their login role.
+  // Sections by department (Trae, 12/11/26): the employee file (DQF & Certs) decides; see deptOf.
   const deptOfProfile = new Map<string, string | null>(((hr ?? []) as { profile_id: string; department: string | null }[]).map(h => [h.profile_id, h.department]))
   const dept = (id: string, role: string | null | undefined, own?: string | null) => deptOf(deptOfProfile.get(id), role, own)
   const rows: BoardEntry[] = ([...(stillOpen ?? []), ...(todays ?? [])] as unknown as Raw[]).map(r => ({
     id: r.id, profile_id: r.profile_id, name: r.profiles?.full_name ?? 'Unknown', clock_in: r.clock_in, clock_out: r.clock_out, total_minutes: r.total_minutes,
     notes: r.notes, store_number: r.store_number, job_site: r.con_jobs?.site_number ?? null, job_id: r.con_job_id, needs_review: r.needs_review,
-    home: homeOf(r.profiles?.role), base: baseOf(r.profiles?.role), dept: dept(r.profile_id, r.profiles?.role, r.profiles?.board_dept),
+    home: homeOf(r.profiles?.role), base: baseOf(r.profiles?.role), desk: deskOf(r.profiles?.role, deptOfProfile.get(r.profile_id)), dept: dept(r.profile_id, r.profiles?.role, r.profiles?.board_dept),
   }))
   const regulars = new Map<string, { name: string; dept: Dept }>()
   for (const r of (recent ?? []) as unknown as { profile_id: string; profiles: { full_name: string | null; is_active: boolean | null; role: string | null; board_dept: string | null } | null }[]) {

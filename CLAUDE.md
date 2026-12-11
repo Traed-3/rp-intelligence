@@ -1469,10 +1469,14 @@ if they were using it and how we can see whos clocked in and what they are doing
   MAINTENANCE DEPARTMENT (Trae, 12/11/26): Austin Renner (lead mechanic), Ritchie Yatsko (mechanic / shop admin), Ariel Kerner
   (mechanic / facility maintenance), William Longo (mechanic / facility maintenance / shop fabricator). DQF shows the `mechanics`
   department as "Maintenance Department". "Shop" on the board is only a PLACE now (at the shop), never a section.
-  SECTION OVERRIDE (Trae, 12/11/26: "I should show up in office along with kelley and pw and chris H in shop"): `profiles.board_dept`
-  (construction | service | maintenance | parts | office; migration profiles_board_dept.sql, APPLIED 2026-12-11) beats the DQF
-  department. Set: Trae = office, Chris Hullihen = office (assistant service manager; Trae 12/11/26: "no it should say office"). Peggy (construction admin) is now Office by her DQF record (her
-  card still says Construction Office). No screen edits it yet: change it with SQL.
+  THE EMPLOYEE FILE DECIDES THE SECTION (Trae, 12/11/26: "if chris employee file (which is the dqf) says what he is then why is
+  on the clock showing different - it should verify with employee file"). `deptOf` takes hr_employees.department FIRST;
+  `profiles.board_dept` (migration profiles_board_dept.sql) is only a fallback for someone with no department on a file (none set
+  now). To move someone, change the department on their DQF & Certs employee file. Chris Hullihen = Service (Assistant Service
+  Manager); Trae's file was changed construction -> office 12/11/26 (he asked to be under Office).
+  DESK STAFF SHOW AT THE OFFICE (same day: Chris's card said "Shop" from "@ shop"; "it should say office"): `deskOf` (file
+  department Office / Management, or an owner / manager / office_staff / viewer login) turns "Shop" and "No site logged" into
+  Office; a site or "on the road" in their log still shows. Peggy's card still says Construction Office (homeOf).
   The Mac Studio reads BOTH truck logs (~/rps-timeclock/daily.py `MAILBOXES`: const.log.rp, then rptrucklog, RPMail mailbox
   95dda911-...; the construction crews send to both, so an email already read from const.log.rp is dropped by its Message-ID and
   its rptrucklog thread joins the construction one). `SENDER` maps Trae's Work Proton (tdodson) to his login (finance.trae).
