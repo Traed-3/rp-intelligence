@@ -8,7 +8,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { buttonVariants } from '@/components/ui/button'
 import { AddPerson, DayActions, DispatchCard, NewDispatch, type CardData, type Choice } from '@/components/construction/dispatch-card'
 import { DISPATCH_ALSO_PROFILE_IDS, DISPATCH_CC_ROLES, DISPATCH_COPY_TO, DISPATCH_PEOPLE_ROLES, TRUCK_LOG_MAILBOXES, addressLine, everyone, fmtDispatchDay, isCurrent, siteKey, truckLogVisits, visitText, type Dispatch, type DispatchPerson, type TruckLogLine } from '@/lib/crew-dispatch'
-import { crewName, loadRoster } from '@/lib/crew-board'
+import { canonInitials, crewName, loadRoster } from '@/lib/crew-board'
 import { loadSiteAddresses } from '@/lib/crew-dispatch-send'
 import { addDays, iso, parseISO } from '@/lib/date'
 import { nyDay } from '@/lib/time-clock'
@@ -109,7 +109,8 @@ export default async function CrewDispatchPage({ searchParams }: { searchParams:
   const href = (d: string) => `/construction/dispatch?date=${d}`
   const prev = iso(addDays(parseISO(date), -1))
   const next = iso(addDays(parseISO(date), 1))
-  const copyFrom = canWrite && dispatches.length === 0 ? lastDay?.[0]?.dispatch_date : undefined
+  // A day whose only cards have nobody on them yet (a job set there tentatively) can still start from the last day's crews.
+  const copyFrom = canWrite && dispatches.every(d => everyone(d).length === 0) ? lastDay?.[0]?.dispatch_date : undefined
   const shared = { people, ccPeople, equipment, tools, sites, canWrite }
 
   return (
@@ -173,7 +174,7 @@ export default async function CrewDispatchPage({ searchParams }: { searchParams:
                         <span className="font-semibold text-foreground">{e.site_number}</span>
                         <span className={status === 'no crew yet' ? 'text-xs text-warning' : 'text-xs text-success'}>{status}</span>
                       </div>
-                      <p className="text-xs text-muted-foreground">{[e.task_description, (e.crew ?? []).length ? `Crew: ${(e.crew ?? []).join(', ')}` : ''].filter(Boolean).join(' · ')}</p>
+                      <p className="text-xs text-muted-foreground">{[e.task_description, (e.crew ?? []).length ? `Crew: ${(e.crew ?? []).map((i: string) => canonInitials(roster, i)).join(', ')}` : ''].filter(Boolean).join(' · ')}</p>
                       {board && !covered.has(k) && <p className="text-xs text-muted-foreground">Crew Board: {board.join(', ')}</p>}
                       {seen.length > 0 && <p className="text-xs text-muted-foreground">Truck log: {seen.map(visitText).join('; ')}</p>}
                     </li>

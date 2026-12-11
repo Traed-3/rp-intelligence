@@ -101,7 +101,7 @@ export default async function JobDetailPage({
     ? await loadDispatchCrewMap(admin, company_id, crewToday, [...crewDays, crewToday].sort().at(-1)!, crewRoster)
     : new Map<string, string[]>()
   const boardCrew = crewDays.length ? await loadBoardCrewMap(admin, company_id, [...crewDays].sort()[0], [...crewDays].sort().at(-1)!) : new Map<string, string[]>()
-  const crewOf = (s: { schedule_date: string; site_number: string | null; crew: string[] | null }) => entryCrew(s, job.site_number, dispatchCrew, boardCrew)
+  const crewOf = (s: { schedule_date: string; site_number: string | null; crew: string[] | null }) => entryCrew(s, job.site_number, dispatchCrew, boardCrew, crewRoster)
   const nextCrew = (schedule ?? []).filter(s => s.schedule_date >= crewToday && s.entry_type !== 'time_off')
     .map(s => ({ date: s.schedule_date as string, crew: crewOf(s) })).filter(x => x.crew.length > 0)
     .sort((a, b) => a.date.localeCompare(b.date))[0] ?? null

@@ -49,11 +49,13 @@ export async function setCrew(_state: CrewState, formData: FormData): Promise<Cr
     return { ok: 'Back to the Master Schedule.' }
   }
 
-  // Only initials that belong to somebody on file.
-  const { data: people } = await admin.from('con_contacts').select('initials')
+  // Only initials that belong to somebody on file, saved as their truck-log initials ("DL" -> "DML").
+  const { data: people } = await admin.from('con_contacts').select('initials, alt_initials')
     .eq('company_id', profile.company_id).eq('kind', 'employee').eq('is_active', true).not('initials', 'is', null)
-  const known = new Set((people ?? []).map(p => String(p.initials).toUpperCase()))
-  const crew = [...new Set(formData.getAll('crew').map(c => String(c).trim().toUpperCase()))].filter(c => known.has(c))
+  const known = new Map<string, string>()
+  for (const p of people ?? []) known.set(String(p.initials).toUpperCase(), String(p.initials).toUpperCase())
+  for (const p of people ?? []) for (const a of (p.alt_initials as string[] | null) ?? []) if (!known.has(a.toUpperCase())) known.set(a.toUpperCase(), String(p.initials).toUpperCase())
+  const crew = [...new Set(formData.getAll('crew').map(c => known.get(String(c).trim().toUpperCase())).filter((c): c is string => !!c))]
 
   // The job this site number belongs to, so the board can show its address and scope.
   let jobId = String(formData.get('job_id') ?? '') || null

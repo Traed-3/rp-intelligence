@@ -4,14 +4,19 @@
  *   1. Crew Dispatch cards (con_dispatches): what was actually sent to the crew. These win for their site.
  *   2. A crew set on the Crew Board itself (con_crew_assignments): wins over the Master Schedule for that site and day.
  *   3. The red initials on the Master Schedule, which sync into con_schedule_entries.crew.
- * Initials are matched to people through con_contacts.initials. Server-side only.
+ * Initials are matched to people through con_contacts.initials, which are the initials each person signs their truck log
+ * with ("12/11/26 DML"); the shorter ones the Master Schedule uses ("DL") are kept in con_contacts.alt_initials and map
+ * to the same person, who is always shown by the truck-log initials (Trae, 12/11/26). Server-side only.
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { everyone, siteKey, type Dispatch, type DispatchPerson } from './crew-dispatch'
 
 export type RosterPerson = { initials: string; name: string; title: string | null; email: string | null }
 export type Roster = {
+  /** Truck-log initials and the Master Schedule's older ones, both to the person. */
   byInitials: Map<string, RosterPerson>
+  /** Everyone once, by name. */
+  people: RosterPerson[]
   byEmail: Map<string, RosterPerson>
   byName: Map<string, RosterPerson>
   /** Construction people who should be somewhere every work day. */
@@ -22,18 +27,39 @@ const cleanName = (s: string) => s.replace(/"[^"]*"/g, ' ').replace(/\s+-\s+.*$/
 
 export async function loadRoster(admin: SupabaseClient, companyId: string): Promise<Roster> {
   // `initials` may not exist yet on a database that has not had the migration; then nobody has a name and initials show as typed.
-  const { data } = await admin.from('con_contacts').select('name, title, email, initials')
+  const { data } = await admin.from('con_contacts').select('name, title, email, initials, alt_initials')
     .eq('company_id', companyId).eq('kind', 'employee').eq('is_active', true).not('initials', 'is', null)
-  const roster: Roster = { byInitials: new Map(), byEmail: new Map(), byName: new Map(), fieldCrew: [] }
-  for (const r of (data ?? []) as { name: string; title: string | null; email: string | null; initials: string }[]) {
-    const p: RosterPerson = { initials: r.initials.toUpperCase(), name: cleanName(r.name), title: r.title, email: r.email }
+  return buildRoster((data ?? []) as RosterRow[])
+}
+
+type RosterRow = { name: string; title: string | null; email: string | null; initials: string; alt_initials?: string[] | null }
+
+/** One person per row; someone's own initials win over another person's older ones. */
+export function buildRoster(rows: RosterRow[]): Roster {
+  const roster: Roster = { byInitials: new Map(), people: [], byEmail: new Map(), byName: new Map(), fieldCrew: [] }
+  const withAlt: [RosterPerson, string[]][] = []
+  for (const r of rows) {
+    const p: RosterPerson = { initials: r.initials.trim().toUpperCase(), name: cleanName(r.name), title: r.title, email: r.email }
     roster.byInitials.set(p.initials, p)
+    roster.people.push(p)
+    withAlt.push([p, r.alt_initials ?? []])
     if (p.email) roster.byEmail.set(p.email.toLowerCase(), p)
     roster.byName.set(p.name.toLowerCase(), p)
     if (/construction/i.test(p.title ?? '')) roster.fieldCrew.push(p)
   }
+  for (const [p, alt] of withAlt) for (const a of alt) {
+    const k = a.trim().toUpperCase()
+    if (k && !roster.byInitials.has(k)) roster.byInitials.set(k, p)
+  }
+  roster.people.sort((a, b) => a.name.localeCompare(b.name))
   roster.fieldCrew.sort((a, b) => a.name.localeCompare(b.name))
   return roster
+}
+
+/** "DL" (Master Schedule) -> "DML" (truck log). Initials nobody has claimed come back as typed. */
+export function canonInitials(roster: Roster, initials: string): string {
+  const k = initials.trim().toUpperCase()
+  return roster.byInitials.get(k)?.initials ?? k
 }
 
 /** "JBS" -> "Jonathan Smith"; initials nobody has claimed come back as typed. */
@@ -142,7 +168,7 @@ export async function loadCrewDay(admin: SupabaseClient, companyId: string, date
   const noCrew: CrewStop[] = []
   const bySet = new Map<string, CrewGroup>()
   const place = (stop: CrewStop, initials: string[]) => {
-    const crew = [...new Set(initials.map(c => c.trim().toUpperCase()).filter(Boolean))]
+    const crew = [...new Set(initials.map(c => canonInitials(roster, c)).filter(Boolean))]
     if (crew.length === 0) { noCrew.push(stop); return }
     const setKey = [...crew].sort().join('-')
     let g = bySet.get(setKey)
@@ -166,7 +192,7 @@ export async function loadCrewDay(admin: SupabaseClient, companyId: string, date
   for (const g of groups) g.stops.sort((a, b) => a.order - b.order)
 
   const off = entries.filter(e => e.entry_type === 'time_off').map(e => ({
-    who: (e.crew ?? []).map(c => c.trim()).filter(Boolean),
+    who: (e.crew ?? []).map(c => canonInitials(roster, c)).filter(Boolean),
     note: [e.site_number, e.task_description].filter(Boolean).join(' ') || null,
   }))
 
@@ -221,10 +247,8 @@ export async function loadBoardCrewMap(admin: SupabaseClient, companyId: string,
  * The crew to show on a schedule entry: the crew set on the Crew Board, else its own initials,
  * else the Crew Dispatch card for that site and day.
  */
-export function entryCrew(e: { schedule_date: string; site_number: string | null; crew: string[] | null }, siteNumber: string | null | undefined, dispatchCrew: Map<string, string[]>, boardCrew?: Map<string, string[]>): string[] {
+export function entryCrew(e: { schedule_date: string; site_number: string | null; crew: string[] | null }, siteNumber: string | null | undefined, dispatchCrew: Map<string, string[]>, boardCrew?: Map<string, string[]>, roster?: Roster): string[] {
   const key = `${e.schedule_date}|${siteKey(e.site_number || siteNumber || '')}`
-  const set = boardCrew?.get(key)
-  if (set) return set
-  if (e.crew?.length) return e.crew
-  return dispatchCrew.get(key) ?? []
+  const crew = boardCrew?.get(key) ?? (e.crew?.length ? e.crew : dispatchCrew.get(key) ?? [])
+  return roster ? [...new Set(crew.map(i => canonInitials(roster, i)))] : crew
 }

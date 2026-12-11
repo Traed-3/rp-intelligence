@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { crewName, entryCrew, initialsOf, type Roster, type RosterPerson } from '@/lib/crew-board'
+import { buildRoster, canonInitials, crewName, entryCrew, initialsOf, type Roster, type RosterPerson } from '@/lib/crew-board'
 
 const people: RosterPerson[] = [
   { initials: 'JBS', name: 'Jonathan Smith', title: 'Construction Tech', email: 'jsmith@example.com' },
@@ -7,6 +7,7 @@ const people: RosterPerson[] = [
 ]
 const roster: Roster = {
   byInitials: new Map(people.map(p => [p.initials, p])),
+  people,
   byEmail: new Map(people.filter(p => p.email).map(p => [p.email!.toLowerCase(), p])),
   byName: new Map(people.map(p => [p.name.toLowerCase(), p])),
   fieldCrew: people,
@@ -34,5 +35,21 @@ describe('crew board', () => {
     expect(entryCrew({ schedule_date: '2026-12-08', site_number: 'SU-8001', crew: ['JBS'] }, null, cards, board)).toEqual(['DL'])
     expect(entryCrew({ schedule_date: '2026-12-08', site_number: '34006', crew: ['JBS'] }, null, cards, board)).toEqual([])
     expect(entryCrew({ schedule_date: '2026-12-09', site_number: 'SU-8001', crew: ['JBS'] }, null, cards, board)).toEqual(['JBS'])
+  })
+  it('shows everyone by their truck-log initials and still reads the Master Schedule ones', () => {
+    const r = buildRoster([
+      { name: 'Andrew "Drew" Lewis', title: 'Construction Tech', email: 'drewlewis.rp@gmail.com', initials: 'DML', alt_initials: ['DL'] },
+      { name: 'Cedric Hardy', title: 'Construction Tech', email: null, initials: 'CDH', alt_initials: ['CD', 'CH'] },
+      { name: 'Trenton Burks-Bower', title: 'Construction Tech', email: null, initials: 'TDB', alt_initials: ['TB', 'DL'] },
+      { name: 'Chris Hullihen', title: 'Assistant Service Manager', email: null, initials: 'CH' },
+    ])
+    expect(r.people.map(p => p.initials)).toEqual(['DML', 'CDH', 'CH', 'TDB'])
+    expect(canonInitials(r, 'dl')).toBe('DML')
+    expect(canonInitials(r, 'TB')).toBe('TDB')
+    expect(canonInitials(r, 'CD')).toBe('CDH')
+    expect(canonInitials(r, 'CH')).toBe('CH')          // someone's own initials win over another person's older ones
+    expect(canonInitials(r, 'ZZ')).toBe('ZZ')
+    expect(crewName(r, 'DL')).toBe('Andrew Lewis')
+    expect(entryCrew({ schedule_date: '2026-12-09', site_number: '18467', crew: ['DL', 'TB', 'DML'] }, null, new Map(), undefined, r)).toEqual(['DML', 'TDB'])
   })
 })
