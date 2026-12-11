@@ -1471,7 +1471,7 @@ if they were using it and how we can see whos clocked in and what they are doing
   department as "Maintenance Department". "Shop" on the board is only a PLACE now (at the shop), never a section.
   SECTION OVERRIDE (Trae, 12/11/26: "I should show up in office along with kelley and pw and chris H in shop"): `profiles.board_dept`
   (construction | service | maintenance | parts | office; migration profiles_board_dept.sql, APPLIED 2026-12-11) beats the DQF
-  department. Set: Trae = office, Chris Hullihen = maintenance. Peggy (construction admin) is now Office by her DQF record (her
+  department. Set: Trae = office, Chris Hullihen = office (assistant service manager; Trae 12/11/26: "no it should say office"). Peggy (construction admin) is now Office by her DQF record (her
   card still says Construction Office). No screen edits it yet: change it with SQL.
   The Mac Studio reads BOTH truck logs (~/rps-timeclock/daily.py `MAILBOXES`: const.log.rp, then rptrucklog, RPMail mailbox
   95dda911-...; the construction crews send to both, so an email already read from const.log.rp is dropped by its Message-ID and
