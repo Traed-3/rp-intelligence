@@ -7,6 +7,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { brandFromWorkOrder, canReviewTicketDocs, canWriteServiceTickets, siteKeyOf } from '@/lib/service-tickets'
 import { safeSearch } from '@/lib/ticket-log'
 import { extractWorkOrderDocument } from '@/lib/svc-work-order-docs-extract'
+import { cleanPartInputs } from '@/lib/truck-parts'
 
 export type ActionState = { error?: string } | null
 
@@ -184,4 +185,69 @@ export async function createTicketFromDocument(id: string, _state: ActionState, 
   revalidatePath('/service/tickets')
   revalidatePath(`/service/tickets/${ticketId}`)
   redirect(`/service/tickets/${ticketId}`)
+}
+
+// ---- Parts on a ticket (Trae, 12/11/26: the truck parts report; office staff fix what the reader got wrong) ----
+
+function partPaths(id: string) {
+  paths(id)
+  revalidatePath('/reports/truck-parts')
+}
+
+/**
+ * Save the ticket's part lines as the person typed them. From then on a re-read of the ticket leaves the parts alone
+ * (parts_edited_at). A line picked from the parts list keeps its part_id, so it prices even when the number is written oddly.
+ */
+export async function saveTicketParts(id: string, raw: unknown): Promise<ActionState> {
+  const p = await me()
+  if (!p || !canReviewTicketDocs(p.role)) return { error: 'No permission.' }
+  const lines = cleanPartInputs(raw)
+  if (!lines) return { error: 'Those lines could not be saved.' }
+  const admin = createAdminClient()
+  const ids = [...new Set(lines.map(l => l.part_id).filter((x): x is string => !!x))]
+  if (ids.length) {
+    const { data: ok } = await admin.from('parts').select('id').eq('company_id', p.company_id).in('id', ids)
+    const good = new Set((ok ?? []).map(r => r.id))
+    for (const l of lines) if (l.part_id && !good.has(l.part_id)) l.part_id = null
+  }
+  const parts = lines.map(l => ({ qty: l.qty, description: l.description, part_number: l.part_number, source: l.source, ...(l.part_id ? { part_id: l.part_id } : {}) }))
+  const { error } = await admin.from('svc_work_order_documents')
+    .update({ parts, parts_edited_at: new Date().toISOString(), parts_edited_by: p.id })
+    .eq('id', id).eq('company_id', p.company_id)
+  if (error) return { error: error.message }
+  partPaths(id)
+  return null
+}
+
+/** "Parts are right": the ticket's lines leave the Needs fixing list (a part not in the parts list stays unpriced). */
+export async function setTicketPartsChecked(id: string, checked: boolean): Promise<ActionState> {
+  const p = await me()
+  if (!p || !canReviewTicketDocs(p.role)) return { error: 'No permission.' }
+  const admin = createAdminClient()
+  const { error } = await admin.from('svc_work_order_documents')
+    .update(checked ? { parts_checked_at: new Date().toISOString(), parts_checked_by: p.id } : { parts_checked_at: null, parts_checked_by: null })
+    .eq('id', id).eq('company_id', p.company_id)
+  if (error) return { error: error.message }
+  partPaths(id)
+  return null
+}
+
+/** Whose parts these are, set by hand: p:<profile id>, t:<technician id>, or null to let the report work it out again. */
+export async function setTicketPartsPerson(id: string, key: string | null): Promise<ActionState> {
+  const p = await me()
+  if (!p || !canReviewTicketDocs(p.role)) return { error: 'No permission.' }
+  const admin = createAdminClient()
+  const m = key?.match(/^(p|t):([0-9a-f-]{36})$/i)
+  if (key && !m) return { error: 'Pick a person from the list.' }
+  if (m) {
+    const { data: who } = m[1] === 'p'
+      ? await admin.from('profiles').select('id').eq('id', m[2]).eq('company_id', p.company_id).maybeSingle()
+      : await admin.from('svc_technicians').select('id').eq('id', m[2]).eq('company_id', p.company_id).maybeSingle()
+    if (!who) return { error: 'That person is not on file.' }
+  }
+  const { error } = await admin.from('svc_work_order_documents').update({ parts_person: key ? key.toLowerCase() : null })
+    .eq('id', id).eq('company_id', p.company_id)
+  if (error) return { error: error.message }
+  partPaths(id)
+  return null
 }
