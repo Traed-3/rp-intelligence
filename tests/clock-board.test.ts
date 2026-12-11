@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { baseOf, buildBoard, deptOf, doingOf, homeOf, isMoving, placeOf, type BoardEntry } from '@/lib/clock-board'
+import { baseOf, buildBoard, deptOf, deskOf, doingOf, homeOf, isMoving, placeOf, type BoardEntry } from '@/lib/clock-board'
 
 const NOW = new Date('2026-12-08T20:00:00Z')                       // 3:00 PM Eastern
 const e = (o: Partial<BoardEntry> & { profile_id: string; name: string }): BoardEntry => ({
@@ -107,8 +107,21 @@ describe('the board', () => {
     expect(deptOf('parts', 'parts_manager')).toBe('Parts')
     expect(deptOf('office', 'construction_admin')).toBe('Office')         // Peggy (Trae, 12/11/26)
     expect(deptOf(null, 'construction_admin')).toBe('Office')
-    expect(deptOf('construction', 'owner', 'office')).toBe('Office')       // Trae: his own setting beats the DQF record
-    expect(deptOf('service', 'manager', 'maintenance')).toBe('Maintenance') // Chris Hullihen with the shop crew
+    // The employee file decides (Trae, 12/11/26: "it should verify with employee file"); board_dept only when the file has none.
+    expect(deptOf('service', 'manager', 'office')).toBe('Service')         // Chris Hullihen, Assistant Service Manager
+    expect(deptOf(null, 'owner', 'office')).toBe('Office')
+    expect(deptOf(null, 'service_tech', 'maintenance')).toBe('Maintenance')
+  })
+
+  it('shows the office staff at the Office, not the Shop', () => {
+    const chris = { job_site: null, store_number: null, home: null, base: null, desk: deskOf('manager', 'service'), notes: 'Truck log live | @ shop (8:01 AM)' }
+    expect(placeOf(chris)).toBe('Office')
+    expect(placeOf({ ...chris, notes: 'Truck log live | L home to shop (8:29 AM)' })).toBe('On the road')
+    expect(placeOf({ ...chris, notes: 'Truck log live | @ 40037 (9:10 AM)', store_number: '40037' })).toBe('40037')
+    expect(placeOf({ ...chris, notes: null })).toBe('Office')
+    expect(deskOf('office_staff', 'office')).toBe('Office')
+    expect(deskOf('service_tech', 'service')).toBeNull()
+    expect(placeOf({ ...chris, desk: deskOf('service_tech', 'service') })).toBe('Shop')
     expect(deptOf('service', 'manager', 'nonsense')).toBe('Service')
     expect(deptOf(null, 'construction_tech')).toBe('Construction')
     expect(deptOf(null, 'service_tech')).toBe('Service')

@@ -16,6 +16,8 @@ export type BoardEntry = {
   home?: string | null
   /** Where they are when the log names no site: the shop crew is at the shop. See baseOf. */
   base?: string | null
+  /** Someone who works from a desk at the office: "@ shop" (the office is at the shop) or no site reads as Office. See deskOf. */
+  desk?: string | null
   /** Which part of the company they work in, for the board's sections. See deptOf. */
   dept?: Dept | null
 }
@@ -30,13 +32,23 @@ export function doingOf(notes: string | null | undefined): Doing | null {
   return { text: m[1].trim(), at: m[2] ?? null }
 }
 
-export const ROAD = 'On the road', NO_SITE = 'No site logged', OFFICE = 'Construction Office'
+export const ROAD = 'On the road', NO_SITE = 'No site logged', OFFICE = 'Construction Office', DESK = 'Office'
 /**
  * People who are always at the same desk. Peggy (construction admin) works from her office in the construction
  * department and is always there (Trae, 12/9/26), so she never belongs under "No site logged" or a site her log mentions.
  */
 export function homeOf(role: string | null | undefined): string | null {
   return role === 'construction_admin' ? OFFICE : null
+}
+/**
+ * People who work from a desk at the office (Trae, 12/11/26: Chris Hullihen's card said "Shop" from his "@ shop" line, and
+ * "it should say office"; the office and the shop are the same building, so "@ shop" from the office staff means the office).
+ * By the employee file's department (Office, Management) or a desk login (owner, manager, office staff, viewer).
+ * A site or "on the road" in their log still shows as that.
+ */
+export function deskOf(role: string | null | undefined, department?: string | null): string | null {
+  const d = (department ?? '').trim().toLowerCase()
+  return d === 'office' || d === 'management' || ['owner', 'manager', 'office_staff', 'viewer'].includes(role ?? '') ? DESK : null
 }
 /** The shop crew works at the shop unless the log puts them somewhere else, so a line like "NN14 cab rust repair" means Shop. */
 export function baseOf(role: string | null | undefined): string | null {
@@ -55,16 +67,17 @@ export type Dept = typeof DEPTS[number]
 export const DEPT_LABEL: Record<Dept, string> = { Construction: 'Construction', Service: 'Service Department', Maintenance: 'Maintenance Department', Parts: 'Parts', Office: 'Office' }
 const HR_DEPT: Record<string, Dept> = { construction: 'Construction', service: 'Service', mechanics: 'Maintenance', maintenance: 'Maintenance', shop: 'Maintenance', parts: 'Parts', office: 'Office', management: 'Office' }
 /**
- * The board section: the person's own setting (`profiles.board_dept`, e.g. Trae and Chris Hullihen (assistant service manager) in Office,
- * Trae 12/11/26), else their DQF & Certs record (hr_employees.department), else their login role.
- * The construction admin (Peggy) is in Office (Trae, 12/11/26: "I should show up in office along with kelley and pw"); her
- * place card still says Construction Office (homeOf).
+ * The board section: THE EMPLOYEE FILE decides (Trae, 12/11/26: "if chris employee file (which is the dqf) says what he is then
+ * why is on the clock showing different - it should verify with employee file"): DQF & Certs hr_employees.department. Only
+ * someone with no department on an employee file falls back to `profiles.board_dept`, then to their login role. To move
+ * someone to another section, change the department on their employee file.
+ * The construction admin (Peggy) is in Office by her file; her place card still says Construction Office (homeOf).
  */
 export function deptOf(department: string | null | undefined, role: string | null | undefined, override?: string | null): Dept {
-  const o = HR_DEPT[(override ?? '').trim().toLowerCase()]
-  if (o) return o
   const d = HR_DEPT[(department ?? '').trim().toLowerCase()]
   if (d) return d
+  const o = HR_DEPT[(override ?? '').trim().toLowerCase()]
+  if (o) return o
   if (role === 'construction_admin') return 'Office'
   if ((role ?? '').startsWith('construction')) return 'Construction'
   if (role === 'service_tech') return 'Service'
@@ -74,8 +87,12 @@ export function deptOf(department: string | null | undefined, role: string | nul
 }
 const SHOP = /(?:^|[\s@])(?:the\s+)?shop\b/i
 /** Where the person is, for grouping: on the road, the job's site, the site named in the log, "Shop", or no site logged. */
-export function placeOf(e: Pick<BoardEntry, 'job_site' | 'store_number' | 'notes' | 'home' | 'base'>): string {
+export function placeOf(e: Pick<BoardEntry, 'job_site' | 'store_number' | 'notes' | 'home' | 'base' | 'desk'>): string {
   if (e.home) return e.home
+  const p = fieldPlace(e)
+  return e.desk && (p === 'Shop' || p === NO_SITE) ? e.desk : p
+}
+function fieldPlace(e: Pick<BoardEntry, 'job_site' | 'store_number' | 'notes' | 'base'>): string {
   const d = doingOf(e.notes)
   if (d && new RegExp(ARRIVE.source + '(?:the\\s+)?shop\\b', 'i').test(d.text)) return 'Shop'
   if (isMoving(e.notes)) return ROAD                       // "L 10654 to shop": they have left, wherever they are headed
@@ -117,7 +134,7 @@ export function buildBoard(entries: BoardEntry[], regulars: { profile_id: string
   const mine = entries.filter(e => !e.clock_out || nyDay(e.clock_in) === today)
   const open = new Map<string, BoardEntry>(), closed = new Map<string, BoardEntry>()
   for (const e of [...mine].sort((a, b) => a.clock_in.localeCompare(b.clock_in))) (e.clock_out ? closed : open).set(e.profile_id, e)
-  const rank = (p: string) => p === ROAD ? 1 : p === 'Shop' ? 2 : p === OFFICE ? 3 : p === NO_SITE ? 4 : 0
+  const rank = (p: string) => p === ROAD ? 1 : p === 'Shop' ? 2 : p === OFFICE || p === DESK ? 3 : p === NO_SITE ? 4 : 0
   const depts = new Map<Dept, BoardEntry[]>()
   for (const e of open.values()) { const d = e.dept ?? 'Office'; depts.set(d, [...(depts.get(d) ?? []), e]) }
   const on = [...depts.entries()].sort((a, b) => deptRank(a[0]) - deptRank(b[0])).map(([dept, people]) => {
