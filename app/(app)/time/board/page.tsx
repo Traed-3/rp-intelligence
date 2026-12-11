@@ -15,9 +15,9 @@ export const dynamic = 'force-dynamic'
 type Raw = {
   id: string; profile_id: string; clock_in: string; clock_out: string | null; total_minutes: number | null; notes: string | null
   store_number: string | null; needs_review: boolean; con_job_id: string | null
-  profiles: { full_name: string | null; role: string | null } | null; con_jobs: { site_number: string | null } | null
+  profiles: { full_name: string | null; role: string | null; board_dept: string | null } | null; con_jobs: { site_number: string | null } | null
 }
-const COLS = 'id, profile_id, clock_in, clock_out, total_minutes, notes, store_number, needs_review, con_job_id, profiles!time_clock_entries_profile_id_fkey(full_name, role), con_jobs(site_number)'
+const COLS = 'id, profile_id, clock_in, clock_out, total_minutes, notes, store_number, needs_review, con_job_id, profiles!time_clock_entries_profile_id_fkey(full_name, role, board_dept), con_jobs(site_number)'
 
 function Stat({ n, label, tone }: { n: number; label: string; tone: 'success' | 'neutral' | 'warning' }) {
   return (
@@ -41,21 +41,21 @@ export default async function ClockBoardPage() {
   const [{ data: todays }, { data: stillOpen }, { data: recent }, { data: hr }] = await Promise.all([
     base().gte('clock_in', day.from).lt('clock_in', day.before).order('clock_in').limit(500),
     base().is('clock_out', null).lt('clock_in', day.from).order('clock_in').limit(100),
-    admin.from('time_clock_entries').select('profile_id, profiles!time_clock_entries_profile_id_fkey(full_name, is_active, role)')
+    admin.from('time_clock_entries').select('profile_id, profiles!time_clock_entries_profile_id_fkey(full_name, is_active, role, board_dept)')
       .eq('company_id', profile.company_id).gte('clock_in', lately.from).lt('clock_in', lately.before).limit(3000),
     admin.from('hr_employees').select('profile_id, department').eq('company_id', profile.company_id).not('profile_id', 'is', null).limit(1000),
   ])
   // Sections by department (Trae, 12/11/26): from each person's DQF & Certs record, else their login role.
   const deptOfProfile = new Map<string, string | null>(((hr ?? []) as { profile_id: string; department: string | null }[]).map(h => [h.profile_id, h.department]))
-  const dept = (id: string, role: string | null | undefined) => deptOf(deptOfProfile.get(id), role)
+  const dept = (id: string, role: string | null | undefined, own?: string | null) => deptOf(deptOfProfile.get(id), role, own)
   const rows: BoardEntry[] = ([...(stillOpen ?? []), ...(todays ?? [])] as unknown as Raw[]).map(r => ({
     id: r.id, profile_id: r.profile_id, name: r.profiles?.full_name ?? 'Unknown', clock_in: r.clock_in, clock_out: r.clock_out, total_minutes: r.total_minutes,
     notes: r.notes, store_number: r.store_number, job_site: r.con_jobs?.site_number ?? null, job_id: r.con_job_id, needs_review: r.needs_review,
-    home: homeOf(r.profiles?.role), base: baseOf(r.profiles?.role), dept: dept(r.profile_id, r.profiles?.role),
+    home: homeOf(r.profiles?.role), base: baseOf(r.profiles?.role), dept: dept(r.profile_id, r.profiles?.role, r.profiles?.board_dept),
   }))
   const regulars = new Map<string, { name: string; dept: Dept }>()
-  for (const r of (recent ?? []) as unknown as { profile_id: string; profiles: { full_name: string | null; is_active: boolean | null; role: string | null } | null }[]) {
-    if (r.profiles?.is_active !== false) regulars.set(r.profile_id, { name: r.profiles?.full_name ?? 'Unknown', dept: dept(r.profile_id, r.profiles?.role) })
+  for (const r of (recent ?? []) as unknown as { profile_id: string; profiles: { full_name: string | null; is_active: boolean | null; role: string | null; board_dept: string | null } | null }[]) {
+    if (r.profiles?.is_active !== false) regulars.set(r.profile_id, { name: r.profiles?.full_name ?? 'Unknown', dept: dept(r.profile_id, r.profiles?.role, r.profiles?.board_dept) })
   }
   const board = buildBoard(rows, [...regulars].map(([profile_id, v]) => ({ profile_id, ...v })), now)
   const onCount = board.on.reduce((n, g) => n + g.people.length, 0)

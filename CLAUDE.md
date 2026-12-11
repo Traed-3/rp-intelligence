@@ -1462,9 +1462,17 @@ if they were using it and how we can see whos clocked in and what they are doing
   No answer in 60 s = the Mac Studio is off or asleep (the button says so). Typical press: about 10-20 s.
 - DEPARTMENTS (Trae, 12/11/26: the company truck log rptrucklog@gmail.com "encompasses the company - I want the service department
   and the shop separated out from each other"). The board is in sections: Construction (split by site underneath, as before),
-  Service Department, Shop, Parts, Office (`DEPTS` / `deptOf` in lib/clock-board.ts). Department = the person's DQF & Certs record
-  (hr_employees.department: construction, service, mechanics = Shop, parts, office / management = Office), else the login role;
-  the construction admin is always Construction. Clocked out today and Not in today are grouped the same way.
+  Service Department, Maintenance Department, Parts, Office (`DEPTS` / `deptOf` in lib/clock-board.ts). Department = the person's
+  DQF & Certs record (hr_employees.department: construction, service, mechanics = Maintenance Department, parts, office /
+  management = Office), else the login role (mechanic / shop_employee / shop_manager = Maintenance);
+  Clocked out today and Not in today are grouped the same way.
+  MAINTENANCE DEPARTMENT (Trae, 12/11/26): Austin Renner (lead mechanic), Ritchie Yatsko (mechanic / shop admin), Ariel Kerner
+  (mechanic / facility maintenance), William Longo (mechanic / facility maintenance / shop fabricator). DQF shows the `mechanics`
+  department as "Maintenance Department". "Shop" on the board is only a PLACE now (at the shop), never a section.
+  SECTION OVERRIDE (Trae, 12/11/26: "I should show up in office along with kelley and pw and chris H in shop"): `profiles.board_dept`
+  (construction | service | maintenance | parts | office; migration profiles_board_dept.sql, APPLIED 2026-12-11) beats the DQF
+  department. Set: Trae = office, Chris Hullihen = maintenance. Peggy (construction admin) is now Office by her DQF record (her
+  card still says Construction Office). No screen edits it yet: change it with SQL.
   The Mac Studio reads BOTH truck logs (~/rps-timeclock/daily.py `MAILBOXES`: const.log.rp, then rptrucklog, RPMail mailbox
   95dda911-...; the construction crews send to both, so an email already read from const.log.rp is dropped by its Message-ID and
   its rptrucklog thread joins the construction one). `SENDER` maps Trae's Work Proton (tdodson) to his login (finance.trae).

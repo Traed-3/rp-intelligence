@@ -46,22 +46,29 @@ export function baseOf(role: string | null | undefined): string | null {
 /**
  * The board's sections (Trae, 12/11/26: the company truck log rptrucklog@ "encompasses the company - I want the service
  * department and the shop separated out from each other"). Construction is split by site underneath; the rest are one list.
+ * MAINTENANCE DEPARTMENT (Trae, 12/11/26): the shop crew, DQF department `mechanics`: Austin Renner (lead mechanic), Ritchie
+ * Yatsko (mechanic / shop admin), Ariel Kerner (mechanic / facility maintenance), William Longo (mechanic / facility
+ * maintenance / shop fabricator). "Shop" is still a PLACE (placeOf), for anyone at the shop.
  */
-export const DEPTS = ['Construction', 'Service', 'Shop', 'Parts', 'Office'] as const
+export const DEPTS = ['Construction', 'Service', 'Maintenance', 'Parts', 'Office'] as const
 export type Dept = typeof DEPTS[number]
-export const DEPT_LABEL: Record<Dept, string> = { Construction: 'Construction', Service: 'Service Department', Shop: 'Shop', Parts: 'Parts', Office: 'Office' }
-const HR_DEPT: Record<string, Dept> = { construction: 'Construction', service: 'Service', mechanics: 'Shop', shop: 'Shop', parts: 'Parts', office: 'Office', management: 'Office' }
+export const DEPT_LABEL: Record<Dept, string> = { Construction: 'Construction', Service: 'Service Department', Maintenance: 'Maintenance Department', Parts: 'Parts', Office: 'Office' }
+const HR_DEPT: Record<string, Dept> = { construction: 'Construction', service: 'Service', mechanics: 'Maintenance', maintenance: 'Maintenance', shop: 'Maintenance', parts: 'Parts', office: 'Office', management: 'Office' }
 /**
- * The department from the person's DQF & Certs record (hr_employees.department), else from their login role.
- * The construction admin is Construction whatever her record says: her office is in the construction department (Trae, 12/9/26).
+ * The board section: the person's own setting (`profiles.board_dept`, e.g. Trae in Office and Chris Hullihen with the shop crew,
+ * Trae 12/11/26), else their DQF & Certs record (hr_employees.department), else their login role.
+ * The construction admin (Peggy) is in Office (Trae, 12/11/26: "I should show up in office along with kelley and pw"); her
+ * place card still says Construction Office (homeOf).
  */
-export function deptOf(department: string | null | undefined, role: string | null | undefined): Dept {
-  if (role === 'construction_admin') return 'Construction'
+export function deptOf(department: string | null | undefined, role: string | null | undefined, override?: string | null): Dept {
+  const o = HR_DEPT[(override ?? '').trim().toLowerCase()]
+  if (o) return o
   const d = HR_DEPT[(department ?? '').trim().toLowerCase()]
   if (d) return d
+  if (role === 'construction_admin') return 'Office'
   if ((role ?? '').startsWith('construction')) return 'Construction'
   if (role === 'service_tech') return 'Service'
-  if (role === 'mechanic' || role === 'shop_employee' || role === 'shop_manager') return 'Shop'
+  if (role === 'mechanic' || role === 'shop_employee' || role === 'shop_manager') return 'Maintenance'
   if (role === 'parts_manager') return 'Parts'
   return 'Office'
 }
