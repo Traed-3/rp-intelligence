@@ -35,7 +35,8 @@ export const guide: WrittenGuide = {
       <>On a phone the bar at the bottom holds a few tabs. The standard ones are <b>Home</b> and <b>Plate</b>, then what fits your job: <b>Service</b>, <b>Build</b>, <b>Forms</b>, or <b>Tickets</b> and <b>Shop</b> for shop people.</>,
       <>Press <b>More</b> at the right end of the bar to see every other page you can open. Press one to go there. <b>More</b> also has the light or dark screen buttons and <b>Sign out</b>.</>,
       <>On a computer the menu is down the left side. It comes in three groups with a thin amber line between them: <b>Dashboard</b> and <b>My Plate</b> first, then the departments, then everything else.</>,
-      <>An entry with a small arrow beside it has pages under it. Press the arrow to open or close its list. <b>Human Resources</b> is a heading only: pressing it opens its list.</>,
+      <>An entry with a small arrow beside it has pages under it. Press the arrow to open or close its list. <b>HR-Employee</b> is a heading only: pressing it opens its list.</>,
+      <>Each department (<b>Maintenance</b>, <b>Service Dispatch</b>, <b>Construction</b>, <b>Inventory</b>, <b>HR-Employee</b>) also lists <b>Expenses</b> and <b>All Tickets</b>. Expenses opens on that department&rsquo;s kind of expense: Truck / Asset, Store, Project or Shop Stock (HR-Employee shows all). Press <b>All</b> on the page to see the rest. <b>Truck Parts</b> is under <b>Inventory</b>.</>,
       <>At the bottom of the side menu are three small buttons for a light screen, a dark screen, or matching your device. Your choice is remembered on that device only.</>,
     ], note: <>You only see the pages your role is allowed to open. If someone else has an entry you do not, that is why. Ask an owner or manager if you think you are missing one.</> },
     { id: 'dashboard', title: 'The Dashboard', steps: [

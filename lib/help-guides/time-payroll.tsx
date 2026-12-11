@@ -13,9 +13,9 @@ export const guide: WrittenGuide = {
   open: { href: '/reports/payroll', label: 'Open Payroll Hours' },
   parts: [
     { id: 'who', title: 'Where the pages are and who can open them', steps: [
-      <><b>Time Entries</b> is in the menu under <b>Human Resources</b>. Anyone can open it. Owners, Managers, the Shop Manager, the Construction Manager and the Construction Superintendent see everyone&rsquo;s shifts. Everyone else sees only their own.</>,
+      <><b>Time Entries</b> is in the menu under <b>HR-Employee</b>. Anyone can open it. Owners, Managers, the Shop Manager, the Construction Manager and the Construction Superintendent see everyone&rsquo;s shifts. Everyone else sees only their own.</>,
       <><b>Fix &amp; Approve Time</b> opens from the button at the top right of <b>Time Entries</b>. It is for the same five roles: Owner, Manager, Shop Manager, Construction Manager and Construction Superintendent. Anyone else is sent back to the Dashboard.</>,
-      <><b>Payroll Hours</b> is in the menu under <b>Human Resources</b>. Only Owners, Managers and the Shop Manager can open it. The page itself is titled <b>Payroll Report</b>.</>,
+      <><b>Payroll Hours</b> is in the menu under <b>HR-Employee</b>. Only Owners, Managers and the Shop Manager can open it. The page itself is titled <b>Payroll Report</b>.</>,
       <><b>Reports</b> is in the main menu. Techs, mechanics and shop technicians do not have it.</>,
       <>The shop employee pages open from the <b>Shop</b> page (<b>Maintenance</b>, then <b>Shop</b>). Owners, Managers and the Shop Manager can open anyone&rsquo;s page. Other people can only open their own.</>,
     ], note: <>The pay week runs Thursday through Wednesday. All times on these pages are Eastern time.</> },

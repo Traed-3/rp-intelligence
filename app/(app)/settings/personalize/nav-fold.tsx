@@ -4,7 +4,7 @@ import { useState, useTransition } from 'react'
 import { FOLD_CHOICES, foldLabel } from '@/lib/auto-fold'
 import { saveNavFold } from './actions'
 
-/** How long an opened list in the main menu (Construction, Human Resources ...) stays open before it folds back up by
+/** How long an opened list in the main menu (Construction, HR-Employee ...) stays open before it folds back up by
  *  itself (Trae, 12/9/26). Never = as it always was. Saves on its own, at once; only this person's menu changes. */
 export function NavFoldPicker({ start }: { start: number }) {
   const [value, setValue] = useState(start)

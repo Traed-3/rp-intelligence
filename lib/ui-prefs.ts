@@ -34,7 +34,7 @@ export const DEFAULT_TEXT_SIZE: TextSize = 'standard'
 const isTextSize = (v: unknown): v is TextSize => TEXT_SIZES.some(t => t.key === v)
 
 /** `clock_reminder` is the person's own "remind me to clock out" time, set on the Time Clock page (lib/time-clock.ts). */
-/** `navFold` = minutes after which an opened list in the main menu (Construction, Human Resources ...) folds back up by
+/** `navFold` = minutes after which an opened list in the main menu (Construction, HR-Employee ...) folds back up by
  *  itself; absent / 0 = never, as it always was (Trae, 12/9/26). Set on Settings -> Personalize. */
 export type UiPrefs = { dashboard?: ListPref; nav?: ListPref; tabs?: string[]; cardStyle?: CardStyle; textSize?: TextSize; clock_reminder?: ClockReminder; navFold?: number }
 
