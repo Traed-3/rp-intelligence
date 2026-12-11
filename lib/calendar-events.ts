@@ -69,7 +69,7 @@ export async function loadConstructionCalendar(
       category,
       title: e.site_number || job?.site_number || e.task_description || 'Scheduled',
       subtitle: e.task_description || job?.scope_of_work || (category !== 'schedule' && e.crew?.length ? e.crew.join(', ') : e.equipment) || null,
-      crew: category === 'schedule' ? entryCrew(e, job?.site_number, dispatchCrew, boardCrew) : undefined,
+      crew: category === 'schedule' ? entryCrew(e, job?.site_number, dispatchCrew, boardCrew, roster) : undefined,
       crewNames,
       href: job ? `/construction/jobs/${job.id}` : null,
       className,

@@ -70,7 +70,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   const dispatchCrew = await loadDispatchCrewMap(admin, company_id, rangeStart, rangeEnd, roster)
   const boardCrew = await loadBoardCrewMap(admin, company_id, rangeStart, rangeEnd)
   const crewNames = Object.fromEntries([...roster.byInitials].map(([i, p]) => [i, p.name]))
-  const crewOf = (e: Entry) => entryCrew(e, e.job_id ? jobById.get(e.job_id)?.site_number : null, dispatchCrew, boardCrew)
+  const crewOf = (e: Entry) => entryCrew(e, e.job_id ? jobById.get(e.job_id)?.site_number : null, dispatchCrew, boardCrew, roster)
   const crewHref = (d: string) => `/construction/crew?date=${d}`
 
   // ── Search (Trae, 12/01/26): look through the WHOLE calendar, not just the month on screen ──

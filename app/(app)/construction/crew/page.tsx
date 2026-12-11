@@ -30,7 +30,7 @@ export default async function CrewBoardPage({ searchParams }: { searchParams: Pr
   const field = new Set(roster.fieldCrew.map(p => p.initials))
   const pickPeople: PickPerson[] = [
     ...roster.fieldCrew,
-    ...[...roster.byInitials.values()].filter(p => !field.has(p.initials)).sort((a, b) => a.name.localeCompare(b.name)),
+    ...roster.people.filter(p => !field.has(p.initials)),
   ].map(p => ({ initials: p.initials, name: p.name }))
   const { data: openJobs } = canWrite
     ? await admin.from('con_jobs').select('site_number').eq('company_id', company_id).neq('stage', 'complete').not('site_number', 'is', null).order('site_number')
