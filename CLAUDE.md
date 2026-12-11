@@ -1446,11 +1446,20 @@ if they were using it and how we can see whos clocked in and what they are doing
   `homeOf(role)`: the construction admin is always under "Construction Office" (her office is in the construction department).
   `baseOf(role)`: the shop crew is under Shop when their log names no site.
 - Until the crews clock in on the app, the shifts come from the truck logs: `~/rps-timeclock/live.py` on the Mac Studio
-  (LaunchAgent com.trae.trucklog-live, 8:00 AM then every 30 min; com.trae.trucklog-live-final 10:45 PM). It opens a
+  (LaunchAgent com.trae.trucklog-live, every 15 min 5:30 AM-10:30 PM since 12/11/26 (it was 8:00 AM then every 30 min, so the
+  board sat empty while the crews started at 6-7); com.trae.trucklog-live-final 10:45 PM). It opens a
   `source='truck_log'` shift from the day's first log line (`adjustment_note` 'Truck log live clock-in'), keeps `notes` as
   "Truck log live | <newest line> (2:58 PM)" with store_number / con_job_id from the newest site named, closes it with the
   typed times when the EOD/EOW line arrives, and at 10:45 PM takes off any still open (the 7:15 AM import loads the day).
   It also sets `reminded_at` each pass so the clock guard sends no "forgot to clock out" reminders for these trial shifts.
+- SYNC NOW (Trae, 12/11/26: "can I get a manual force for clock in sync?"). Button on the board (components/time/clock-sync-now.tsx,
+  everyone who can open the board). `requestClockSync` (app/(app)/time/board/actions.ts) first syncs the const.log.rp mailbox
+  in RPMail's index (`syncMailbox`, 12 s), then inserts a `clock_sync_requests` row (migration clock_sync_requests.sql, APPLIED
+  2026-12-11; service role only); a press within 2 minutes of an unfinished one follows that one. The Mac Studio's
+  `~/rps-timeclock/sync_watch.py` (LaunchAgent com.trae.trucklog-sync-now, every 15 s) picks it up, runs `live.py --apply`
+  (after 10:40 PM `--final`) under the same lock file as run_live.sh (.live.lock, `lockf`) and writes `summary`
+  ("2 clocked in (A, B); 13 still on the clock."); `clockSyncStatus` is polled every 2 s and the page refreshes when it is done.
+  No answer in 60 s = the Mac Studio is off or asleep (the button says so). Typical press: about 10-20 s.
 
 ## TRAINING: WATCH-THROUGH + SIGN-OFF (11/30/26)
 - `/training` videos are listed in `lib/training.ts` (pure). Every video must be watched all the way through and then signed; the record is `training_records` (migration training_records.sql, APPLIED; service role only), one row per person per video per `version`.
