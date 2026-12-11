@@ -15,7 +15,7 @@ describe('Vendors and the concrete lookup: who gets in', () => {
     expect(canReadConstruction({ id: 'x', role: 'construction_tech' })).toBe(false)
   })
   it('lets a construction tech reach every Vendors page, and nothing else under Construction', () => {
-    for (const p of ['/construction/vendors', '/construction/vendors/concrete', '/construction/vendors/rates', '/construction/vendors/vac-trucks', '/construction/vendors/b36172cc-a3a8-4953-a55e-015a797ebd6d'])
+    for (const p of ['/construction/vendors', '/construction/vendors/lookup', '/construction/vendors/concrete', '/construction/vendors/rates', '/construction/vendors/vac-trucks', '/construction/vendors/b36172cc-a3a8-4953-a55e-015a797ebd6d'])
       expect(roleMayVisit('construction_tech', p)).toBe(true)
     for (const p of ['/construction', '/construction/jobs', '/construction/materials', '/construction/vendorsX', '/construction/vendors/../jobs'])
       expect(roleMayVisit('construction_tech', p)).toBe(false)

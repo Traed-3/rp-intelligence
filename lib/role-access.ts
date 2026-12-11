@@ -90,7 +90,7 @@ export function roleMayVisit(role: R, pathname: string): boolean {
   if (pathname.includes('..') || pathname.includes('\\') || /%2e|%5c|%2f/i.test(pathname)) return false   // no dot-segment or encoded tricks out of the allowed prefixes
   const hit = (p: string) => pathname === p || pathname.startsWith(p + '/')
   if (role === 'construction_tech' && hit('/construction/received')) return true  // what was bought / received per project, view only (Trae 12/9/26)
-  if (role === 'construction_tech' && hit('/construction/vendors')) return true   // Vendors + the concrete lookup, view only (Trae 12/8/26)
+  if (role === 'construction_tech' && hit('/construction/vendors')) return true   // Vendors + the Vendors by Area lookup, view only (Trae 12/8/26)
   const shop = isShopOnly(role)
   if ((shop ? SHOP_EXACT : FIELD_EXACT).includes(pathname)) return true
   if (pathname.startsWith('/api/')) return (shop ? SHOP_API : FIELD_API).some(hit)

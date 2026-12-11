@@ -32,7 +32,7 @@ export function canWriteConstruction(profile?: ConGateProfile) {
   return !!profile?.id && CON_WRITE_ROLES.includes(profile.role ?? '')
 }
 
-// Concrete vendor lookup (/construction/vendors/concrete): the construction roles plus the construction techs, so a
+// Vendors and the Vendors by Area lookup (/construction/vendors/lookup: concrete, disposal, vac truck): the construction roles plus the construction techs, so a
 // crew can find who pours near the site from the phone (Trae, 12/8/26). Techs see it read-only, without prices.
 export const CONCRETE_LOOKUP_TECH_ROLES: readonly string[] = ['construction_tech']
 export function canUseConcreteLookup(profile?: ConGateProfile) {
