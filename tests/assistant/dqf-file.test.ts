@@ -97,9 +97,9 @@ function seed() {
 // ── 1. Who may ───────────────────────────────────────────────
 describe('who may file a document from RP Assist', () => {
   it('the DQF page\'s write roles, and anyone on the DQF access list who is not a tech, mechanic or shop login', () => {
-    for (const role of ['owner', 'manager', 'construction_manager']) expect(canFileDqf(who(role)), role).toBe(true)
+    for (const role of ['owner', 'manager', 'construction_manager', 'construction_admin']) expect(canFileDqf(who(role)), role).toBe(true)
     // Not managers: no DQF by role since Trae, 12/11/26; the access list by name still lets them in.
-    for (const role of ['construction_superintendent', 'construction_admin', 'viewer', 'office_staff', 'parts_manager', 'shop_manager']) {
+    for (const role of ['construction_superintendent', 'viewer', 'office_staff', 'parts_manager', 'shop_manager']) {
       expect(canFileDqf(who(role)), role).toBe(false)
       expect(canFileDqf(who(role, { complianceGranted: true })), `${role} on the list`).toBe(true)
     }

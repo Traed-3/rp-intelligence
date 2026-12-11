@@ -6,10 +6,10 @@ import { noAccountingOrHr } from '@/lib/role-access'
  * hr_compliance_settings, hr_notice_log (supabase/migrations/hr_compliance_module.sql).
  */
 
-// Managers only (Trae, 12/11/26: everyone who is not a manager gets only On the Clock and Employee Lookup under Human
+// Managers and the construction admin (Peggy: "she's an admin") only (Trae, 12/11/26: everyone who is not a manager gets only On the Clock and Employee Lookup under Human
 // Resources). A person named on the DQF access list (hr_compliance_settings.access_profile_ids) still gets in.
-export const COMPLIANCE_READ_ROLES = ['owner', 'manager', 'construction_manager']
-export const COMPLIANCE_WRITE_ROLES = ['owner', 'manager', 'construction_manager']
+export const COMPLIANCE_READ_ROLES = ['owner', 'manager', 'construction_manager', 'construction_admin']
+export const COMPLIANCE_WRITE_ROLES = ['owner', 'manager', 'construction_manager', 'construction_admin']
 
 // Techs, mechanics and shop employees never get DQF & Certs, even if someone puts them on the access list (11/13/26).
 type GateProfile = { id?: string | null; role?: string | null } | null | undefined
