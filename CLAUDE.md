@@ -1481,9 +1481,10 @@ if they were using it and how we can see whos clocked in and what they are doing
 ## HUMAN RESOURCES MENU: MANAGERS ONLY (Trae, 12/11/26)
 "make sure that office staff has the ability to see on the clock and employee look up but the rest of human resources should be
 removed ... that goes for anyone who is not a manager". Managers = `HR_MANAGER_ROLES` in lib/time-clock.ts (owner, manager,
-shop_manager, construction_manager). Everyone else who signs in to the office side (construction_superintendent, construction_admin,
-parts_manager, office_staff, viewer) gets ONLY On the Clock and Employee Lookup under Human Resources. DQF & Certs / New Hire & Forms
-by role = owner, manager, construction_manager (`COMPLIANCE_*_ROLES`); the DQF access list by name still opens it (empty since
+shop_manager, construction_manager, and construction_admin: "peggy needs access to everything - shes an admin", same day; she also
+has Payroll Hours). Everyone else who signs in to the office side (construction_superintendent, parts_manager, office_staff, viewer)
+gets ONLY On the Clock and Employee Lookup under Human Resources. DQF & Certs / New Hire & Forms by role = owner, manager,
+construction_manager, construction_admin (`COMPLIANCE_*_ROLES`); the DQF access list by name still opens it (empty since
 12/11/26). Time Entries in the menu = `HR_MANAGER_ROLES`; the /time page itself still shows a person their own hours. Ernie (the
 superintendent) is still a time manager, so Fix & Approve stays on his board. Techs, mechanics and shop employees: no Human
 Resources at all, as before. Test: tests/hr-menu.test.ts.

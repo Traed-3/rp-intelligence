@@ -101,7 +101,7 @@ describe('RP Assist areas follow the page rules', () => {
 
   it("everyone's hours are only for the roles that can open the Payroll report; own hours follow Time Entries", () => {
     for (const role of ROLES) {
-      expect(canUseArea(who(role), 'payroll'), role).toBe(['owner', 'manager', 'shop_manager'].includes(role))
+      expect(canUseArea(who(role), 'payroll'), role).toBe(['owner', 'manager', 'shop_manager', 'construction_admin'].includes(role))
       expect(canUseArea(who(role), 'time'), role).toBe(roleMayVisit(role, '/time'))
     }
   })

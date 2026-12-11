@@ -18,7 +18,8 @@ export const isTimeManager = (role: string | null | undefined) => TIME_MANAGER_R
  * to see on the clock and employee look up but the rest of human resources should be removed ... that goes for anyone
  * who is not a manager"). Techs, mechanics and shop employees still get no Human Resources at all.
  */
-export const HR_MANAGER_ROLES: readonly string[] = ['owner', 'manager', 'shop_manager', 'construction_manager']
+// construction_admin (Peggy) is here too: "peggy needs access to everything - shes an admin" (Trae, 12/11/26).
+export const HR_MANAGER_ROLES: readonly string[] = ['owner', 'manager', 'shop_manager', 'construction_manager', 'construction_admin']
 export const isHrManager = (role: string | null | undefined) => HR_MANAGER_ROLES.includes(role ?? '')
 /**
  * Who may open the On the Clock board (/time/board): every office login, managers or not (Trae, 12/11/26), never the
@@ -27,7 +28,7 @@ export const isHrManager = (role: string | null | undefined) => HR_MANAGER_ROLES
 export const CLOCK_BOARD_ROLES: readonly string[] = [...TIME_MANAGER_ROLES, 'construction_admin', 'parts_manager', 'office_staff', 'viewer']
 export const canSeeClockBoard = (role: string | null | undefined) => CLOCK_BOARD_ROLES.includes(role ?? '')
 /** Who may open the payroll report (unchanged). */
-export const PAYROLL_ROLES: readonly string[] = ['owner', 'manager', 'shop_manager']
+export const PAYROLL_ROLES: readonly string[] = ['owner', 'manager', 'shop_manager', 'construction_admin']   // + Peggy (Trae, 12/11/26)
 
 /** Still clocked in after this many hours: "did you forget?" reminder, repeated every REMIND_EVERY_HOURS. */
 export const REMIND_AFTER_HOURS = 12
