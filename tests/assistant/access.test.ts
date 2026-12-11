@@ -78,7 +78,8 @@ describe('RP Assist areas follow the page rules', () => {
         expect(canSeeSiteDetails(w), role).toBe(true)
       }
     }
-    for (const role of ['office_staff', 'parts_manager', 'shop_manager']) expect(canUseArea(who(role), 'sites'), role).toBe(false)
+    for (const role of ['parts_manager', 'shop_manager']) expect(canUseArea(who(role), 'sites'), role).toBe(false)
+    expect(canUseArea(who('office_staff'), 'sites')).toBe(true)   // office staff have Construction since Trae, 12/11/26
     expect(canUseArea(who('owner', { blockedModules: ['construction'] }), 'sites')).toBe(false)
   })
 
@@ -112,7 +113,7 @@ describe('RP Assist areas follow the page rules', () => {
       expect(canUseArea(who(role), 'hydro_tests'), role).toBe(page)
     }
     for (const role of ['service_tech', 'construction_tech', 'construction_manager', 'owner']) expect(canUseArea(who(role), 'hydro_tests'), role).toBe(true)
-    for (const role of ['mechanic', 'shop_employee', 'office_staff', 'parts_manager', 'shop_manager']) expect(canUseArea(who(role), 'hydro_tests'), role).toBe(false)
+    for (const role of ['mechanic', 'shop_employee', 'parts_manager', 'shop_manager']) expect(canUseArea(who(role), 'hydro_tests'), role).toBe(false)
     // Forms is its own section: a Construction block does not take the test pages away, so it does not take this away.
     expect(moduleForPath('/construction/surveys/tests')).toBeNull()
     expect(canUseArea(who('construction_tech', { blockedModules: ['construction'] }), 'hydro_tests')).toBe(true)
@@ -183,7 +184,7 @@ describe('RP Assist tools', () => {
       expect(answer, name).toMatch(/^Not allowed/)
     }
     expect(await runTool('no_such_tool', {}, tech)).toMatch(/^Unknown tool/)
-    for (const role of ['mechanic', 'shop_employee', 'office_staff'])
+    for (const role of ['mechanic', 'shop_employee', 'parts_manager'])
       for (const name of ['hydro_test_lookup', 'save_hydro_test']) expect(await runTool(name, { site: '32311' }, ctxFor(who(role))), `${role} ${name}`).toMatch(/^Not allowed/)
     // A viewer may look at tests (the page opens for them) but not fill one in (the page's actions refuse them).
     expect(await runTool('save_hydro_test', { site: '32311', confirm: true }, ctxFor(who('viewer')))).toMatch(/^Not allowed/)
