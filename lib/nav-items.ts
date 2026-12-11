@@ -5,6 +5,7 @@ import { BILLING_READ_ROLES } from '@/lib/billing'
 import { canReadCompliance } from '@/lib/compliance'
 import { CLOCK_BOARD_ROLES, HR_MANAGER_ROLES, PAYROLL_ROLES } from '@/lib/time-clock'
 import { roleMayVisit, isFieldRole, isShopWorkRole, noAccountingOrHr } from '@/lib/role-access'
+import { TRUCK_PARTS_ROLES } from '@/lib/truck-parts'
 
 /**
  * The one place that decides which menu entries a person is allowed to see.
@@ -78,6 +79,8 @@ const navItems: NavItem[] = [
   formsLink,
   // Every ticket the techs emailed in, typed out and searchable (Trae, 11/25/26: one click from the main menu).
   item({ href: '/service/tickets/log', label: 'All Tickets', short: 'Tickets', icon: ScrollText, module: 'service_dispatch' }),
+  // Parts written on the tickets, by tech and truck, and the tickets to fix (Trae, 12/11/26).
+  item({ href: '/reports/truck-parts', label: 'Truck Parts', short: 'Parts', icon: Package, roles: TRUCK_PARTS_ROLES, module: 'service_dispatch' }),
   item({ href: '/inventory', label: 'Inventory', short: 'Stock', icon: Package, module: 'inventory' }),
   // Human Resources: a heading that opens a list. Each page keeps its own rule for who may open it.
   item({ href: HR_KEY, label: 'Human Resources', short: 'HR', icon: Users, toggle: true, children: [

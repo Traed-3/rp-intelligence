@@ -4,12 +4,17 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { signedWorkOrderDocUrl } from '@/lib/svc-gmail-sync'
 import { WorkOrderDocReviewForm } from '@/components/svc/work-order-doc-review-form'
-import { canWriteServiceTickets } from '@/lib/service-tickets'
+import { canReviewTicketDocs, canWriteServiceTickets } from '@/lib/service-tickets'
+import { TicketPartsEditor } from '@/components/svc/ticket-parts-editor'
+import { loadTicketParts } from '@/lib/truck-parts-data'
+import { HOW_LABEL } from '@/lib/truck-parts'
 import { PAGE_KIND_LABEL, type TicketPart, type TicketPage, fmtDay, hoursLabel } from '@/lib/ticket-log'
 
 export default async function WorkOrderDocReviewPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string }> }) {
   const { id } = await params
-  const fromLog = (await searchParams).from === 'log'
+  const fromParam = (await searchParams).from
+  const fromLog = fromParam === 'log'
+  const fromParts = fromParam === 'parts'
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   const admin = createAdminClient()
@@ -57,11 +62,15 @@ export default async function WorkOrderDocReviewPage({ params, searchParams }: {
     ['Return trip', doc.completion === 'rtn' ? (doc.rtn_needed || 'Needed') : doc.completion === 'complete' ? 'No — complete' : null],
   ]
   const hasRecord = doc.extract_version >= 2 && doc.extract_status === 'done'
+  // Office staff and the ticket writers fix the parts here; the truck parts report reads them (Trae, 12/11/26).
+  const partsFix = canReviewTicketDocs(profile?.role) && !doc.duplicate_of ? await loadTicketParts(companyId, doc.id) : null
 
   return (
     <div className="p-6 max-w-6xl mx-auto">
       <div className="mb-5">
-        {fromLog
+        {fromParts
+          ? <Link href="/reports/truck-parts?view=fix" className="text-sm text-gray-500 hover:text-gray-700">← Truck Parts: Needs fixing</Link>
+          : fromLog
           ? <Link href="/service/tickets/log" className="text-sm text-gray-500 hover:text-gray-700">← All Tickets</Link>
           : <Link href="/service/tickets/inbox" className="text-sm text-gray-500 hover:text-gray-700">← Completed Ticket Review</Link>}
         <div className="flex flex-wrap items-start justify-between gap-3 mt-2">
@@ -153,7 +162,7 @@ export default async function WorkOrderDocReviewPage({ params, searchParams }: {
                 {doc.back_text
                   ? <p className="text-sm text-gray-900 whitespace-pre-wrap mb-3">{doc.back_text}</p>
                   : <p className="text-sm text-gray-400 mb-3">No back of ticket or parts page was sent.</p>}
-                {parts.length > 0 && (
+                {parts.length > 0 && !partsFix && (
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="text-left text-xs text-gray-400 border-b border-gray-100">
@@ -181,6 +190,28 @@ export default async function WorkOrderDocReviewPage({ params, searchParams }: {
                 </details>
               )}
             </>
+          )}
+
+          {partsFix && (
+            <div className="rp-card p-4" id="parts">
+              <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">
+                Parts used · <Link href="/reports/truck-parts" className="normal-case text-blue-600 hover:text-blue-800">truck parts report</Link>
+              </h2>
+              <TicketPartsEditor
+                key={`${doc.parts_edited_at ?? 'read'}|${doc.parts_checked_at ?? ''}|${doc.parts_person ?? ''}`}
+                docId={doc.id}
+                lines={partsFix.row.lines.map(l => ({
+                  qty: l.qty, description: l.description ?? '', part_number: l.part_number, source: l.source, part_id: l.part_id,
+                  cat_part_number: l.cat_part_number, sell_price: l.sell_price, issues: l.issues,
+                }))}
+                docIssues={partsFix.row.issues.filter(i => i === 'not_read' || i === 'pages_unread')}
+                people={partsFix.people.map(p => ({ key: p.key, name: p.name }))}
+                whoName={partsFix.row.who.person?.name ?? null}
+                whoHow={`${HOW_LABEL[partsFix.row.who.how]}${partsFix.row.who.truck ? ` ${partsFix.row.who.truck}` : ''}`}
+                personKey={doc.parts_person ?? null}
+                checked={!!doc.parts_checked_at}
+              />
+            </div>
           )}
 
           {tracker && (

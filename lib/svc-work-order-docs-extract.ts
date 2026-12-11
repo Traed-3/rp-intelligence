@@ -353,7 +353,8 @@ export async function extractWorkOrderDocument(docId: string): Promise<{ ok: boo
   const updates: Record<string, unknown> = {
     extracted, extract_status: 'done', extract_error: null, extract_version: TICKET_EXTRACT_VERSION,
     front_text: clean(raw.front_text), back_text: clean(raw.back_text), other_text: clean(raw.other_text),
-    parts, pages,
+    // A parts list someone fixed by hand (truck parts report) is never overwritten by a re-read.
+    ...(doc.parts_edited_at ? {} : { parts }), pages,
     ticket_wo_number: clean(raw.wo_number), ticket_site: clean(raw.site),
     work_date: validDate(raw.work_date, received),
     technician: clean(raw.technician_name), helper: clean(raw.helper), truck: clean(raw.truck),

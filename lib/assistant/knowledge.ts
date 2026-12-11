@@ -5,6 +5,7 @@
 // page moves, update the line here.
 // ============================================================
 
+import { canSeeTruckParts } from '@/lib/truck-parts'
 import { HELP_GUIDES } from '@/lib/help'
 import { TRAINING_VIDEOS } from '@/lib/training'
 import { canUseFieldSurveys } from '@/lib/field-surveys'
@@ -56,6 +57,9 @@ export function appGuide(who: AssistantWho): string {
     parts.push(`FORMS (/forms) — ICON Fittings Survey, Hydrostatic Test Report and Spill Bucket & Overfill Tests (the same test page; Maryland prints on the MDE form, every other state on the RPS Hydro Testing Report Form), Pre-Trip Inspection, Accident Report (emails the office when submitted), Site Surveys (with the site plan drawn over the aerial picture), Twist-Lok Survey (PCI's retrofit kit pre-installation sheet: sump measurements A to E, one survey per sump; the PDF goes to PCI with the purchase order), OPW Warranty Registration (/forms/opw-warranty: OPW's FlexWorks warranty registration WRF-0001 for tank / transition / dispenser sumps, pipe and conduit entry seals and flexible piping; Yes / No answers for the sections that were part of the job, pipe size / type / fittings / fuel boxes, pipe date code, the contractor's signature; the PDF is OPW's own form with the answers marked on it, for the close-out package and for OPW within 14 days), Droptube Installation (the five-step procedure: A, max gallons x .93, B from the tank chart, the three checks, five required photos; one per tank; typing the tank's total gallons pulls up the matching tank chart and fills B from it), Tank Charts (/forms/tank-charts: every tank chart on file, searched by max gallons or diameter; upload PDFs or pictures and each is read line by line; a chart can also be typed in; search by site number too. Each chart's page has a \"Sites that use this chart\" box to add a site (and which tank) or take one off; Site Lookup shows how many tank charts a site has. On the droptube form the site's own charts are offered first, saving the form ties the chosen chart to that site and tank by itself, and an \"Upload tank chart\" button in Step 2 adds the tank's chart already tied to the site), and Submit a Receipt.`)
   else if (roleMayVisit(who.role, '/expenses/new') && !canUseArea(who, 'expenses'))
     parts.push(`SUBMIT A RECEIPT (/expenses/new) — take a photo of the receipt; the form fills itself in; check it and send.`)
+
+  if (canSeeTruckParts(who.role))
+    parts.push(`TRUCK PARTS BY PERSON (/reports/truck-parts; also Service → Truck Parts and the Reports page) — every part written on the tickets emailed in to invoicing, counted for the tech who turned the ticket in (their own mailbox; a ticket the office forwarded goes by the truck number, then the name on it): tickets, part lines, pieces, trucks and sell value from the parts list, for any dates; click a person for every line and the parts they use most; Download every line (CSV). "Needs fixing" lists the tickets with a part number that is not in the parts list, a quantity that looks wrong, something the reader could not make out, or no person. Open one and fix it under "Parts used" on the ticket: change a line, pick the part from the parts list to price it, "Whose parts are these?", Save parts, or "Parts are right" to take it off the list.`)
 
   if (roleMayVisit(who.role, '/rpmail'))
     parts.push(`RPMAIL (/rpmail) — your own mail inside the app, if you have turned it on. Technical Help → Using RPMail explains it.`)

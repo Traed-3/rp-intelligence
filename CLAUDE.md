@@ -1485,6 +1485,33 @@ job number, or a site with only one job; saved job_link_source 'manual' so the h
 re-read, from the ticket page (/service/tickets/inbox/[id], reached from All Tickets -> "Not tied to a call or job"). Sending it
 on as a field ticket for invoicing stays with the writers (the button is hidden for office staff). Test: tests/ticket-review-roles.test.ts.
 
+## TRUCK PARTS BY PERSON (Trae, 12/11/26: "I want the truck parts report in rpintel - and if there are parts that cannot be read
+or theres an issue I want a way for her to be able to see that and fix them by looking at ticket")
+`/reports/truck-parts` (menu Service -> Truck Parts, Reports tile; `TRUCK_PARTS_ROLES` = owner, manager, shop_manager,
+construction_manager, construction_admin, parts_manager, office_staff). Replaces the 12/10/26 spreadsheet (~/Documents/RPS Reports/
+Truck Parts by Person 2026-12-10.xlsx). Views: By person (tickets, with parts, lines, different parts, pieces, priced, sell value,
+trucks), one person (parts used most + every line), Needs fixing (chips per problem); date buttons + from / to; CSV of every line
+(GET /api/reports/truck-parts-csv). Rules are pure in lib/truck-parts.ts (tests/truck-parts.test.ts); loading in lib/truck-parts-data.ts.
+- Source: every svc_work_order_documents row (no forwarded copies) and its `parts` lines through SQL `ticket_part_lines(company, doc?)`,
+  which attaches the parts-list match: the `part_id` on the line (picked by hand) first, else the same part number by
+  `rps_norm_pn()` (upper case, 3-letter vendor prefix dropped, letters and digits; index parts_company_norm_pn_idx). Migration
+  truck_parts_report.sql, APPLIED 2026-12-11 via Supabase MCP.
+- WHO (`whoSent`): `parts_person` set by hand (p:<profile id> / t:<svc_technicians id>) -> the sender's own mailbox (email, then the
+  part before the @, then the sender's name; a sender with no login counts under their name) -> office forwards (OFFICE_MAILBOXES)
+  by truck: the person who sends 2+ tickets and 60%+ of the tickets with it (`truckOwners`; EE5 = E5, `normTruck`), also when the name
+  box holds a truck number -> the name on the ticket (`personByName`: whole name, C Davis / Caleb M, a unique first name, initials
+  among the people who send tickets, 3 letters = first + last ("JCM")) -> a clean "First Last" -> Not identified.
+- Value = pieces (blank qty = 1) x the parts list's sell price; no price = left out of the dollars.
+- Problems (`lineIssues` / `docIssues`): not read, pages not read, unclear / ?, no quantity, quantity looks wrong (50+ on something not
+  measured in feet, 2000+, 0), part # not in the parts list, could not tell whose. "No part #" (gloves, brackets by name) is its own
+  chip and NOT in "Needs a look" (2,200+ lines).
+- FIXING IS ON THE TICKET (/service/tickets/inbox/[id]?from=parts#parts, card "Parts used", components/svc/ticket-parts-editor.tsx;
+  `canReviewTicketDocs` = office staff + the ticket writers): edit / add / remove lines, PartPicker to pick the catalog part (saves
+  `part_id`), "Whose parts are these?", Save parts (`saveTicketParts`, sets `parts_edited_at/_by`; THE READER NEVER OVERWRITES PARTS
+  ON A RE-READ ONCE THAT IS SET), "Parts are right" (`parts_checked_at/_by`: the ticket's line problems drop off; an unknown person stays).
+- Live check: `npx tsx --env-file=.env.local scripts/truck-parts-report.mts [--who]` (12/11/26: 4,673 tickets, 4,518 lines, 1,627
+  priced, 84 not identified, 662 tickets need a look).
+
 ## CONSTRUCTION FOR OFFICE STAFF (Trae, 12/11/26: "I want office staff to have access to construction as well")
 `office_staff` is in CON_READ_ROLES and CON_WRITE_ROLES (lib/construction.ts) and in the database functions con_can_read() /
 con_can_write() (migration construction_office_staff.sql, APPLIED 2026-12-11). They get the whole Construction module, Site

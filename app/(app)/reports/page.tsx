@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { BarChart3, Users, Clock, Wrench, Truck, ClipboardList } from '@/components/icons/solar'
+import { BarChart3, Users, Clock, Wrench, Truck, ClipboardList, Package } from '@/components/icons/solar'
 
 const REPORTS = [
   {
@@ -8,6 +8,13 @@ const REPORTS = [
     title: 'Payroll Hours',
     description: 'Daily and weekly hours per employee. Export to CSV for payroll processing.',
     color: 'text-blue-600 bg-blue-50 border-blue-100',
+  },
+  {
+    href: '/reports/truck-parts',
+    icon: Package,
+    title: 'Truck Parts by Person',
+    description: 'Parts written on every emailed ticket, by tech and truck, with the tickets that need fixing.',
+    color: 'text-amber-600 bg-amber-50 border-amber-100',
   },
   {
     href: '/time',
