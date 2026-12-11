@@ -292,7 +292,7 @@ Done, Clock In/Out, RP Assist).
 look; the RP logo is black and silver, the RP Intelligence logo navy, gray and green), so they are choices now. The **Colors**
 button beside the light / dark switch (side menu, phone More sheet, mail window; components/ui/color-picker.tsx) lets each
 person pick an accent (gold, silver, steel blue, safety orange), a dark scheme (Navy = standard, Graphite with blue boxes,
-Graphite with gray boxes, Carbon, Slate Steel) and a light scheme (Standard, Daylight = white menu, Warm Sand, Harbor Blue,
+Graphite with gray boxes, Carbon, Slate Steel) and a light scheme (Warm Sand = THE DEFAULT since 12/10/26, Classic = the old light gray, Daylight = white menu, Harbor Blue,
 Graphite & White). Kept on the device like light / dark (localStorage rp-scheme-light / rp-scheme-dark / rp-accent), put on
 <html> as data-scheme-light / data-scheme-dark / data-accent by `themeScript` before the first paint. List: lib/color-schemes.ts;
 colors: the "COLOR SCHEMES AND ACCENTS" block at the foot of app/globals.css. RULES FOR NEW UI: never type a gold or navy hex
