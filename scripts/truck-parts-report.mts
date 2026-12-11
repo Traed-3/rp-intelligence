@@ -35,3 +35,9 @@ if (process.argv.includes('--who')) {
   for (const row of r.rows) if (row.who.how === 'none') { const k = `${row.doc.sender_email} | ${row.doc.technician} | ${row.doc.truck}`; c.set(k, (c.get(k) ?? 0) + 1) }
   console.log([...c.entries()].sort((a, b) => b[1] - a[1]).slice(0, 40))
 }
+if (process.argv.includes('--doubles')) {
+  const kept = new Set(r.rows.map(x => x.doc.id))
+  const gone = docs.filter(d => !kept.has(d.id))
+  console.log('sent twice, counted once:', r.doubles, 'not in rows:', gone.length)
+  for (const d of gone.slice(0, 15)) console.log(d.received_at?.slice(0, 10), d.work_date, d.sender_email, d.wo, d.site, d.technician)
+}

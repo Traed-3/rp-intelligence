@@ -97,6 +97,26 @@ describe('the report', () => {
     const checked = buildTruckPartsReport({ docs: [{ ...b, parts_checked_at: '2026-12-11T00:00:00Z' }], lines, people })
     expect(checked.rows[0].issues).toEqual(['who'])
   })
+  it('counts a ticket sent twice once, and waits for a ticket still being read', () => {
+    const now = Date.parse('2026-12-11T15:00:00Z')
+    const tech = doc({ sender: 'Cory Davis', sender_email: 'cdavis.rp@gmail.com', wo: 'WOT2131691', received_at: '2026-12-10T15:00:00Z' })
+    const fwd = doc({ sender: 'Cory Davis', sender_email: 'cdavis.rp@gmail.com', wo: 'WOT2131691', received_at: '2026-12-10T16:00:00Z' })
+    const noParts = doc({ sender: 'Cory Davis', sender_email: 'cdavis.rp@gmail.com', wo: 'WOT2131691', received_at: '2026-12-10T16:30:00Z' })
+    const second = doc({ sender: 'Cory Davis', sender_email: 'cdavis.rp@gmail.com', wo: 'WOT2131691', received_at: '2026-12-10T17:00:00Z' })
+    const lines = [line(tech.id, { qty: 2 }), line(fwd.id, { qty: 2 }), line(second.id, { qty: 1, part_number: 'GRD-61VSA-1020-EV1' })]
+    const r = buildTruckPartsReport({ docs: [tech, fwd, noParts, second], lines, people, now })
+    expect(r.doubles).toBe(2) // the forward and the copy with no parts
+    expect(r.rows.map(x => x.doc.id).sort()).toEqual([tech.id, second.id].sort()) // different parts = a second ticket
+    // A copy fixed by hand wins, and the other copies at that stop go.
+    const fixedFwd = { ...fwd, parts_checked_at: '2026-12-11T00:00:00Z' }
+    const r2 = buildTruckPartsReport({ docs: [tech, fixedFwd, second], lines, people, now })
+    expect(r2.rows.map(x => x.doc.id)).toEqual([fwd.id])
+    const fresh = doc({ sender: 'RPS Invoicing', sender_email: 'rpinvoicing@gmail.com', extract_status: 'pending', received_at: '2026-12-11T14:00:00Z' })
+    const stale = doc({ sender: 'RPS Invoicing', sender_email: 'rpinvoicing@gmail.com', extract_status: 'skipped', received_at: '2026-10-01T14:00:00Z' })
+    const r3 = buildTruckPartsReport({ docs: [fresh, stale], lines: [], people, now })
+    expect(r3.rows.find(x => x.doc.id === fresh.id)?.issues).toEqual([])
+    expect(r3.rows.find(x => x.doc.id === stale.id)?.issues).toEqual(['not_read', 'who'])
+  })
   it('only office and manager logins see it', () => {
     expect(canSeeTruckParts('office_staff')).toBe(true)
     expect(canSeeTruckParts('parts_manager')).toBe(true)

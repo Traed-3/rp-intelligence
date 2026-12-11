@@ -47,6 +47,7 @@ export type ReportDoc = {
   unread_pages: number
   parts_person: string | null
   parts_checked_at: string | null
+  parts_edited_at?: string | null
 }
 
 export type ReportLine = {
@@ -202,8 +203,15 @@ export function lineIssues(l: Pick<ReportLine, 'qty' | 'description' | 'part_num
   return out
 }
 
-export function docIssues(d: Pick<ReportDoc, 'extract_status' | 'unread_pages'>): Issue[] {
+/** Just emailed in and still in the reader's queue (it reads them within minutes): not a problem yet. */
+export const WAIT_HOURS = 24
+export function waitingToBeRead(d: Pick<ReportDoc, 'extract_status' | 'received_at'>, now = Date.now()) {
+  return ['new', 'pending', 'reading'].includes(d.extract_status ?? '') && now - new Date(d.received_at).getTime() < WAIT_HOURS * 3600_000
+}
+
+export function docIssues(d: Pick<ReportDoc, 'extract_status' | 'unread_pages' | 'received_at'>, now = Date.now()): Issue[] {
   const out: Issue[] = []
+  if (waitingToBeRead(d, now)) return out
   if (d.extract_status && d.extract_status !== 'done') out.push('not_read')
   if (d.unread_pages > 0) out.push('pages_unread')
   return out
@@ -233,6 +241,8 @@ export type PersonTotal = {
 
 export type TruckPartsReport = {
   rows: Row[]
+  /** Tickets sent in twice (same person, day, work order or site and parts): counted once, left out of rows. */
+  doubles: number
   people: PersonTotal[]
   issueCounts: Record<Issue, number>
   totals: { tickets: number; withParts: number; lines: number; priced: number; value: number; problemTickets: number }
@@ -249,7 +259,9 @@ export function buildTruckPartsReport(args: {
   people: Person[]
   from?: string | null
   to?: string | null
+  now?: number
 }): TruckPartsReport {
+  const now = args.now ?? Date.now()
   const { docs, lines, people } = args
   const trucks = truckOwners(docs, people)
   const senders = new Map<string, Person>()
@@ -270,11 +282,35 @@ export function buildTruckPartsReport(args: {
       const pieces = l.qty != null && l.qty > 0 ? l.qty : 1
       return { ...l, pieces, value: l.sell_price != null ? round2(pieces * l.sell_price) : null, issues: checked ? [] : lineIssues(l) }
     })
-    const issues = new Set<Issue>(docIssues(d))
+    const issues = new Set<Issue>(docIssues(d, now))
     for (const l of ls) for (const i of l.issues) issues.add(i)
-    if (!who.person) issues.add('who')
+    if (!who.person && !waitingToBeRead(d, now)) issues.add('who')
     rows.push({ doc: d, who, day, lines: ls, issues: ISSUE_ORDER.filter(i => issues.has(i)) })
   }
+  // The same ticket emailed in twice (the tech sends it, then the office forwards it with the same subject, which the
+  // forwarded-copy check misses) is counted once: same person, same day, same work order or site, and the same parts.
+  // Kept: the copy fixed by hand (its fixer saw the scan, so the other copies go), else the first received. A copy with
+  // no part lines adds nothing and goes too; a copy with different parts stays (a second ticket that day).
+  const groups = new Map<string, Row[]>()
+  for (const r of rows) {
+    const where = normTruck(r.doc.wo) || normTruck(r.doc.site)
+    if (!r.who.person || !where) continue
+    const k = `${r.who.person.key}|${r.day}|${where}`
+    const g = groups.get(k) ?? []
+    g.push(r)
+    groups.set(k, g)
+  }
+  const sig = (r: Row) => r.lines.map(l => `${l.qty ?? 1}|${normTruck(l.part_number) || normName(l.description)}`).sort().join('~')
+  const fixed = (r: Row) => !!(r.doc.parts_edited_at || r.doc.parts_checked_at)
+  const drop = new Set<Row>()
+  for (const g of groups.values()) {
+    if (g.length < 2) continue
+    const keep = [...g].sort((a, b) => Number(fixed(b)) - Number(fixed(a)) || a.doc.received_at.localeCompare(b.doc.received_at))[0]
+    const keepSig = sig(keep)
+    for (const r of g) if (r !== keep && (fixed(keep) || !r.lines.length || sig(r) === keepSig)) drop.add(r)
+  }
+  const doubles = drop.size
+  if (doubles) rows.splice(0, rows.length, ...rows.filter(r => !drop.has(r)))
   rows.sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : b.doc.received_at.localeCompare(a.doc.received_at)))
 
   const totals = new Map<string, PersonTotal & { parts: Set<string>; truckCounts: Map<string, number> }>()
@@ -312,7 +348,7 @@ export function buildTruckPartsReport(args: {
   })).sort((a, b) => (a.key === NOBODY ? 1 : b.key === NOBODY ? -1 : b.lines - a.lines || a.name.localeCompare(b.name)))
 
   return {
-    rows, people: peopleOut, issueCounts, byHow,
+    rows, doubles, people: peopleOut, issueCounts, byHow,
     totals: { tickets: rows.length, withParts, lines: lineCount, priced, value: round2(value), problemTickets },
   }
 }

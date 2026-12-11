@@ -1509,8 +1509,14 @@ trucks), one person (parts used most + every line), Needs fixing (chips per prob
   `canReviewTicketDocs` = office staff + the ticket writers): edit / add / remove lines, PartPicker to pick the catalog part (saves
   `part_id`), "Whose parts are these?", Save parts (`saveTicketParts`, sets `parts_edited_at/_by`; THE READER NEVER OVERWRITES PARTS
   ON A RE-READ ONCE THAT IS SET), "Parts are right" (`parts_checked_at/_by`: the ticket's line problems drop off; an unknown person stays).
-- Live check: `npx tsx --env-file=.env.local scripts/truck-parts-report.mts [--who]` (12/11/26: 4,673 tickets, 4,518 lines, 1,627
-  priced, 84 not identified, 662 tickets need a look).
+- SENT TWICE = COUNTED ONCE (12/11/26): the tech emails a ticket, then the office forwards it with the SAME subject, so
+  `duplicate_of` misses it (~800 tickets). The report groups same person + day + work order (or site) and drops a copy with the
+  same parts (qty + part number, else description) or no parts; a copy with different parts stays. A copy fixed or checked by hand
+  wins and the other copies at that stop go. Count shown under the report ("sent in twice ... counted once"). The rows in
+  svc_work_order_documents are NOT changed (the log and job costs have their own rules).
+- A ticket still waiting to be read and under a day old (`waitingToBeRead`) is not on Needs fixing yet.
+- Live check: `npx tsx --env-file=.env.local scripts/truck-parts-report.mts [--who] [--doubles]` (12/11/26: 3,881 tickets after
+  796 repeats, 4,206 lines, 1,466 priced, $921,917, 85 not identified, 559 tickets need a look).
 
 ## CONSTRUCTION FOR OFFICE STAFF (Trae, 12/11/26: "I want office staff to have access to construction as well")
 `office_staff` is in CON_READ_ROLES and CON_WRITE_ROLES (lib/construction.ts) and in the database functions con_can_read() /

@@ -31,12 +31,12 @@ export async function loadPeople(admin: Admin, companyId: string): Promise<Perso
 }
 
 const DOC_SELECT =
-  'id, sender, sender_email, received_at, work_date, ticket_site, ticket_wo_number, truck, technician, extract_status, parts_person, parts_checked_at, unread:extracted->unread_pages, svc_work_orders(site_number, portal_wo_number), con_jobs(site_number, job_number)'
+  'id, sender, sender_email, received_at, work_date, ticket_site, ticket_wo_number, truck, technician, extract_status, parts_person, parts_checked_at, parts_edited_at, unread:extracted->unread_pages, svc_work_orders(site_number, portal_wo_number), con_jobs(site_number, job_number)'
 
 type DocRow = {
   id: string; sender: string | null; sender_email: string | null; received_at: string; work_date: string | null
   ticket_site: string | null; ticket_wo_number: string | null; truck: string | null; technician: string | null
-  extract_status: string | null; parts_person: string | null; parts_checked_at: string | null; unread: unknown
+  extract_status: string | null; parts_person: string | null; parts_checked_at: string | null; parts_edited_at: string | null; unread: unknown
   svc_work_orders: { site_number: string | null; portal_wo_number: string | null } | null
   con_jobs: { site_number: string | null; job_number: string | null } | null
 }
@@ -48,7 +48,7 @@ export function toReportDoc(r: DocRow): ReportDoc {
     wo: r.svc_work_orders?.portal_wo_number ?? r.ticket_wo_number ?? r.con_jobs?.job_number ?? null,
     truck: r.truck, technician: r.technician, extract_status: r.extract_status,
     unread_pages: Array.isArray(r.unread) ? r.unread.length : 0,
-    parts_person: r.parts_person, parts_checked_at: r.parts_checked_at,
+    parts_person: r.parts_person, parts_checked_at: r.parts_checked_at, parts_edited_at: r.parts_edited_at,
   }
 }
 
@@ -96,7 +96,7 @@ export async function loadTicketParts(companyId: string, docId: string) {
       : Promise.resolve({ data: [] as { sender: string | null; sender_email: string | null; truck: string | null }[] }),
   ])
   const others = ((sameTruck.data ?? []) as { sender: string | null; sender_email: string | null; truck: string | null }[])
-    .map(o => ({ ...doc, id: 'x', parts_person: null, sender: o.sender, sender_email: o.sender_email, truck: o.truck }))
+    .map((o, i) => ({ ...doc, id: `other-${i}`, wo: null, site: null, parts_person: null, sender: o.sender, sender_email: o.sender_email, truck: o.truck }))
   const report = buildTruckPartsReport({ docs: [doc, ...others], lines, people })
   const mine = report.rows.find(r => r.doc.id === docId)!
   return { row: mine, people }
