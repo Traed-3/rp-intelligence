@@ -108,6 +108,8 @@ export default async function TruckPartsPage({ searchParams }: { searchParams: P
         name on the ticket; a person picked on the ticket wins. A blank quantity counts as 1, and wire and pipe are in feet, so pieces
         mix feet and each. Prices are the parts list&apos;s sell price; a part that is not in the parts list is left out of the dollars.
         Handwriting can be misread: open the ticket and check the scan before acting on one line.
+        {report.doubles > 0 && <> {num(report.doubles)} ticket{report.doubles === 1 ? ' was' : 's were'} sent in twice (same person, day, work order and parts; usually the tech's email and the office's forward of it) and {report.doubles === 1 ? 'is' : 'are'} counted once.</>}
+        {' '}Tickets emailed in the last day that are still waiting to be read are not on the Needs fixing list yet.
       </p>
     </div>
   )
