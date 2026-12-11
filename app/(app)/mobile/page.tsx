@@ -10,7 +10,7 @@ import { createClient } from '@/lib/supabase/server'
 import { cn } from '@/lib/utils'
 import { ShareAppButton } from '@/components/mobile/share-app-button'
 import { SignOutLink } from '@/components/mobile/sign-out-link'
-import { Truck, ChevronRight } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { Boxes, Package, ClipboardCheck, ClipboardList, Clock, HardHat, Hourglass, ListChecks, ReceiptText, SlidersHorizontal, TriangleAlert, Wrench, type AppIcon } from '@/components/icons/solar'
 import { buildNav, byNavGroup, flatNav } from '@/lib/nav-items'
 import { visible, loadUiPrefs, textSizeOf } from '@/lib/ui-prefs'
@@ -227,9 +227,8 @@ export default async function MobilePage() {
           {/* What was bought and what has come in for each project (Trae 12/9/26: the crews can look inside a project). */}
           {/* the office roles already get it as a menu square below */}
           {PROJECT_RECEIVED_TECH_ROLES.includes(profile?.role ?? '') && <Tile href="/construction/received" icon={Package} label="Purchased & Received" />}
-          {/* Concrete vendor lookup: who pours near a site (Trae 12/8/26, for Ernie, the construction techs, Trae and Starsky). */}
-          {canUseConcreteLookup({ id: profile?.id, role: profile?.role }) && <Tile href="/construction/vendors/concrete" icon={Boxes} label="Concrete Lookup" />}
-          {canUseConcreteLookup({ id: profile?.id, role: profile?.role }) && <Tile href="/construction/vendors/vac-trucks" icon={Truck} label="Vac Truck Lookup" />}
+          {/* Concrete, disposal and vac truck vendors near a site, one lookup (Trae 12/11/26; for Ernie, the construction techs, Trae and Starsky). */}
+          {canUseConcreteLookup({ id: profile?.id, role: profile?.role }) && <Tile href="/construction/vendors/lookup" icon={Boxes} label="Vendors by Area" />}
           {/* Shop screens, for the people whose work is the shop. Everyone else reaches them under Maintenance. */}
           {shopWork && <Tile href="/shop/my-tasks" icon={ClipboardList} label="My Tasks" count={myTaskCount ?? 0} />}
           {shopWork && <Tile href="/mobile/report-issue" icon={TriangleAlert} label="Report Issue" />}

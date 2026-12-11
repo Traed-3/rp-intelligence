@@ -1728,6 +1728,22 @@ vendor in that area", then "backfill the info from old tickets ... old receipts"
 
 - **Vendor rate sheets (12/8/26):** `/construction/vendors/rates` (button at the top of Vendors) shows the price lists vendors gave us, one card per vendor, with a search across every line. A rate = a `con_vendor_usage` row whose summary starts "RATE - " (optionally "RATE - Group: what"), with `unit_price` / `unit`; `source` names the sheet and `used_on` its date. Rules in lib/vendor-rates.ts. Loaded 12/8/26 from Trae's notes: ACE Environmental (2023), Kinetic Industry (hydrovac), Petroleum Management, Inc.; vendors are category `vac truck`. There is no screen to type a rate in: add the rows (or ask Claude). Same access as the rest of Vendors (techs see them).
 
+- **VENDORS BY AREA: ONE LOOKUP (Trae, 12/11/26: "instead of having 3 different tabs in vendors lets make one that says concrete,
+  disposal, vactruck by area and then have a dropdown or just selection of what your looking for").** The concrete and vac truck
+  pages are gone; `/construction/vendors/lookup?type=concrete|disposal|vac-truck&q=` replaces them (button "Concrete · Disposal ·
+  Vac Truck by Area" at the top of Vendors, still no menu entry of its own; phone square "Vendors by Area"). Three buttons at the top
+  pick the type and keep what was typed. `/construction/vendors/concrete`, `/vac-trucks`, `/disposal` and `/construction/concrete`
+  redirect there with the type picked (next.config.ts; a ?q= rides along). Rate sheets is no longer a card on Vendors: it is a
+  "Rate sheets" link at the top of Vendors and of the lookup, and each vendor card links to its full sheet.
+  Types (lib/vendor-area.ts `AREA_TYPE_INFO`, pure rules, tests/vendor-area.test.ts): Concrete = category `concrete`, as before
+  (30 mi, subs, dumps within 40 mi, last price). Disposal = category `disposal`: "Roll-off dumpsters & haul-away" (`isHauler`:
+  subtype roll-off / haul-away) and "Landfills & recycling yards", each within 40 mi, else the closest 3. Vac Truck = category
+  `vac truck`, as before (60 mi, then Farther away, hourly rates). Ranking is `rankByArea` (nearer of plant / yard and closest
+  real past job); the card is components/construction/vendor-area-card.tsx. A new kind = a category value + an entry in
+  `AREA_TYPES` / `AREA_TYPE_INFO` + a list function on the page. Disposal vendors in the table 12/11/26: Southern MD roll-off
+  (C & C Roll Off, U-Call We Haul), Richmond roll-off / haul-away / recycling (River City Rubbish, S.B. Cox, CD Hall, EZ Dump,
+  Gillies Creek), Frederick (Coffman Recycling, county landfill).
+
 ---
 
 ## CREW BOARD + INITIALS ON THE CALENDARS (added 2026-12-08)

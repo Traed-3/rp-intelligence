@@ -10,7 +10,7 @@ import type { WrittenGuide } from './types'
 export const guide: WrittenGuide = {
   slug: 'construction-tools',
   title: 'Construction office tools',
-  summary: 'Site Lookup, the Permit Board, vendors and concrete vendors, subcontractors, customers, contacts, Doc Review, surveys and test reports from the field, the Project Notification and Reports.',
+  summary: 'Site Lookup, the Permit Board, vendors and vendors by area (concrete, disposal, vac truck), subcontractors, customers, contacts, Doc Review, surveys and test reports from the field, the Project Notification and Reports.',
   audience: 'Construction office',
   group: 'office',
   needs: { nav: ['/construction'] },
@@ -54,15 +54,17 @@ export const guide: WrittenGuide = {
       <>Set <b>Building permit required with electrical?</b> and <b>Mechanical permit required with electrical?</b> to Yes or No once you know. That saves the next person from asking.</>,
       <><b>Permits pulled here</b> at the bottom lists every permit in that jurisdiction. Press one to open its site.</>,
     ] },
-    { id: 'vendors', title: 'Vendors, sales reps and concrete vendors', steps: [
+    { id: 'vendors', title: 'Vendors, sales reps and vendors by area', steps: [
       <>Open <b>Vendors</b>. Type in the search box: a vendor name, what they supply, a contact, a phone number or a city. The buttons under the box show one kind of vendor at a time; <b>All</b> shows everyone.</>,
       <>To add one, open <b>Add Vendor</b> at the bottom, fill in <b>Vendor Name</b> and what you know, and press <b>Add Vendor</b>.</>,
       <>Press a vendor to open it. Change what you need and press <b>Save</b>. Untick <b>Active</b> for a vendor you no longer use.</>,
       <>On the vendor&rsquo;s page, press <b>+ Add a sales rep</b>, fill in the name, phone, email and <b>Area they cover</b>, and press <b>Add rep</b>. <b>Edit</b> and <b>Remove</b> are next to each rep.</>,
-      <>For concrete, press <b>Find a concrete vendor by area</b> at the top of Vendors. Type a site number, a street address with city and state, or just a city, and press <b>Find</b>.</>,
-      <>For a vac truck, hydrovac or frac tank, press <b>Find a vac truck vendor by area</b> at the top of Vendors. Type a site number, an address or a city and press <b>Find</b>: the closest vendors come first, with their hourly rates and the jobs we used them on nearby. <b>Vendor rate sheets</b> has every price on each vendor&apos;s sheet.</>,
-      <>Read the three lists: <b>Ready mix &amp; mobile mix near here</b> (closest first), <b>Concrete subs (form, pour &amp; finish)</b> and <b>Concrete dump / recycling near here</b>. Each vendor shows its plant address, phone, reps and the jobs we used them on.</>,
-    ], note: <>A vendor only shows on the concrete page when its <b>Supplies / Category</b> is exactly &quot;concrete&quot;. Fill in <b>Plant / yard address</b> on the vendor so the page can work out how far away it is. Miles are straight-line, not driving miles.</> },
+      <>To find who is near a job, press <b>Concrete · Disposal · Vac Truck by Area</b> at the top of Vendors. Pick <b>Concrete</b>, <b>Disposal</b> or <b>Vac Truck</b>, type a site number, a street address with city and state, or just a city, and press <b>Find</b>. Press another of the three to see that kind for the same place.</>,
+      <><b>Concrete</b> shows <b>Ready mix &amp; mobile mix near here</b> (closest first), <b>Concrete subs (form, pour &amp; finish)</b> and <b>Concrete dump / recycling near here</b>, with the last price we paid.</>,
+      <><b>Disposal</b> shows <b>Roll-off dumpsters &amp; haul-away near here</b> (they bring the container) and <b>Landfills &amp; recycling yards near here</b> (we take it there).</>,
+      <><b>Vac Truck</b> shows vac truck, hydrovac and frac tank vendors, closest first, with their hourly rates. They travel, so the farther ones are listed too. <b>Rate sheets</b> at the top of Vendors has every price on each vendor&apos;s sheet.</>,
+      <>Each vendor shows how far their plant or yard is, the phone, the address, the reps and the jobs we used them on nearby.</>,
+    ], note: <>A vendor shows on the lookup when its <b>Supplies / Category</b> is exactly &quot;concrete&quot;, &quot;disposal&quot; or &quot;vac truck&quot;. Fill in <b>Plant / yard address</b> on the vendor so the page can work out how far away it is. Miles are straight-line, not driving miles.</> },
     { id: 'people', title: 'Subcontractors, Customers and Contacts', steps: [
       <><b>Subcontractors</b>: open a job, press its <b>Subcontractors</b> tab and press <b>Add one first.</b> to get to the list. Open <b>Add Subcontractor</b>, fill in <b>Company / Name</b> and <b>Trade / Specialty</b>, and press <b>Add Subcontractor</b>.</>,
       <>To put a subcontractor on a job, go to that job&rsquo;s <b>Subcontractors</b> tab, pick them under <b>Select a subcontractor…</b> and press <b>Assign</b>. The subcontractor&rsquo;s own page lists their jobs under <b>Assigned Projects</b>.</>,
@@ -108,8 +110,8 @@ export const guide: WrittenGuide = {
       <><b>No permits match.</b> on the Permit Board: a filter is still on. Press <b>Clear</b>, or <b>← Back to full board</b>.</>,
       <><b>Mark ready to work</b> is gray: a required permit is not in hand yet. Move that permit to <b>Permit In-Hand</b> first.</>,
       <>Closing a permit says <b>Pick the date the work was completed.</b> or <b>The completed date can&rsquo;t be in the future.</b>: set <b>Work completed on</b> to today or earlier.</>,
-      <>The concrete page says <b>Could not place</b> what you typed <b>on the map</b>: try the site number, a street address with the city and state, or the city and state. Every concrete vendor on file is still listed below.</>,
-      <><b>No concrete supplier on file within 30 miles.</b> The page then shows the closest ones we have. If you know a closer one, add it under Vendors with the category &quot;concrete&quot; and its plant address.</>,
+      <>The vendors by area page says <b>Could not place</b> what you typed <b>on the map</b>: try the site number, a street address with the city and state, or the city and state. Every vendor of that kind on file is still listed below.</>,
+      <><b>No concrete supplier on file within 30 miles.</b> (or <b>None on file within 40 miles</b> under Disposal): the page then shows the closest ones we have. If you know a closer one, add it under Vendors with the category &quot;concrete&quot; or &quot;disposal&quot; and its plant / yard address.</>,
     ] },
   ],
 }

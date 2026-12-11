@@ -46,7 +46,7 @@ export async function requireFieldSurveys(): Promise<ConProfile & { canWrite: bo
 }
 
 /**
- * Guard for the Vendors pages (list, a vendor's page, the concrete lookup). Wider than requireConstruction():
+ * Guard for the Vendors pages (list, a vendor's page, the Vendors by Area lookup, rate sheets). Wider than requireConstruction():
  * construction techs may open them too (Trae 12/8/26: "I dont see any reason why vendors should be locked"), with
  * vendor prices and receipts showing. Only the construction write roles can change a vendor. `fullAccess` = a
  * construction role, which also gets the links into jobs (job totals stay hidden from techs).

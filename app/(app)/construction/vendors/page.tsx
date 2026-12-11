@@ -4,7 +4,7 @@ import { requireVendorAccess } from '@/lib/construction-guard'
 import { VendorList, type VendorRow } from '@/components/construction/vendor-list'
 import { VendorForm } from '@/components/construction/vendor-form'
 import { saveVendor } from '../actions'
-import { Plus, MapPin, DollarSign, Truck } from 'lucide-react'
+import { Plus, MapPin } from 'lucide-react'
 
 export default async function VendorsPage() {
   const { company_id, canWrite, fullAccess } = await requireVendorAccess()
@@ -23,6 +23,8 @@ export default async function VendorsPage() {
           <p className="text-sm text-gray-500 mt-0.5">Search by name, what they supply, contact, phone or city.</p>
         </div>
         <div className="flex items-center gap-3">
+          {/* Vendor price lists (vac truck, hydrovac, disposal ...), searchable across vendors. */}
+          <Link href="/construction/vendors/rates" className="text-sm text-gray-500 hover:text-gray-700">Rate sheets</Link>
           {fullAccess ? <>
             <Link href="/construction/materials" className="text-sm text-gray-500 hover:text-gray-700">Materials</Link>
             <Link href="/construction" className="text-sm text-gray-500 hover:text-gray-700">← Construction</Link>
@@ -30,32 +32,13 @@ export default async function VendorsPage() {
         </div>
       </div>
 
-      {/* Concrete vendors for a site, an address or a city (Trae, 12/4/26: lives here, not as its own menu entry). */}
-      <Link href="/construction/vendors/concrete" className="rp-card rp-card-link flex items-center gap-3 px-4 py-3 mb-4">
+      {/* One lookup for concrete, disposal and vac truck vendors by area (Trae, 12/11/26: "instead of having 3 different
+          tabs in vendors lets make one that says concrete, disposal, vactruck by area"). Pick the kind inside. */}
+      <Link href="/construction/vendors/lookup" className="rp-card rp-card-link flex items-center gap-3 px-4 py-3 mb-4">
         <MapPin className="w-5 h-5 text-gold shrink-0" />
         <span className="min-w-0">
-          <span className="block font-semibold text-gray-900">Find a concrete vendor by area</span>
-          <span className="block text-sm text-gray-500">Type a site number, an address or a city: closest plants, who we used nearby, and the last price.</span>
-        </span>
-        <span className="ml-auto text-sm font-medium text-blue-600 shrink-0">Open →</span>
-      </Link>
-
-      {/* Vac truck / hydrovac / frac tank vendors for a site, an address or a city (Trae, 12/8/26: same as concrete). */}
-      <Link href="/construction/vendors/vac-trucks" className="rp-card rp-card-link flex items-center gap-3 px-4 py-3 mb-4">
-        <Truck className="w-5 h-5 text-gold shrink-0" />
-        <span className="min-w-0">
-          <span className="block font-semibold text-gray-900">Find a vac truck vendor by area</span>
-          <span className="block text-sm text-gray-500">Type a site number, an address or a city: closest vac truck, hydrovac and frac tank vendors, who we used nearby, and their hourly rates.</span>
-        </span>
-        <span className="ml-auto text-sm font-medium text-blue-600 shrink-0">Open →</span>
-      </Link>
-
-      {/* Vendor price lists: vac trucks, hydrovac, disposal ... (Trae, 12/8/26). */}
-      <Link href="/construction/vendors/rates" className="rp-card rp-card-link flex items-center gap-3 px-4 py-3 mb-4">
-        <DollarSign className="w-5 h-5 text-gold shrink-0" />
-        <span className="min-w-0">
-          <span className="block font-semibold text-gray-900">Vendor rate sheets: Vac Truck, Hydrovac, Frac Tank</span>
-          <span className="block text-sm text-gray-500">What vendors charge us per hour, gallon or day. Search to compare vendors.</span>
+          <span className="block font-semibold text-gray-900">Concrete · Disposal · Vac Truck by Area</span>
+          <span className="block text-sm text-gray-500">Pick what you need, then type a site number, an address or a city: the closest vendors, who we used nearby, and their prices.</span>
         </span>
         <span className="ml-auto text-sm font-medium text-blue-600 shrink-0">Open →</span>
       </Link>

@@ -455,7 +455,7 @@ export async function saveVendor(id: string | null, _state: ActionState, formDat
     state:          str(formData.get('state'))?.toUpperCase() ?? null,
     zip:            str(formData.get('zip')),
   }
-  // Where the vendor is, for the Concrete Vendors lookup. Looked up again only when the address changed.
+  // Where the vendor is, for the Vendors by Area lookup (concrete, disposal, vac truck). Looked up again only when the address changed.
   const where = { address: fields.address, city: fields.city, state: fields.state, zip: fields.zip }
   let spot: { lat: number | null; lng: number | null } | null = null
   if (id) {
@@ -473,7 +473,7 @@ export async function saveVendor(id: string | null, _state: ActionState, formDat
     if (error) return { error: error.message }
   }
   revalidatePath('/construction/vendors')
-  revalidatePath('/construction/vendors/concrete')
+  revalidatePath('/construction/vendors/lookup')
   redirect('/construction/vendors')
 }
 
@@ -511,7 +511,7 @@ export async function saveVendorRep(vendorId: string, repId: string | null, _sta
     : await admin.from('con_vendor_reps').insert({ ...fields, vendor_id: vendorId, company_id: profile.company_id })
   if (error) return { error: error.message }
   revalidatePath(`/construction/vendors/${vendorId}`)
-  revalidatePath('/construction/vendors/concrete')
+  revalidatePath('/construction/vendors/lookup')
   return null
 }
 
@@ -521,7 +521,7 @@ export async function deleteVendorRep(vendorId: string, repId: string): Promise<
   const admin = createAdminClient()
   await admin.from('con_vendor_reps').delete().eq('id', repId).eq('vendor_id', vendorId).eq('company_id', profile.company_id)
   revalidatePath(`/construction/vendors/${vendorId}`)
-  revalidatePath('/construction/vendors/concrete')
+  revalidatePath('/construction/vendors/lookup')
 }
 
 // ── Project Notification (brand pre-start notice) ───────────────
