@@ -382,6 +382,13 @@ Own top-level modules shared by Construction and Service (department-tagged), NO
   (Message-ID without <>; the sync skips an email already filed under the same Message-ID from any mailbox, so the
   forwarded copies of const.receipt mail never file twice) and `source_mailbox` (thread replies only read threads from
   the mailbox the inbox reads now). Old rows were backfilled from rpmail_messages.
+  **Shop & service receipts (12/14/26, Trae: "Yes, pull them in"):** inbox `rpreceipts` = the rest of receipts.rp
+  (maintenancereceipts.rp shop receipts + service techs' receipts; query excludes To/Cc const.receipt.rp and Sent).
+  EXPENSE_ONLY_INBOXES: filed with status `expense` (migration billing_inbox_expense_status.sql, APPLIED) and
+  extract_status `skipped`, so never in the Receive queue and never read by Claude (Truck Tools only takes extract `done`).
+  Only subjects that start with an amount (`isReceiptSubject`); no photo needed (online orders, Uber). RECEIPT_INBOXES
+  includes it, so receipt-expense-import turns them into expenses ("Emailed to RP Receipts by ..."); card audit picks
+  them up by subject code. Backfilled from 2026-07-01 (same start as the emailed construction expenses).
   UI: /inventory/receive/queue (tabs by status, inbox status strip, Sync now), /inventory/receive/queue/[id]
   (attachment preview via signed URL, editable lines with PartPicker re-match / "create as new part", mode
   "Put into stock" (receive rows + receipt cost) or "Cost update only", duplicate-reference warning, dismiss).

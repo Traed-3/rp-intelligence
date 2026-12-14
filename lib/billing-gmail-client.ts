@@ -18,7 +18,7 @@ import { IS_DEMO } from '@/lib/demo'
  * marked read from this client — the inbox stays exactly as the humans left it.
  */
 
-export type BillingInbox = 'econstruction' | 'constructionreceipts' | 'rpinvoicing' | 'maintenance'
+export type BillingInbox = 'econstruction' | 'constructionreceipts' | 'rpreceipts' | 'rpinvoicing' | 'maintenance'
 
 type InboxMeta = { key: BillingInbox; email: string; purpose: string; envKey: string; /** read through RPMail's sign-in for the same address */ rpmail?: boolean }
 
@@ -30,6 +30,9 @@ const BILLING_INBOXES_REAL: ReadonlyArray<InboxMeta> = [
   // addressed to const.receipt.rp (receipts.rp also gets shop and service receipts). It reads through RPMail's sign-in
   // for receipts.rp (Settings → RPMail), so there is no token of its own to keep alive.
   { key: 'constructionreceipts', email: 'receipts.rp@gmail.com',          purpose: 'Receipts — cost updates and Expenses & Receipts (const.receipt.rp forwards here)', envKey: 'GMAIL_TOKEN_RECEIPTS_RP', rpmail: true },
+  // Everything else in receipts.rp: the shop's receipts (maintenancereceipts.rp forwards there) and service techs' receipts
+  // (Trae, 12/14/26: "Yes, pull them in"). Straight to Expenses & Receipts; never the Receive queue, never read by Claude.
+  { key: 'rpreceipts',           email: 'receipts.rp@gmail.com',          purpose: 'Shop & service receipts — Expenses & Receipts only', envKey: 'GMAIL_TOKEN_RECEIPTS_RP', rpmail: true },
   { key: 'rpinvoicing',          email: 'rpinvoicing@gmail.com',          purpose: 'Service invoicing — tech completions, ticket workups, and (via a Gmail auto-forward rule on const.inv.rp) every foreman field ticket', envKey: 'GMAIL_TOKEN_RPINVOICING' },
   { key: 'maintenance',          email: 'maintenance.rps@gmail.com',      purpose: 'Fleet maintenance — shop receipts',                                    envKey: 'GMAIL_TOKEN_MAINTENANCE' },
 ]
