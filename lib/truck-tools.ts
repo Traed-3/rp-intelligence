@@ -198,12 +198,18 @@ type Doc = {
 export type ToolScanResult = { checked: number; withTools: number; tools: number; waiting: number; skipped: Record<string, number>; errors: string[]; stoppedForCredit?: boolean }
 
 const REPLY = /^\s*(?:(?:re|fwd?|fw)\s*:\s*)+/i
-const AMOUNT = /^\s*(-?)\s*\$?\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?\s*(-)?/
-const subjectAmount = (s: string) => {
+const AMOUNT = /^\s*(-?)\s*\$?\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?/
+/** "Return" / "refund" in the subject: a return receipt, whatever sign the amount has. */
+const RETURN_WORDS = /\brefund(?:ed)?\b|\breturn(?:ed|s)?\b(?!\s+trip)/i
+/**
+ * The amount at the front of the subject. Only a LEADING minus makes it a return: "42.10-HDP-R18 digging bar" and
+ * "116.39- TEC- 28890- ..." use the dash as a separator (181 receipts were skipped as returns before 12/14/26).
+ */
+export const subjectAmount = (s: string) => {
   const m = s.replace(REPLY, '').match(AMOUNT)
   if (!m) return null
   const n = Number(`${m[2].replace(/,/g, '')}.${m[3] ?? '0'}`)
-  return m[1] === '-' || m[4] === '-' ? -n : n
+  return m[1] === '-' ? -n : n
 }
 const html = (s: string | null | undefined) => (s ?? '').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').trim()
 const money = (n: number | null | undefined) => (n == null ? '?' : `$${n.toFixed(2)}`)
@@ -278,7 +284,7 @@ export async function scanReceiptsForTools(opts: { limit?: number; docIds?: stri
     const amt = subjectAmount(subject)
 
     if (amt === 0) { skip('$0 packing slip'); await markRead(d.id, { skipped: '$0 packing slip' }); return }
-    if (amt != null && amt < 0) { skip('return / credit'); await markRead(d.id, { skipped: 'return / credit' }); return }
+    if ((amt != null && amt < 0) || RETURN_WORDS.test(subject)) { skip('return / credit'); await markRead(d.id, { skipped: 'return / credit' }); return }
     if (exp && handLoggedExpense.has(exp.id)) { skip('already logged by hand'); await markRead(d.id, { skipped: 'already logged by hand' }); return }
     if (!lines.length && !subject) { skip('nothing to read'); await markRead(d.id, { skipped: 'nothing to read' }); return }
     // A receipt that just came in becomes an expense on the extract tick: wait (up to 2 hours) so the tool gets its link.
