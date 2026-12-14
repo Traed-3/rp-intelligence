@@ -18,6 +18,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { WORK_ORDER_DOCS_BUCKET } from '@/lib/svc-gmail-sync'
 import { CREDIT_WAIT_NOTE, clearOutOfCredit, isOutOfCredit, noteOutOfCredit } from '@/lib/anthropic-credit'
 import { logClaudeUsage } from '@/lib/ai-usage'
+import { type CrewPerson, cleanPersonName, crewLine, isFieldTitle, misreadsToLearn, readNames } from '@/lib/ticket-names'
 
 const EXTRACT_MODEL = process.env.BILLING_EXTRACT_MODEL ?? 'claude-sonnet-5'
 const FALLBACK_MODEL = 'claude-sonnet-4-6'
@@ -75,6 +76,8 @@ const RECORD_TOOL: Anthropic.Tool = {
       work_date: { type: ['string', 'null'], description: 'Date of the work as YYYY-MM-DD' },
       technician_name: { type: ['string', 'null'], description: 'The technician (mechanic) — full name from the staff list when the initials or signature match one, else as written' },
       helper: { type: ['string', 'null'], description: 'Helper(s), same rule' },
+      mechanic_as_written: { type: ['string', 'null'], description: 'Exactly what is written in the MECHANICS box, character for character, before you match it to anyone ("6B", "613", "E15" if that is how it looks). Null if the box is empty.' },
+      helper_as_written: { type: ['string', 'null'], description: 'Exactly what is written in the HELPER box, character for character, the same way. Null if the box is empty.' },
       truck: { type: ['string', 'null'], description: 'Truck number if written (e.g. E5, L12, F6, BB2) — a letter, sometimes doubled, then its place in the alphabet' },
       onsite_hours: { type: ['number', 'null'], description: 'On-site hours for the visit as written (one man\'s hours, not multiplied by the crew)' },
       crew_size: { type: ['integer', 'null'], description: 'Number of men on site (the "x2" in "2.5x2")' },
@@ -136,25 +139,26 @@ async function companyLingo(admin: ReturnType<typeof createAdminClient>, company
 }
 
 /**
- * Crew initials from each person's contact card (con_contacts.initials, plus alt_initials for the shorter forms some
- * people write). The same list the crew board reads truck logs with, so a person added there is read on tickets too.
+ * The field crew from their contact cards (con_contacts.initials, plus alt_initials for the shorter forms some people
+ * write): construction, service techs and the superintendent. Office cards stay off the list ("TD" on a ticket is
+ * Tristin Dondero, never Trae). Former field people are kept, marked, for re-reads of older tickets.
  */
-async function crewInitials(admin: ReturnType<typeof createAdminClient>, companyId: string): Promise<string> {
-  const { data, error } = await admin.from('con_contacts').select('name, initials, alt_initials, is_active')
-    .eq('company_id', companyId).not('initials', 'is', null).limit(300)
-  if (error) return ''
+async function loadCrew(admin: ReturnType<typeof createAdminClient>, companyId: string): Promise<CrewPerson[]> {
+  const { data, error } = await admin.from('con_contacts').select('id, name, title, email, initials, alt_initials, is_active')
+    .eq('company_id', companyId).eq('kind', 'employee').not('initials', 'is', null).limit(300)
+  if (error) return []
   const plain = (v: unknown, max: number) => String(v ?? '').replace(/[\u0000-\u001f<>{}`]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max)
-  const cleanName = (n: string) => n.replace(/"[^"]*"/g, ' ').replace(/\s+-\s+.*$/, '').replace(/\s+/g, ' ').trim()
   return (data ?? [])
+    .filter(r => isFieldTitle(r.title))
     .map(r => {
-      const main = plain(r.initials, 6).toUpperCase(), name = cleanName(plain(r.name, 80))
-      if (!main || !name) return null
-      const alts = ((r.alt_initials as string[] | null) ?? []).map(a => plain(a, 6).toUpperCase()).filter(a => a && a !== main)
-      return { active: r.is_active !== false, line: `${[main, ...alts].join(' or ')} = ${name}${r.is_active === false ? ' (no longer with the company)' : ''}` }
+      const initials = plain(r.initials, 6).toUpperCase()
+      return {
+        id: r.id as string, name: cleanPersonName(plain(r.name, 80)), initials,
+        alts: ((r.alt_initials as string[] | null) ?? []).map(a => plain(a, 6).toUpperCase()).filter(a => a && a !== initials),
+        email: r.email ? String(r.email).trim().toLowerCase() : null, active: r.is_active !== false,
+      }
     })
-    .filter((r): r is { active: boolean; line: string } => !!r)
-    .sort((a, b) => Number(b.active) - Number(a.active) || a.line.localeCompare(b.line))
-    .map(r => r.line).join('; ')
+    .filter(p => p.initials && p.name)
 }
 
 type Att = { name: string; mime: string; path: string; size: number }
@@ -202,6 +206,8 @@ export type TicketExtracted = {
   work_date?: string | null
   technician_name?: string | null
   helper?: string | null
+  mechanic_as_written?: string | null
+  helper_as_written?: string | null
   truck?: string | null
   onsite_hours?: number | null
   crew_size?: number | null
@@ -209,6 +215,10 @@ export type TicketExtracted = {
   rtn_needed?: string | null
   manager_signature_visible: boolean
   notes: string | null
+  /** Misreads saved to the sender's Words & Lingo row from this read (lib/ticket-names.ts). */
+  learned_misreads?: string[]
+  /** True when the sender was not on the first read and the reader looked at the names again. */
+  second_look?: boolean
   /** front + back + other pages as one block — what the review box is pre-filled with */
   transcript: string
   model?: string
@@ -320,7 +330,10 @@ export async function extractWorkOrderDocument(docId: string): Promise<{ ok: boo
     admin.from('svc_technicians').select('full_name').eq('company_id', doc.company_id).eq('is_active', true),
     admin.from('profiles').select('full_name').eq('company_id', doc.company_id),
   ])
-  const [lingo, initials] = await Promise.all([companyLingo(admin, doc.company_id), crewInitials(admin, doc.company_id)])
+  const [lingo, crew] = await Promise.all([companyLingo(admin, doc.company_id), loadCrew(admin, doc.company_id)])
+  const initials = crewLine(crew)
+  // A crew member who emailed the ticket in: the outside check on the names (lib/ticket-names.ts).
+  const sender = crew.find(p => p.email && p.email === String(doc.sender_email ?? '').trim().toLowerCase()) ?? null
   const staff = [...new Set([...(techs ?? []), ...(people ?? [])].map(p => (p.full_name ?? '').trim()).filter(n => n.includes(' ')))].sort()
 
   let tracker: { smartsheet_row_id: number; work_date: string | null; site: string | null; technicians: string | null; onsite_hours: number | null; description: string | null; parts: string | null; status: string | null } | null = null
@@ -352,7 +365,7 @@ export async function extractWorkOrderDocument(docId: string): Promise<{ ok: boo
   })
 
   const client = new Anthropic()
-  const call = (model: string) => client.messages.create({ model, max_tokens: 8000, system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }], tools: [RECORD_TOOL], tool_choice: { type: 'tool', name: 'record_ticket' }, messages: [{ role: 'user', content }] })
+  const call = (model: string, blocks: Anthropic.ContentBlockParam[] = content) => client.messages.create({ model, max_tokens: 8000, system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }], tools: [RECORD_TOOL], tool_choice: { type: 'tool', name: 'record_ticket' }, messages: [{ role: 'user', content: blocks }] })
   let model = EXTRACT_MODEL
   let response: Anthropic.Message
   try {
@@ -376,7 +389,30 @@ export async function extractWorkOrderDocument(docId: string): Promise<{ ok: boo
   // Prompt-cache check: cache_read > 0 means the fixed instructions were billed at the cached rate.
   console.log(`[svc-docs] tokens in=${response.usage.input_tokens} cache_read=${response.usage.cache_read_input_tokens ?? 0} cache_write=${response.usage.cache_creation_input_tokens ?? 0}`)
   if (!tool) return fail('failed', 'Model returned no record')
-  const raw = tool.input as Omit<TicketExtracted, 'transcript'>
+  let raw = tool.input as Omit<TicketExtracted, 'transcript'>
+
+  // The crew member who emailed the ticket in is nearly always on it. When the read leaves him out of both boxes,
+  // look at the names once more with his initials in hand. A second look that finds him replaces the first read,
+  // and the first read's letters in that box were a misread of his initials, worth learning.
+  let earlier: typeof raw | undefined
+  let nameNote: string | null = null
+  let secondLook = false
+  if (sender && !readNames(raw, sender)) {
+    secondLook = true
+    const hint = `Second look at the names. This ticket was emailed in by ${sender.name}, whose initials are ${[sender.initials, ...sender.alts].join(' or ')}. ` +
+      `Whoever emails a ticket is usually on its crew, most often the mechanic, but not always: a tech sometimes sends in another crew's ticket. ` +
+      `Read the MECHANICS and HELPER boxes again, letter by letter. Name ${sender.name} only if those initials are really in a box. Return the whole record again.`
+    try {
+      const again = await call(model, [...content, { type: 'text', text: hint }])
+      await logClaudeUsage({ feature: 'service_ticket', model: again.model ?? model, usage: again.usage, companyId: doc.company_id ?? null, ref: docId, admin })
+      const tool2 = again.content.find(b => b.type === 'tool_use') as Anthropic.ToolUseBlock | undefined
+      const raw2 = tool2?.input as Omit<TicketExtracted, 'transcript'> | undefined
+      if (raw2 && readNames(raw2, sender)) { earlier = raw; raw = raw2 }
+    } catch (e) {
+      if (isOutOfCredit(e)) await noteOutOfCredit('ticket reader')   // the first read is kept; nothing else to do
+    }
+    if (!earlier) nameNote = `Sent in by ${sender.name} (${sender.initials}), who is not named in the mechanic or helper box: check the names.`
+  }
 
   const parts: TicketPart[] = (Array.isArray(raw.parts) ? raw.parts : [])
     .map(p => ({ qty: typeof p?.qty === 'number' ? p.qty : null, description: clean(p?.description) ?? '', part_number: clean(p?.part_number), source: clean(p?.source) }))
@@ -384,8 +420,18 @@ export async function extractWorkOrderDocument(docId: string): Promise<{ ok: boo
   const pages: TicketPage[] = (Array.isArray(raw.pages) ? raw.pages : [])
     .map(p => ({ name: String(p?.name ?? ''), kind: (PAGE_KINDS as readonly string[]).includes(p?.kind) ? p.kind : 'other', note: clean(p?.note) }))
   const transcript = composeTranscript(raw)
-  const notes = [clean(raw.notes), unread.length ? `Not read (too many pages or could not open): ${unread.join(', ')}` : null].filter(Boolean).join('\n') || null
-  const extracted: TicketExtracted = { ...raw, parts, pages, notes, transcript, model, version: TICKET_EXTRACT_VERSION, unread_pages: unread }
+  const notes = [clean(raw.notes), nameNote, unread.length ? `Not read (too many pages or could not open): ${unread.join(', ')}` : null].filter(Boolean).join('\n') || null
+
+  // Learn: the sender's initials as they were actually written, when this read (or the second look) put him in a box.
+  const learned: string[] = []
+  if (sender) {
+    for (const token of misreadsToLearn(sender, raw, earlier)) {
+      const { data: saved } = await admin.rpc('lingo_learn_misread', { p_company: doc.company_id, p_contact: sender.id, p_token: token })
+      if (saved) learned.push(String(saved))
+    }
+  }
+  const extracted: TicketExtracted = { ...raw, parts, pages, notes, transcript, model, version: TICKET_EXTRACT_VERSION, unread_pages: unread,
+    ...(learned.length ? { learned_misreads: learned } : {}), ...(secondLook ? { second_look: true } : {}) }
 
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 100 ? v : null)
   const updates: Record<string, unknown> = {
