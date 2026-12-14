@@ -426,7 +426,7 @@ export async function extractWorkOrderDocument(docId: string): Promise<{ ok: boo
   const learned: string[] = []
   if (sender) {
     for (const token of misreadsToLearn(sender, raw, earlier)) {
-      const { data: saved } = await admin.rpc('lingo_learn_misread', { p_company: doc.company_id, p_contact: sender.id, p_token: token })
+      const { data: saved } = await admin.rpc('lingo_learn_misread', { p_company: doc.company_id, p_contact: sender.id, p_token: token, p_doc: docId })
       if (saved) learned.push(String(saved))
     }
   }
