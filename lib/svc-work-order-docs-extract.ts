@@ -166,10 +166,24 @@ function mediaTypeFor(att: { name: string; mime: string }): 'pdf' | 'image' | nu
   return null
 }
 
-/** Turn any photo upright, shrink it and re-save as JPEG so it is always inside the reader's size limit. */
+/** A photo whose long edge is under this is enlarged to SMALL_PHOTO_EDGE: small handwriting reads better bigger. */
+const SMALL_PHOTO_MIN = 1200
+const SMALL_PHOTO_EDGE = 1600
+
+/**
+ * Turn any photo upright, shrink it and re-save as JPEG so it is always inside the reader's size limit. A small
+ * photo (some phones send 480 x 640) is enlarged and lightly sharpened first, so initials like "GB" are not read as "613".
+ */
 async function preparePhoto(buf: Buffer): Promise<Buffer | null> {
   try {
-    return await sharp(buf, { failOn: 'none' }).rotate()
+    const meta = await sharp(buf, { failOn: 'none' }).metadata()
+    const longEdge = Math.max(meta.width ?? 0, meta.height ?? 0)
+    const img = sharp(buf, { failOn: 'none' }).rotate()
+    if (longEdge && longEdge < SMALL_PHOTO_MIN) {
+      return await img.resize({ width: SMALL_PHOTO_EDGE, height: SMALL_PHOTO_EDGE, fit: 'inside', kernel: 'lanczos3' })
+        .sharpen().jpeg({ quality: 88 }).toBuffer()
+    }
+    return await img
       .resize({ width: PHOTO_EDGE, height: PHOTO_EDGE, fit: 'inside', withoutEnlargement: true })
       .jpeg({ quality: 82 }).toBuffer()
   } catch {
