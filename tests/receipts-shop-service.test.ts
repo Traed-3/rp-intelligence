@@ -57,3 +57,24 @@ describe('who may file a shop or service receipt', () => {
     expect(forwardedSender(null)).toBeNull()
   })
 })
+
+describe('shop truck names in a receipt subject', () => {
+  const units = ['DS', 'SAD', 'FWD', 'Denali', 'INTERCEPTOR', 'FORKLIFT', 'NN14', 'L12', 'TT20', 'T20', '211', 'Shop Work']
+  it('links named units spelled as stored or in capitals', async () => {
+    const { parseReceiptSubject } = await import('@/lib/receipt-expense-import')
+    expect(parseReceiptSubject('167.11 MLF DS F150 hose and connectors', units).unit).toBe('DS')
+    expect(parseReceiptSubject('45.00 ADV Denali wiper blades', units).unit).toBe('Denali')
+    expect(parseReceiptSubject('45.00 ADV DENALI wiper blades', units).unit).toBe('Denali')
+    expect(parseReceiptSubject('88.10 ADV FORKLIFT battery', units).unit).toBe('FORKLIFT')
+    expect(parseReceiptSubject('95.57 ADV TT20 fuel filter', units).unit).toBe('TT20')
+    expect(parseReceiptSubject('12.00 TEC nn14 bulbs', units).unit).toBe('NN14')
+  })
+  it('ignores the same letters in plain words', async () => {
+    const { parseReceiptSubject } = await import('@/lib/receipt-expense-import')
+    expect(parseReceiptSubject('Fwd: 21.95 TEC Uber from BTD L12 drop off', units).unit).toBe('L12')
+    expect(parseReceiptSubject('30.00 TEC grease interceptor cover 34006', units).unit).toBeNull()
+    expect(parseReceiptSubject('12.00 TEC ds cable ties', units).unit).toBeNull()
+    expect(parseReceiptSubject('211.00 TEC fittings', units).unit).toBeNull()
+    expect(parseReceiptSubject('12.00 TEC FWD: see below', units).unit).toBeNull()
+  })
+})
