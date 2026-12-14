@@ -453,6 +453,32 @@ history and use up the ticket's 4-attachment cap).
   settings/alerts) → per-person notifications to owner/manager/shop_manager/construction_manager only (not company-wide).
   Default window 12 months when no type is picked; 0 disables checking for a type.
 
+TRUCK TOOLS FROM RECEIPTS (Trae, 2026-12-14: "go back thru receipts.rp and create a list of tools purchased for each truck -
+and I want a running list that everytime they purchase a tool it goes on the list and it can be seen").
+- Page `/assets/tools` (menu Inventory -> Truck Tools; tile on Maintenance): stat tiles, "Needs a truck", By truck (row opens
+  /assets/[id]/tools), the running list newest first (period chips, truck, search; "bought again" = `findRepeats` inside the
+  type's window), "Set aside as not a truck tool". Everyone who can open /assets reads it (techs may see vendor prices).
+  Placing / moving / setting aside = `TOOL_ASSIGN_ROLES` (`canAssignTools`, lib/truck-tools.ts); actions in
+  app/(app)/assets/tools/actions.ts. Receipt link: /assets/tools/receipt/<item id> (expense receipt, else the emailed file,
+  signed 10 min from `billing-inbox`).
+- Reader: lib/truck-tools.ts `scanReceiptsForTools`, GET /api/billing/inbox-sync?pass=tools[&limit=12][&concurrency=4], pg_cron
+  `billing-sync-tools` at 12,27,42,57. Reads `billing_inbox_documents` (inbox constructionreceipts, extract done,
+  `tools_scanned_at` null, newest first; a receipt under 2 hours old with no expense yet waits for it). Truck = unit number or
+  alias in the SUBJECT (`trucksIn`: O15 / o15 / 015 typed for O15 / Q-17 / "TT 20"; one-letter units take no space), else the
+  PO / job box, else the expense's truck. Claude Haiku 5.5 (`TRUCK_TOOLS_MODEL`, fallback claude-sonnet-4-6, AI feature
+  `truck_tools`) picks the TOOL lines only (SYSTEM lists what is and is not a tool) and joins Home Depot's two-line items.
+  Cost = line(s) + share of the tax (`toolCost`). Several trucks in one email = split evenly unless Claude says which.
+  No truck = asset_id NULL + `suggested_asset_id` (the buyer's assigned truck, else the truck their receipts name most, 2+ and
+  50%+). Skipped: $0 packing slips, returns, "Re:" replies to a receipt on file, receipts whose expense already has a
+  hand-logged tool (the 15 rows of 10/13/26). Repeat alerts only for receipts under 3 days old (never for the catch-up).
+  Credit outage: the receipt stays unread, `noteOutOfCredit('truck tools from receipts')`.
+- Columns (migration truck_tools_from_receipts.sql, schema APPLIED 2026-12-14 via Supabase MCP): asset_tool_items.asset_id now
+  nullable, + source_document_id, source_key (unique per receipt), truck_source subject|receipt|expense|office|not_truck,
+  suggested_asset_id, receipt_text; billing_inbox_documents.tools_scanned_at / tools_scan. 20 more tool types per company.
+- Deleting a tool that came off a receipt never deletes the receipt's expense (it holds the receipt's other lines).
+- Re-read one receipt: `scanReceiptsForTools({ docIds: [...] })` replaces its auto rows but keeps ones the office placed or set aside.
+  Test: tests/truck-tools.test.ts.
+
 ---
 
 ## DQF & CERTIFICATIONS MODULE (added 2026-10-23)

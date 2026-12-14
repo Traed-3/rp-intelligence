@@ -58,9 +58,9 @@ describe('the departments group (Trae, 12/11/26)', () => {
     expect(nav.flatMap(i => i.children ?? []).some(c => c.label === 'Expenses' || c.label === 'All Tickets')).toBe(false)
   })
 
-  it('moves Truck Parts out of the main list and under Inventory, and nothing else is under Inventory', () => {
+  it('moves Truck Parts out of the main list and under Inventory, with Truck Tools (12/14/26) beside it', () => {
     expect(nav.some(i => i.href === '/reports/truck-parts')).toBe(false)
-    expect((nav.find(i => i.href === '/inventory')?.children ?? []).map(c => c.label)).toEqual(['Truck Parts'])
+    expect((nav.find(i => i.href === '/inventory')?.children ?? []).map(c => c.label)).toEqual(['Truck Parts', 'Truck Tools'])
   })
 
   it('never lists a page twice on the phone', () => {

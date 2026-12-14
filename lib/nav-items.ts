@@ -88,6 +88,8 @@ const navItems: NavItem[] = [
   item({ href: '/inventory', label: 'Inventory', short: 'Stock', icon: Package, module: 'inventory', children: [
     // Parts written on the tickets, by tech and truck, and the tickets to fix (Trae, 12/11/26: under Inventory, not the main list).
     item({ href: '/reports/truck-parts', label: 'Truck Parts', short: 'Parts', icon: Package, roles: TRUCK_PARTS_ROLES, module: 'service_dispatch' }),
+    // Tools bought for each truck, read off the receipts emailed to Construction Receipts (Trae, 12/14/26).
+    item({ href: '/assets/tools', label: 'Truck Tools', short: 'Tools', icon: Wrench, module: 'maintenance' }),
   ] }),
   // HR-Employee (was Human Resources; Trae, 12/11/26): a heading that opens a list. Each page keeps its own rule for who may open it.
   item({ href: HR_KEY, label: 'HR-Employee', short: 'HR', icon: Users, toggle: true, children: [

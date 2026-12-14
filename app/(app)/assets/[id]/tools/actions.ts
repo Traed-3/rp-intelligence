@@ -195,13 +195,14 @@ export async function deleteToolItem(itemId: string, assetId: string) {
   const { admin, profile } = ctx
   const { data: item } = await admin
     .from('asset_tool_items')
-    .select('id, expense_id')
+    .select('id, expense_id, source_document_id')
     .eq('id', itemId)
     .eq('asset_id', assetId)
     .eq('company_id', profile.company_id)
     .single()
   if (!item) return
   await admin.from('asset_tool_items').delete().eq('id', item.id)
-  if (item.expense_id) await admin.from('expenses').delete().eq('id', item.expense_id)
+  // A tool read off an emailed receipt shares that receipt's expense with the receipt's other lines: never delete it.
+  if (item.expense_id && !item.source_document_id) await admin.from('expenses').delete().eq('id', item.expense_id)
   revalidate(assetId)
 }
