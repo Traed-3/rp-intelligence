@@ -91,6 +91,7 @@ export function roleMayVisit(role: R, pathname: string): boolean {
   const hit = (p: string) => pathname === p || pathname.startsWith(p + '/')
   if (role === 'construction_tech' && hit('/construction/received')) return true  // what was bought / received per project, view only (Trae 12/9/26)
   if (role === 'construction_tech' && hit('/construction/vendors')) return true   // Vendors + the Vendors by Area lookup, view only (Trae 12/8/26)
+  if (role === 'construction_tech' && hit('/api/construction/vendors/web-search')) return true   // its "Search the web" button (Trae 12/14/26); saving stays the office's
   const shop = isShopOnly(role)
   if ((shop ? SHOP_EXACT : FIELD_EXACT).includes(pathname)) return true
   if (pathname.startsWith('/api/')) return (shop ? SHOP_API : FIELD_API).some(hit)
