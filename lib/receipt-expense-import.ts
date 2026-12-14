@@ -185,8 +185,9 @@ export type ImportResult = { checked: number; imported: number; skipped: Record<
  * @param opts.until  only docs received before this ISO date
  * @param opts.apply  false = dry run (returns the rows it would insert)
  * @param opts.limit  max docs to look at in one call
+ * @param opts.inbox  only this receipts inbox (a backfill of one feed leaves the other alone)
  */
-export async function importReceiptExpenses(opts: { since?: string; until?: string; apply?: boolean; limit?: number } = {}): Promise<ImportResult> {
+export async function importReceiptExpenses(opts: { since?: string; until?: string; apply?: boolean; limit?: number; inbox?: string } = {}): Promise<ImportResult> {
   const admin = createAdminClient()
   const apply = opts.apply ?? true
   const since = opts.since ?? new Date(Date.now() - 3 * 86_400_000).toISOString()
@@ -195,7 +196,7 @@ export async function importReceiptExpenses(opts: { since?: string; until?: stri
 
   let q = admin.from('billing_inbox_documents')
     .select('id, company_id, inbox, gmail_message_id, gmail_thread_id, sender, sender_email, subject, received_at, kind, vendor, reference, document_date, primary_path, attachments, extracted, extract_status, con_job_id, body_preview')
-    .in('inbox', RECEIPT_INBOXES as unknown as string[])
+    .in('inbox', opts.inbox && (RECEIPT_INBOXES as readonly string[]).includes(opts.inbox) ? [opts.inbox] : RECEIPT_INBOXES as unknown as string[])
     .gte('received_at', since)
     .order('received_at')
     .limit(opts.limit ?? 500)
