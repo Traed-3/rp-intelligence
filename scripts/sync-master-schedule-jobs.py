@@ -3,7 +3,7 @@
 Keep the app's construction jobs (con_jobs) in step with Starsky's Master Schedule. One way: master -> app.
 The workbook is only read, never written.
 
-  python3 scripts/sync-master-schedule-jobs.py "<path to .xlsm>" [--apply] [--json report.json]
+  python3 scripts/sync-master-schedule-jobs.py "<path to .xlsm>" [--apply] [--json report.json] [--backfill]
 
 Run by scripts/master-schedule-hourly.sh right after sync-master-schedule-log.py, so every Job List row already has
 its con_master_schedule_log row. Each run:
@@ -24,6 +24,12 @@ its con_master_schedule_log row. Each run:
      WO#, the same site + W/O text) is marked Complete — unless the WO# is still on the Job List. WOs that were on the
      Job List (per the log) but never got an app job are added as finished jobs.
   4. date_received is filled from the first day the master showed the job, so job numbers get built.
+  5. Site + customer: every job on the Job List gets its Site (con_sites) and Customer filled when they are blank, the
+     way the job form picks them: the site's own customer first, else the customer whose brand matches the site
+     (SU-#### Sunoco LP, 5-digit 7-Eleven, Wawa, Sheetz, Global). Finished jobs only get the site, never a customer
+     guess. The number Starsky puts in brackets after the site ("SU-20050 (80010400)", the Sunoco location #) goes
+     on the site's "Also known as" box when that box is empty, so the Sunoco dispatches filed under it find the site.
+     --backfill does the same blank-filling for every job in the app once (run by hand).
   Jobs with master_sync_hold = true are never changed. The site number on a job is never rewritten (master typos
   like "SU-79330" happen); mismatches are only reported.
 
@@ -82,6 +88,19 @@ def norm(s):
 
 def wos(*txt):
     return sorted({m.upper() for t in txt if t for m in WO_RE.findall(str(t))})
+
+
+BRACKET_RE = re.compile(r'\(\s*(\d{6,9})\s*\)')
+
+
+def bracket_number(raw):
+    """The site's second number Starsky writes in brackets: 'SU-20050 (80010400)' -> '80010400' (the Sunoco location #)."""
+    m = BRACKET_RE.search(norm(raw))
+    return m.group(1) if m else None
+
+
+def tight(s):
+    return re.sub(r'[^A-Z0-9]', '', norm(s).upper())
 
 
 def site_key(raw):
@@ -198,6 +217,31 @@ def read_workbook(path):
     return job_list, completed, len(legend)
 
 
+class SiteLinker:
+    """A job's site (con_sites) and customer, picked the way the job form does: the site's own customer first, else the
+    customer whose brand matches the site's brand (SU-#### Sunoco, 5-digit 7-Eleven, Wawa, Sheetz, Global)."""
+
+    def __init__(self, sites, customers):
+        self.by_tight, self.by_alt, by_key = {}, {}, collections.defaultdict(list)
+        for s in sites:
+            self.by_tight.setdefault(tight(s['site_number']), s)
+            by_key[site_key(s['site_number'])].append(s)
+            if norm(s.get('alt_number')):
+                self.by_alt.setdefault(tight(s['alt_number']), s)
+        self.by_key = {k: v[0] for k, v in by_key.items() if len(v) == 1}       # 'Global 3633' for a job filed as 3633
+        self.brand_cust = {norm(c['brand']).lower(): c['id'] for c in customers if norm(c.get('brand'))}
+
+    def site(self, site_number, alt=None):
+        s = self.by_tight.get(tight(site_number)) or self.by_key.get(site_key(site_number))
+        return s or (self.by_alt.get(tight(alt)) if alt else None)
+
+    def customer(self, site, site_number, brand):
+        if site and site.get('customer_id'):
+            return site['customer_id']
+        b = norm((site or {}).get('store_brand')) or norm(brand) or (app_site(site_number)[1] or '')
+        return self.brand_cust.get(re.sub(r'\s*\(.*$', '', b).lower())       # '7-Eleven (Speedway 2868)' -> 7-Eleven
+
+
 # ---------------------------------------------------------------- REST
 class Api:
     def __init__(self, apply):
@@ -253,8 +297,11 @@ def main():
     md = today_et().strftime('%-m/%-d/%y')
 
     jobs = api.get_all(f'con_jobs?company_id=eq.{COMPANY_ID}&select=id,site_number,job_number,work_order_number,stage,status_detail,'
-                       'scope_of_work,facility_address,date_received,project_start_date,master_sync_hold,created_at,updated_at')
+                       'scope_of_work,facility_address,date_received,project_start_date,master_sync_hold,created_at,updated_at,'
+                       'site_id,customer_id,gas_brand')
     J = {j['id']: j for j in jobs}
+    linker = SiteLinker(api.get_all(f'con_sites?company_id=eq.{COMPANY_ID}&select=id,site_number,store_brand,customer_id,alt_number'),
+                        api.get_all(f'con_customers?company_id=eq.{COMPANY_ID}&select=id,name,brand'))
     for j in jobs:
         j['key'] = site_key(j['site_number'])
         j['wos'] = wos(j['work_order_number'])
@@ -278,6 +325,36 @@ def main():
     done_wos = {w for c in completed for w in c['wos']}
     rank = lambda st: STAGE_ORDER.index(st) if st in STAGE_ORDER else -1
     report = collections.defaultdict(list)
+
+    def site_fields(site_number, brand, job=None, alt=None, open_job=True):
+        """(site, {site_id, customer_id} to fill). Blanks only: a site or customer a person set is never changed."""
+        s = linker.site(site_number, alt)
+        out = {}
+        if s and not (job and job.get('site_id')):
+            out['site_id'] = s['id']
+        if open_job and not (job and job.get('customer_id')):
+            c = linker.customer(s, site_number, brand)
+            if c:
+                out['customer_id'] = c
+        return s, out
+
+    def put_alt(s, alt, master_site):
+        """The bracket number goes on the site's 'Also known as' box when it is empty; a different one there is only reported."""
+        if not s or not alt:
+            return
+        have = norm(s.get('alt_number'))
+        if have:
+            if tight(alt) not in tight(have):
+                report['alt_mismatch'].append({'site': s['site_number'], 'site_alt': have, 'master': master_site})
+            return
+        other = linker.by_alt.get(tight(alt))
+        if other and other['id'] != s['id']:
+            report['alt_mismatch'].append({'site': s['site_number'], 'site_alt': '', 'master': master_site, 'also_on': other['site_number']})
+            return
+        api.write('PATCH', f'con_sites?id=eq.{s["id"]}', {'alt_number': alt}, prefer='return=minimal')
+        s['alt_number'] = alt
+        linker.by_alt[tight(alt)] = s
+        report['site_alt'].append({'site': s['site_number'], 'alt_number': alt})
 
     # ---- 1. link every Job List row
     claimed = {}                                     # job id -> group key that claimed it this run
@@ -330,6 +407,12 @@ def main():
                 'status_detail': lead['stage_txt'][:1000] or None, 'scope_of_work': next((r['scope'] for r in rows if r['scope']), None),
                 'facility_address': next((r['address'] for r in rows if r['address']), None), 'date_received': first,
                 'notes': f'Added from the Master Schedule (Job List row {lead["row"]}) on {md}.'}
+        alt = next((bracket_number(r['site_raw']) for r in rows if bracket_number(r['site_raw'])), None)
+        s, fill = site_fields(site, brand, alt=alt)
+        body.update(fill)
+        put_alt(s, alt, lead['site_raw'])
+        if fill:
+            report['linked'].append({'job': site, 'fields': sorted(fill), 'new': True})
         made = api.write('POST', 'con_jobs', body)
         jid = made[0]['id'] if made else None
         report['created'].append({'rows': [r['row'] for r in rows], 'site': site, 'wo': lead['wo_txt'], 'stage': body['stage'],
@@ -352,12 +435,22 @@ def main():
     now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
     for jid, rows in rows_by_job.items():
         job = J[jid]
+        link = {}
+        if not job.get('master_sync_hold'):
+            # Only the rows for the job's own site name its bracket number (a master typo must not tag another site).
+            alt = next((bracket_number(r['site_raw']) for r in rows if r['key'] == job['key'] and bracket_number(r['site_raw'])), None)
+            s, link = site_fields(job['site_number'], job.get('gas_brand'), job, alt, job['stage'] != 'complete')
+            put_alt(s, alt, next((r['site_raw'] for r in rows if r['key'] == job['key']), ''))
+            if link:
+                report['linked'].append({'job_id': jid, 'job': job['job_number'] or job['site_number'], 'fields': sorted(link)})
         changed = [r for r in rows if not LOG.get(r['fp']) or LOG[r['fp']].get('job_id') != jid or (LOG[r['fp']].get('synced_stage') or '') != fp_text[r['fp']]]
         if not changed:
+            if link:       # blank site / customer: filled whether or not Starsky touched the row
+                api.write('PATCH', f'con_jobs?id=eq.{jid}', link, prefer='return=minimal')
             continue
         staged = [r for r in rows if r['stage']]
         lead = max(staged, key=lambda r: rank(r['stage'])) if staged else None
-        patch = {}
+        patch = dict(link)
         if job.get('master_sync_hold'):
             report['held'].append({'job': job['job_number'] or job['site_number'], 'wo': job['work_order_number'], 'master': lead and lead['stage_txt'][:60]})
         elif lead:
@@ -441,6 +534,7 @@ def main():
                     'scope_of_work': c['scope'] or None, 'facility_address': c['address'] or None,
                     'date_received': min(l['first_seen_at'][:10] for l in ls),
                     'notes': f'Added from the Master Schedule (Completed Jobs row {c["row"]}) on {md}; it came and went before the app copied jobs.'}
+            body.update(site_fields(site, brand, alt=bracket_number(c['site_raw']), open_job=False)[1])
             made = api.write('POST', 'con_jobs', body)
             jid = made[0]['id'] if made else None
             for w in c['wos']:
@@ -481,11 +575,27 @@ def main():
         report.setdefault('closed_off_list', []).append({'job': n_['job'], 'job_id': j['id'], 'wo': j['work_order_number'], 'app_stage': j['stage'], 'last_on_list': seen})
     report['not_on_master'] = still_off
 
+    # ---- 6. --backfill (by hand, once): the same blank site / customer filling for every job in the app.
+    if '--backfill' in sys.argv:
+        done = {l.get('job_id') for l in report.get('linked', []) if l.get('job_id')}
+        for j in jobs:
+            if j['id'] in done or j.get('master_sync_hold'):
+                continue
+            _, fill = site_fields(j['site_number'], j.get('gas_brand'), j, None, j['stage'] != 'complete')
+            if fill:
+                api.write('PATCH', f'con_jobs?id=eq.{j["id"]}', fill, prefer='return=minimal')
+                report['backfilled'].append({'job_id': j['id'], 'job': j['job_number'] or j['site_number'], 'stage': j['stage'], 'fields': sorted(fill)})
+        no_site = [j for j in jobs if not j.get('site_id') and not linker.site(j['site_number']) and j['stage'] != 'complete']
+        print(f'Backfill: {len(report["backfilled"])} jobs filled '
+              f'({sum("site_id" in b["fields"] for b in report["backfilled"])} site, {sum("customer_id" in b["fields"] for b in report["backfilled"])} customer); '
+              f'{len(no_site)} open jobs have no site record: {", ".join(sorted({j["site_number"] or "?" for j in no_site}))[:600]}')
+
     n = lambda k: len(report.get(k, []))
     print(f'{"APPLIED" if apply else "Dry run"} {today}: Job List {len(job_list)} rows (legend {legend_n} colors), Completed Jobs {len(completed)} rows')
     print(f'  linked {len(links) - sum(len(r) for r in to_create.values())} rows; added {n("created")} jobs; stage changes {n("stage_changes")} '
           f'(reopened {n("reopened")}); other field fills {n("updated") - n("stage_changes")}; closed {n("closed")}; closed off the Job List {n("closed_off_list")}; '
           f'added finished {n("created_finished")}; held {n("held")}; site mismatches {n("site_mismatch")}; open jobs not on the Job List {n("not_on_master")}')
+    print(f'  site/customer filled on {n("linked")} jobs; bracket numbers put on {n("site_alt")} sites; bracket number differs on {n("alt_mismatch")}')
     for c in report.get('created', []):
         print(f'  + {c["site"]:<14} {c["wo"][:28]:<28} {c["stage"]:<17} rows {c["rows"]}')
     for c in report.get('stage_changes', []):
@@ -498,6 +608,10 @@ def main():
         print(f'  + finished {c["site"]:<12} {c["wo"][:26]:<26} (Completed Jobs row {c["completed_row"]})')
     for c in report.get('site_mismatch', []):
         print(f'  ! site: master {c["master_site"]} vs app {c["app_site"]} ({c["wo"]})')
+    for c in report.get('site_alt', []):
+        print(f'  @ {c["site"]:<14} also known as {c["alt_number"]}')
+    for c in report.get('alt_mismatch', []):
+        print(f'  ! bracket #: master {c["master"]} vs site {c["site"]} "{c["site_alt"]}"' + (f' (already on {c["also_on"]})' if c.get('also_on') else ''))
     if not apply:
         print('Dry run. Add --apply to write.')
     if json_out:
