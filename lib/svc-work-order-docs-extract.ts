@@ -75,7 +75,7 @@ const RECORD_TOOL: Anthropic.Tool = {
       work_date: { type: ['string', 'null'], description: 'Date of the work as YYYY-MM-DD' },
       technician_name: { type: ['string', 'null'], description: 'The technician (mechanic) — full name from the staff list when the initials or signature match one, else as written' },
       helper: { type: ['string', 'null'], description: 'Helper(s), same rule' },
-      truck: { type: ['string', 'null'], description: 'Truck number if written (e.g. L12, F6, BB2)' },
+      truck: { type: ['string', 'null'], description: 'Truck number if written (e.g. E5, L12, F6, BB2) — a letter, sometimes doubled, then its place in the alphabet' },
       onsite_hours: { type: ['number', 'null'], description: 'On-site hours for the visit as written (one man\'s hours, not multiplied by the crew)' },
       crew_size: { type: ['integer', 'null'], description: 'Number of men on site (the "x2" in "2.5x2")' },
       completion: { type: 'string', enum: ['complete', 'rtn', 'unclear'], description: 'rtn when the ticket says return / RTN / need to return / incomplete / parts on order; complete when the work described is finished and nothing says return; unclear only when it cannot be told' },
@@ -107,7 +107,8 @@ How these tickets are written:
 - wo_number is only a real work order: WOT…, FWKD…, INC… or an SR number. Initials or short codes in the "customer's order no." box are not a work order — leave wo_number null.
 - Part numbers start with a vendor prefix: GRD-, VDR-, GIL-, OPW, FIL-, IRF-, IAC-, FSA-, EMCO, RJ. Copy every character; do not guess a digit — if one is unclear put the number in notes.
 - Sites: 7-Eleven stores are 5 digits (often written "7/11 33962"); Sunoco is SU-#### ; Wawa is 3 or 4 digits; Global is "Global #####". Work orders: WOT + 7 digits (7-Eleven), FWKD + 7 digits (Wawa), INC + 8 digits.
-- Mechanic / helper boxes hold initials, and initials are always letters: a digit you think you see is a letter that looks like it (6 = G, 1 = I, 5 = S, 0 = O, 8 = B, so "613" or "6B" is "GB"). Match them first to the crew initials list below (each person's own initials, as they sign them), then the signature to the staff list, and give the full name. If nothing matches, give what is written; never invent a name from a scrawled signature.
+- Mechanic / helper boxes hold initials, and initials are always letters: a digit you think you see is a letter that looks like it (6 = G, 1 = I, 5 = S, 0 = O, 8 = B, so "613" or "6B" is "GB"). The initials under the MECHANICS label are the technician; the ones under the HELPER label (the box to its right) are the helper — keep each in its own box even when the mechanic's are harder to read. Match them first to the crew initials list below (each person's own initials, as they sign them), then the signature to the staff list, and give the full name. If nothing matches, give what is written; never invent a name from a scrawled signature.
+- Truck numbers are a letter, sometimes doubled, followed by that letter's place in the alphabet: E5, F6, H8, L12, BB2, JJ10, OO15, QQ17. One written near the top of the ticket (often just above the mechanic and helper boxes) is the truck, never anyone's initials.
 - A second ticket page with a list of items, quantities or part numbers is the back of the ticket even if it is on plain paper.
 - If a "ticket tracker entry" is given below, it is what the same crew typed for this visit. Use it only to decide between readings of handwriting you are unsure of. The ticket itself is the record: where the two differ in substance, transcribe the ticket and say so in notes.
 
