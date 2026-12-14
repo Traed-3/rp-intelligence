@@ -13,7 +13,7 @@ import { addToolItem, setToolStatus, deleteToolItem } from './actions'
 import { ToolForm } from './tool-form'
 import { DeleteToolButton } from './delete-tool-button'
 import { assignToolItem } from '../../tools/actions'
-import { canAssignTools } from '@/lib/truck-tools'
+import { canAssignTools, truckPickerGroups } from '@/lib/truck-tools'
 import { isShopOnly } from '@/lib/role-access'
 
 const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -53,11 +53,14 @@ export default async function AssetToolsPage({ params }: { params: Promise<{ id:
       .eq('company_id', profile!.company_id)
       .eq('is_active', true)
       .order('name'),
-    admin.from('assets').select('id, unit_number, status').eq('company_id', profile!.company_id),
+    admin.from('assets').select('id, unit_number, status, is_active, asset_type:asset_types(name)').eq('company_id', profile!.company_id),
   ])
-  const otherTrucks = (trucksRaw ?? [])
-    .filter((a) => a.id !== id && a.status !== 'retired')
-    .sort((a, b) => a.unit_number.localeCompare(b.unit_number, 'en', { numeric: true, sensitivity: 'base' }))
+  const moveTo = truckPickerGroups(
+    (trucksRaw ?? [])
+      .filter((a) => a.id !== id)
+      .sort((a, b) => a.unit_number.localeCompare(b.unit_number, 'en', { numeric: true, sensitivity: 'base' })),
+  )
+  const otherTrucks = [...moveTo.trucks, ...moveTo.other]
   const canMove = canAssignTools(profile!.role)
   const showReceipts = !isShopOnly(profile!.role)
 
@@ -206,7 +209,8 @@ export default async function AssetToolsPage({ params }: { params: Promise<{ id:
                         <form action={assignToolItem.bind(null, it.id)} className="flex items-center gap-1 mb-1">
                           <select name="asset_id" defaultValue="" required className="rounded border border-gray-300 px-1.5 py-1 text-xs">
                             <option value="" disabled>Move to…</option>
-                            {otherTrucks.map((t) => <option key={t.id} value={t.id}>{t.unit_number}</option>)}
+                            <optgroup label="Trucks">{moveTo.trucks.map((t) => <option key={t.id} value={t.id}>{t.unit_number}</option>)}</optgroup>
+                            {moveTo.other.length > 0 && <optgroup label="Trailers, equipment, other">{moveTo.other.map((t) => <option key={t.id} value={t.id}>{t.unit_number}</option>)}</optgroup>}
                           </select>
                           <button type="submit" className="text-xs text-blue-600 hover:underline">Move</button>
                         </form>

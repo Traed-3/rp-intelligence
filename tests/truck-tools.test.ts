@@ -8,7 +8,7 @@ vi.mock('@/lib/receipt-submitter', () => ({ resolveSubmitter: async () => ({ pro
 vi.mock('@/lib/asset-tools', () => ({ DEFAULT_REPEAT_WINDOW_MONTHS: 12, loadRepeatsForNewItem: async () => [] }))
 vi.mock('@/lib/notifications', () => ({ notifyRepeatToolPurchase: async () => {} }))
 
-const { trucksIn, toolCost, lineAmount, canAssignTools, SHOP_STOCK, subjectAmount, subjectWithoutAmount } = await import('@/lib/truck-tools')
+const { trucksIn, toolCost, lineAmount, canAssignTools, SHOP_STOCK, subjectAmount, subjectWithoutAmount, truckPickerGroups } = await import('@/lib/truck-tools')
 
 const fleet = [
   { id: 'o15', unit_number: 'O15' },
@@ -109,6 +109,22 @@ describe('subjectAmount', () => {
     expect(subjectAmount('-23.29 HDP SU-10193 return')).toBe(-23.29)
     expect(subjectAmount('Re: 1,204.50 TEC Q17 tools')).toBe(1204.5)
     expect(subjectAmount('fuel for bobcat')).toBe(null)
+  })
+})
+
+describe('truckPickerGroups', () => {
+  it('puts trucks first and leaves out retired units', () => {
+    const a = [
+      { id: '1', unit_number: 'O15', status: 'active', asset_type: { name: 'Service Truck' } },
+      { id: '2', unit_number: 'T073', status: 'active', asset_type: { name: 'Trailer' } },
+      { id: '3', unit_number: 'E35', status: 'active', asset_type: [{ name: 'Retired' }] },
+      { id: '4', unit_number: 'A1', status: 'retired', asset_type: { name: 'Pickup Truck' } },
+      { id: '5', unit_number: 'H8', status: 'active', is_active: false, asset_type: { name: 'Service Truck' } },
+    ]
+    const g = truckPickerGroups(a)
+    expect(g.trucks.map(x => x.id)).toEqual(['1'])
+    expect(g.other.map(x => x.id)).toEqual(['2'])
+    expect(truckPickerGroups(a, '4').trucks.map(x => x.id)).toEqual(['1', '4'])
   })
 })
 
