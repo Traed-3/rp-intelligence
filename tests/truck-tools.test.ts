@@ -8,7 +8,7 @@ vi.mock('@/lib/receipt-submitter', () => ({ resolveSubmitter: async () => ({ pro
 vi.mock('@/lib/asset-tools', () => ({ DEFAULT_REPEAT_WINDOW_MONTHS: 12, loadRepeatsForNewItem: async () => [] }))
 vi.mock('@/lib/notifications', () => ({ notifyRepeatToolPurchase: async () => {} }))
 
-const { trucksIn, toolCost, lineAmount, canAssignTools, SHOP_STOCK, subjectAmount } = await import('@/lib/truck-tools')
+const { trucksIn, toolCost, lineAmount, canAssignTools, SHOP_STOCK, subjectAmount, subjectWithoutAmount } = await import('@/lib/truck-tools')
 
 const fleet = [
   { id: 'o15', unit_number: 'O15' },
@@ -98,6 +98,12 @@ describe('subjectAmount', () => {
     expect(subjectAmount('42.10-HDP-R18 digging bar')).toBe(42.1)
     expect(subjectAmount('116.39- TEC- 28890- paint, drill bits')).toBe(116.39)
     expect(subjectAmount('63.58 - TEC- DEF for TT20')).toBe(63.58)
+  })
+  it('takes the amount off before looking for a unit', () => {
+    const assets = [{ id: 'e337', unit_number: 'E337', email_aliases: ['337'] }, { id: 'o15', unit_number: 'O15', email_aliases: null }]
+    expect(trucksIn(subjectWithoutAmount('337.79-TEC-SU-10335'), assets)).toEqual([])
+    expect(trucksIn(subjectWithoutAmount('Fwd: 337.79 TEC SU-10335'), assets)).toEqual([])
+    expect(trucksIn(subjectWithoutAmount('21.17 HDP O15 wire strippers'), assets).map(a => a.id)).toEqual(['o15'])
   })
   it('takes a leading minus as a return', () => {
     expect(subjectAmount('-23.29 HDP SU-10193 return')).toBe(-23.29)

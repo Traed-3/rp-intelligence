@@ -199,6 +199,8 @@ export type ToolScanResult = { checked: number; withTools: number; tools: number
 
 const REPLY = /^\s*(?:(?:re|fwd?|fw)\s*:\s*)+/i
 const AMOUNT = /^\s*(-?)\s*\$?\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?/
+/** The subject with any Re:/Fwd: and the leading amount taken off, so the amount is never read as a unit number. */
+export const subjectWithoutAmount = (s: string) => s.replace(REPLY, '').replace(AMOUNT, ' ').trim()
 /** "Return" / "refund" in the subject: a return receipt, whatever sign the amount has. */
 const RETURN_WORDS = /\brefund(?:ed)?\b|\breturn(?:ed|s)?\b(?!\s+trip)/i
 /**
@@ -292,13 +294,16 @@ export async function scanReceiptsForTools(opts: { limit?: number; docIds?: stri
     // "Re: 21.17 HDP O15 wire strippers" = a reply about a receipt already read, never a second purchase.
     if (REPLY.test(d.subject ?? '')) {
       const base = (d.subject ?? '').replace(REPLY, '').trim()
-      const { data: orig } = await admin.from('billing_inbox_documents').select('id, subject').eq('company_id', d.company_id)
-        .in('inbox', RECEIPT_INBOXES as unknown as string[]).ilike('subject', base.replace(/[%_\\]/g, '\\$&')).neq('id', d.id).limit(1)
+      // "Fwd: 337.79 TEC SU-10335" matches "337.79-TEC-SU-10335": spaces and dashes between words are not compared.
+      const pattern = base.replace(/[%_\\]/g, '\\$&').split(/[\s-]+/).filter(Boolean).join('%')
+      const { data: orig } = pattern ? await admin.from('billing_inbox_documents').select('id, subject').eq('company_id', d.company_id)
+        .in('inbox', RECEIPT_INBOXES as unknown as string[]).ilike('subject', pattern).neq('id', d.id).limit(1) : { data: null }
       if (orig?.length) { skip('reply to a receipt on file'); await markRead(d.id, { skipped: 'reply to a receipt on file' }); return }
     }
 
     const companyAssets = (assets ?? []).filter(a => a.company_id === d.company_id) as (TruckAsset & { status: string | null })[]
-    let trucks = trucksIn(subject, companyAssets)
+    // The amount at the front is never a unit: "337.79-TEC-SU-10335" is not truck 337.
+    let trucks = trucksIn(subjectWithoutAmount(subject), companyAssets)
     let truckSource: 'subject' | 'receipt' | 'expense' | null = trucks.length ? 'subject' : null
     if (!trucks.length) { trucks = trucksIn(ex.po_or_job, companyAssets); if (trucks.length) truckSource = 'receipt' }
     if (!trucks.length && exp?.asset_id) {
