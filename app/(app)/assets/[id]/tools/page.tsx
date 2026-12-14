@@ -14,6 +14,7 @@ import { ToolForm } from './tool-form'
 import { DeleteToolButton } from './delete-tool-button'
 import { assignToolItem } from '../../tools/actions'
 import { canAssignTools } from '@/lib/truck-tools'
+import { isShopOnly } from '@/lib/role-access'
 
 const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const fmtDate = (d: string) =>
@@ -58,6 +59,7 @@ export default async function AssetToolsPage({ params }: { params: Promise<{ id:
     .filter((a) => a.id !== id && a.status !== 'retired')
     .sort((a, b) => a.unit_number.localeCompare(b.unit_number, 'en', { numeric: true, sensitivity: 'base' }))
   const canMove = canAssignTools(profile!.role)
+  const showReceipts = !isShopOnly(profile!.role)
 
   const types: ToolType[] = (typesRaw ?? []) as ToolType[]
   const typeById = new Map(types.map((t) => [t.id, t]))
@@ -191,7 +193,7 @@ export default async function AssetToolsPage({ params }: { params: Promise<{ id:
                       )}
                     </td>
                     <td className="py-2 pr-3">
-                      {it.receipt_url || it.source_document_id ? (
+                      {showReceipts && (it.receipt_url || it.source_document_id) ? (
                         <a href={`/assets/tools/receipt/${it.id}`} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
                           View
                         </a>
