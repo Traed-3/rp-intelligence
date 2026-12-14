@@ -172,7 +172,7 @@ export default async function AssetToolsPage({ params }: { params: Promise<{ id:
                       {it.notes && <p className="text-xs text-gray-400 italic mt-0.5">{it.notes}</p>}
                     </td>
                     <td className="py-2 pr-3 text-right text-gray-600">{it.quantity}</td>
-                    <td className="py-2 pr-3 text-right font-medium text-gray-900">{money(it.total_cost)}</td>
+                    <td className="py-2 pr-3 text-right font-medium text-gray-900">{it.total_cost > 0 || !it.source_document_id ? money(it.total_cost) : <span className="text-muted-foreground font-normal" title="The receipt printed no price for this line">no price</span>}</td>
                     <td className="py-2 pr-3 text-gray-600">{it.vendor ?? '—'}</td>
                     <td className="py-2 pr-3">
                       {canWrite ? (

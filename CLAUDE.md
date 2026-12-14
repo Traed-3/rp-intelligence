@@ -467,7 +467,9 @@ and I want a running list that everytime they purchase a tool it goes on the lis
   alias in the SUBJECT (`trucksIn`: O15 / o15 / 015 typed for O15 / Q-17 / "TT 20"; one-letter units take no space), else the
   PO / job box, else the expense's truck. Claude Haiku 5.5 (`TRUCK_TOOLS_MODEL`, fallback claude-sonnet-4-6, AI feature
   `truck_tools`) picks the TOOL lines only (SYSTEM lists what is and is not a tool) and joins Home Depot's two-line items.
-  Cost = line(s) + share of the tax (`toolCost`). Several trucks in one email = split evenly unless Claude says which.
+  Cost = line(s) + share of the tax (`toolCost`); an unpriced tool line is priced only when certain (the only line, or the only
+  unpriced line with a subtotal gap), else 0 = "no price" on the page. No truck named + "shop stock" / "for the shop" in the
+  subject (`SHOP_STOCK`) = set aside by itself. Several trucks in one email = split evenly unless Claude says which.
   No truck = asset_id NULL + `suggested_asset_id` (the buyer's assigned truck, else the truck their receipts name most, 2+ and
   50%+). Skipped: $0 packing slips, returns, "Re:" replies to a receipt on file, receipts whose expense already has a
   hand-logged tool (the 15 rows of 10/13/26). Repeat alerts only for receipts under 3 days old (never for the catch-up).

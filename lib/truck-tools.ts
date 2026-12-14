@@ -98,18 +98,32 @@ export function lineAmount(l: ReceiptLine): number {
   return unit != null ? unit * (num(l.qty) ?? 1) : 0
 }
 
-/** A tool's cost: its line(s) on the receipt plus its share of the tax (tax spread over the lines by amount). */
-export function toolCost(pick: ToolPick, lines: readonly ReceiptLine[], ex: { tax?: unknown; subtotal?: unknown; total?: unknown }, onlyItemOfReceipt: boolean): number {
-  const own = pick.lines.reduce((s, i) => s + (lines[i - 1] ? lineAmount(lines[i - 1]) : 0), 0)
-  if (own <= 0) {
-    // Nothing priced on its lines: a one-tool receipt with no readable lines takes the receipt total.
-    return onlyItemOfReceipt && num(ex.total) != null && (num(ex.total) as number) > 0 ? round2(num(ex.total) as number) : 0
-  }
+/**
+ * A tool's cost: its line(s) on the receipt plus its share of the tax (tax spread over the lines by amount).
+ * A tool printed with no price gets one only when the receipt leaves no doubt: it is the receipt's only line (the receipt
+ * total, else the email's amount), or it is the only unpriced line and the subtotal is more than the priced lines (the gap).
+ * Otherwise 0 = "no price on the receipt" (the page says so).
+ */
+export function toolCost(pick: ToolPick, lines: readonly ReceiptLine[], ex: { tax?: unknown; subtotal?: unknown; total?: unknown }, onlyItemOfReceipt: boolean, emailAmount: number | null = null): number {
   const tax = num(ex.tax) ?? 0
-  const subtotal = num(ex.subtotal) ?? lines.reduce((s, l) => s + lineAmount(l), 0)
+  const total = num(ex.total) ?? (emailAmount != null && emailAmount > 0 ? emailAmount : null)
+  let own = pick.lines.reduce((s, i) => s + (lines[i - 1] ? lineAmount(lines[i - 1]) : 0), 0)
+  if (own <= 0) {
+    const priced = lines.reduce((s, l) => s + lineAmount(l), 0)
+    if (onlyItemOfReceipt || (lines.length === 1 && priced <= 0 && pick.lines.includes(1))) return total != null && total > 0 ? round2(total) : 0
+    const unpriced = lines.map((l, i) => (lineAmount(l) > 0 ? -1 : i + 1)).filter(i => i > 0)
+    const sub = num(ex.subtotal) ?? (total != null ? total - tax : null)
+    const gap = sub != null ? sub - priced : 0
+    if (unpriced.length === 1 && pick.lines.includes(unpriced[0]) && gap > 0.01) own = gap
+    else return 0
+  }
+  const subtotal = num(ex.subtotal) ?? Math.max(lines.reduce((s, l) => s + lineAmount(l), 0), own)
   const share = tax > 0 && subtotal > 0 ? tax * (own / subtotal) : 0
   return round2(own + share)
 }
+
+/** "for shop stock", "shop stock", "for the shop": bought for the shop, not a truck. Only used when no truck is named. */
+export const SHOP_STOCK = /\bshop\s*stock\b|\bfor\s+(?:the\s+)?shop\b/i
 
 // ── Asking Claude which lines are tools ───────────────────────────────────────
 
@@ -119,7 +133,7 @@ TOOLS (list these): hand tools (pliers, wrenches, sockets and socket sets, screw
 
 NOT TOOLS (never list): blades, discs, sandpaper and other wear items that get used up; gloves, safety glasses, vests, hard hats; tape, glue, caulk, sealant, paint, markers, zip ties, fasteners (nuts, bolts, screws, anchors); fittings, pipe, valves, wire, conduit, lumber, concrete, gravel and every other job material or part; fuel, oil, DEF and other fluids; wipes, towels, rags, trash bags, cleaners; food, drinks, phone chargers and cables; services, rentals, labor, delivery, fees.
 
-Receipts often print one item on two lines: a short line with the price and a longer description line with no price (or the other way round). Put both line numbers on the one tool. Name each tool the way a person would say it, brand first when it is printed, e.g. "Milwaukee 6-in-1 combination pliers", "Husky 20-pc SAE/metric ratcheting wrench set". qty = how many of that tool. type = the closest name from the type list, or null when none fits. If the email names more than one truck, set truck to the unit it was for when the email says so, "ALL" when it was bought for every truck named, else null. When the receipt has no lines at all, you may list a tool the email subject names, with lines = []. If there are no tools, return an empty list. Record the answer with record_tools.`
+Receipts often print one item on two lines: a short line with the price and a longer description line with no price (or the other way round). Put both line numbers on the one tool. Name each tool the way a person would say it, brand first when it is printed, e.g. "Milwaukee 6-in-1 combination pliers", "Husky 20-pc SAE/metric ratcheting wrench set". Store codes for brands: MKE = Milwaukee, DW = DeWalt, KLN = Klein, RYO = Ryobi; Husky and HDX are Home Depot's own brands. The name is only the tool: never put a truck or unit number, store number, site, job, card code (TEC, HDP, LWS, CC) or the store's name in it. When a line is cut off ("SHOCKWAVE IM <A>"), name only what the printed words make plain (e.g. "Milwaukee Shockwave impact-duty bits"); never guess a bigger or different tool than the price fits (a $30 line is not a drill or an impact driver). qty = how many of that tool. type = the closest name from the type list, or null when none fits. If the email names more than one truck, set truck to the unit it was for when the email says so, "ALL" when it was bought for every truck named, else null. When the receipt has no lines at all, you may list a tool the email subject names, with lines = []. If there are no tools, return an empty list. Record the answer with record_tools.`
 
 const TOOL: Anthropic.Tool = {
   name: 'record_tools',
@@ -322,12 +336,13 @@ export async function scanReceiptsForTools(opts: { limit?: number; docIds?: stri
     }
     const purchasedOn = plausibleDate(ex.document_date && /^\d{4}-\d{2}-\d{2}/.test(ex.document_date) ? ex.document_date.slice(0, 10) : d.document_date, d.received_at)
     const vendor = html(ex.vendor ?? d.vendor) || null
-    const suggested = trucks.length ? null : suggestFor(d.company_id, who)
+    const shopStock = !trucks.length && SHOP_STOCK.test(subject)
+    const suggested = trucks.length || shopStock ? null : suggestFor(d.company_id, who)
     const recent = Date.now() - Date.parse(d.received_at) < 3 * 86_400_000
 
     const rows: Record<string, unknown>[] = []
     picks.forEach((p, i) => {
-      const cost = toolCost(p, lines, ex, picks.length === 1 && lines.length === 0)
+      const cost = toolCost(p, lines, ex, picks.length === 1 && lines.length === 0, amt)
       const receiptText = p.lines.map(n => lines[n - 1]?.description).filter(Boolean).join(' / ').slice(0, 400) || null
       const type = companyTypes.find(t => t.name.toLowerCase() === (p.type ?? '').toLowerCase())
       // "(other)" types are catch-alls: comparing two different hand tools as repeats would be wrong, so match those by name.
@@ -340,7 +355,7 @@ export async function scanReceiptsForTools(opts: { limit?: number; docIds?: stri
           company_id: d.company_id,
           asset_id: t?.id ?? null,
           suggested_asset_id: t ? null : suggested,
-          truck_source: t ? truckSource : null,
+          truck_source: t ? truckSource : shopStock ? 'not_truck' : null,
           type_id: typeId,
           item_name: p.name,
           kind: 'tool',
@@ -350,13 +365,13 @@ export async function scanReceiptsForTools(opts: { limit?: number; docIds?: stri
           vendor,
           receipt_url: exp?.receipt_url ?? null,
           expense_id: exp?.id ?? null,
-          status: 'on_truck',
+          status: shopStock ? 'removed' : 'on_truck',
           submitter_name: who.name,
           submitter_email: who.email,
           source_document_id: d.id,
           source_key: share > 1 ? `${i + 1}:${t?.unit_number}` : String(i + 1),
           receipt_text: receiptText,
-          notes: `From the receipt emailed ${purchasedOn}: "${subject.slice(0, 140)}"${share > 1 ? ` (split ${share} ways)` : ''}`,
+          notes: `From the receipt emailed ${purchasedOn}: "${subject.slice(0, 140)}"${share > 1 ? ` (split ${share} ways)` : ''}${shopStock ? ' (shop stock: set aside by itself)' : ''}`,
           _window: type?.repeat_window_months ?? DEFAULT_REPEAT_WINDOW_MONTHS,
           _unit: t?.unit_number ?? null,
         })
@@ -377,7 +392,7 @@ export async function scanReceiptsForTools(opts: { limit?: number; docIds?: stri
         continue
       }
       out.tools++
-      if (!row.asset_id) { out.waiting++; continue }
+      if (!row.asset_id) { if (!shopStock) out.waiting++; continue }
       // A new purchase (not the catch-up over old receipts) that repeats one inside the watch window tells management.
       if (recent && _window > 0 && _unit) {
         const repeats = await loadRepeatsForNewItem(admin, {
