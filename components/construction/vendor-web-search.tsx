@@ -69,7 +69,7 @@ export function VendorWebSearch({ type, q, noun, canSave, prominent }: { type: A
 
   const result = kept?.result
   return (
-    <section className={cn('mb-6', prominent && !result && 'rp-card px-4 py-4 border-l-4 border-amber-brand')}>
+    <section className={cn(prominent ? 'mb-6' : 'mb-20', prominent && !result && 'rp-card px-4 py-4 border-l-4 border-amber-brand')}>
       {!result && (
         <div className={cn('flex flex-wrap items-center gap-3', !prominent && 'border-t border-gray-200 pt-4')}>
           <div className="flex-1 min-w-[14rem]">
