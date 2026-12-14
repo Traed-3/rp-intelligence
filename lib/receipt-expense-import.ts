@@ -2,7 +2,8 @@
  * Receipts emailed to Construction Receipts → Expenses & Receipts.
  *
  * The inbox sync (lib/billing-inbox-sync.ts) files every email with an attachment from the
- * Construction Receipts mailbox (const.receipt.rp / constructionreceipts) in billing_inbox_documents.
+ * receipts mailbox (inbox key `constructionreceipts`) in billing_inbox_documents. Since 12/14/26 that is read from
+ * receipts.rp@gmail.com, which gets a forwarded copy of everything sent to const.receipt.rp.
  * Nothing carried those into `expenses`, so the Expenses & Receipts page only ever showed what
  * was keyed in by hand. This pass turns each emailed receipt into one expense row:
  *

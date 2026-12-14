@@ -373,6 +373,13 @@ Own top-level modules shared by Construction and Service (department-tagged), NO
   document blocks, forced `record_document` tool, fallback claude-sonnet-4-6) + matchLinesToCatalog (normalized
   part number, prefix-stripped, then contains). Route GET /api/billing/inbox-sync?secret&pass=sync|extract|both
   (CRON_SECRET); GitHub Actions gmail-sync.yml job `billing-inbox-sync` every 15 min. Never archives/marks read.
+  **Receipts inbox = receipts.rp@gmail.com since 12/14/26** (Trae: "receipts.rp can take the place of const.rec -
+  everything from const.rec is forwarded to receipts.rp"). Key stays `constructionreceipts`; it has `rpmail: true`, so it
+  reads through RPMail's sign-in for receipts.rp (Settings → RPMail), not GMAIL_TOKEN_CONSTRUCTIONRECEIPTS (that token is
+  const.receipt.rp's and is no longer used). Migration billing_inbox_receipts_rp.sql (APPLIED 12/14/26): `rfc_message_id`
+  (Message-ID without <>; the sync skips an email already filed under the same Message-ID from any mailbox, so the
+  forwarded copies of const.receipt mail never file twice) and `source_mailbox` (thread replies only read threads from
+  the mailbox the inbox reads now). Old rows were backfilled from rpmail_messages.
   UI: /inventory/receive/queue (tabs by status, inbox status strip, Sync now), /inventory/receive/queue/[id]
   (attachment preview via signed URL, editable lines with PartPicker re-match / "create as new part", mode
   "Put into stock" (receive rows + receipt cost) or "Cost update only", duplicate-reference warning, dismiss).

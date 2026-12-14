@@ -13,8 +13,8 @@
  *           matched against the parts catalog. Nothing touches the ledger
  *           here — a human confirms the lines from the Receive queue.
  *
- * Idempotent: (inbox, gmail_message_id) is unique, so re-running never
- * duplicates. Read-only against Gmail: nothing is archived or marked read.
+ * Idempotent: (inbox, gmail_message_id) is unique, and an email already filed under the same
+ * Message-ID (read from another mailbox) is skipped, so re-running never duplicates. Read-only against Gmail: nothing is archived or marked read.
  */
 
 import Anthropic from '@anthropic-ai/sdk'
@@ -23,7 +23,7 @@ import { CREDIT_WAIT_NOTE, clearOutOfCredit, isOutOfCredit, noteOutOfCredit } fr
 import { createAdminClient } from '@/lib/supabase/admin'
 import { logClaudeUsage } from '@/lib/ai-usage'
 import {
-  type BillingInbox, connectedInboxes, listMessages, getMessage, getThread, getAttachment,
+  type BillingInbox, BILLING_INBOXES, connectedInboxes, listMessages, getMessage, getMessageMeta, getThread, getAttachment,
   header, parseAddress, listAttachments, extractText,
 } from '@/lib/billing-gmail-client'
 
@@ -109,6 +109,13 @@ async function companyId(admin: ReturnType<typeof createAdminClient>): Promise<s
   return data.id
 }
 
+/** The email's own Message-ID, without the angle brackets. The same email read from two mailboxes (const.receipt.rp and
+ *  the receipts.rp copy it forwards) has the same Message-ID but different Gmail ids, so this is what spots a repeat. */
+export function rfcMessageId(raw: string): string | null {
+  const v = raw.trim().replace(/^<|>$/g, '').trim()
+  return v || null
+}
+
 function sinceQuery(days: number) {
   const d = new Date(Date.now() - days * 86_400_000)
   return `after:${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`
@@ -168,10 +175,18 @@ export async function syncInbox(inbox: BillingInbox, opts: { maxResults?: number
 
   const { data: seen } = await admin.from('billing_inbox_documents').select('gmail_message_id').eq('inbox', inbox).in('gmail_message_id', ids)
   const seenSet = new Set((seen ?? []).map(r => r.gmail_message_id))
+  const mailbox = BILLING_INBOXES.find(i => i.key === inbox)?.email ?? null
 
   for (const id of ids) {
     if (seenSet.has(id)) { result.skipped++; continue }
     try {
+      // Already filed from another mailbox (a forwarded copy, or the Sent copy of a reply)? Headers only, so a repeat
+      // costs one small call and nothing is downloaded.
+      const rfcId = rfcMessageId(header(await getMessageMeta(inbox, id), 'Message-ID'))
+      if (rfcId) {
+        const { data: dup } = await admin.from('billing_inbox_documents').select('id').eq('company_id', company_id).eq('rfc_message_id', rfcId).limit(1)
+        if (dup?.length) { result.skipped++; continue }
+      }
       const msg = await getMessage(inbox, id)
       const subject = header(msg, 'Subject')
       const from = parseAddress(header(msg, 'From'))
@@ -197,7 +212,7 @@ export async function syncInbox(inbox: BillingInbox, opts: { maxResults?: number
       const internal = kind === 'customer_invoice' || (kind === 'other' && RPS_SENDER.test(from.email))
 
       const { error } = await admin.from('billing_inbox_documents').insert({
-        company_id, inbox, gmail_message_id: id, gmail_thread_id: msg.threadId,
+        company_id, inbox, gmail_message_id: id, gmail_thread_id: msg.threadId, rfc_message_id: rfcId, source_mailbox: mailbox,
         sender: from.name || from.email, sender_email: from.email, subject, received_at: receivedAt.toISOString(),
         body_preview: body.slice(0, 1200), kind, vendor: guessVendor(from.name, from.email), reference: findReference(subject, body),
         attachments: stored, primary_path: primary?.path ?? null,
@@ -244,9 +259,13 @@ export async function syncThreadReplies(inbox: BillingInbox, opts: { sinceDays?:
   const admin = createAdminClient()
   const out = { checked: 0, updated: 0, errors: [] as string[] }
   const since = new Date(Date.now() - (opts.sinceDays ?? REPLY_WINDOW_DAYS) * 86_400_000).toISOString()
+  const mailbox = BILLING_INBOXES.find(i => i.key === inbox)?.email ?? ''
+  // Only threads read from the mailbox this inbox reads now: a Gmail thread id means nothing in another mailbox
+  // (receipts filed from const.receipt.rp before 12/14/26 keep their old thread ids).
   const { data: rows, error: selErr } = await admin.from('billing_inbox_documents')
     .select('id, gmail_message_id, gmail_thread_id, received_at, thread_replies')
     .eq('inbox', inbox).in('kind', ['packing_slip', 'customer_invoice']).gte('received_at', since).not('gmail_thread_id', 'is', null)
+    .or(`source_mailbox.is.null,source_mailbox.eq."${mailbox}"`)
   if (selErr) { out.errors.push(`replies: ${selErr.message}`); return out }
   for (const row of rows ?? []) {
     if (!/^[0-9a-f]{10,}$/i.test(row.gmail_thread_id as string)) continue   // smoke-test rows carry fake thread ids

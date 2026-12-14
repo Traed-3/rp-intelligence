@@ -20,15 +20,21 @@ import { IS_DEMO } from '@/lib/demo'
 
 export type BillingInbox = 'econstruction' | 'constructionreceipts' | 'rpinvoicing' | 'maintenance'
 
-const BILLING_INBOXES_REAL: ReadonlyArray<{ key: BillingInbox; email: string; purpose: string; envKey: string }> = [
+type InboxMeta = { key: BillingInbox; email: string; purpose: string; envKey: string; /** read through RPMail's sign-in for the same address */ rpmail?: boolean }
+
+const BILLING_INBOXES_REAL: ReadonlyArray<InboxMeta> = [
   { key: 'econstruction',        email: 'econstruction.rp@gmail.com',    purpose: 'Construction dispatch — packing slips, vendor quotes, invoice workups', envKey: 'GMAIL_TOKEN_ECONSTRUCTION' },
-  { key: 'constructionreceipts', email: 'constructionreceipts@gmail.com', purpose: 'Vendor receipts — cost updates',                                        envKey: 'GMAIL_TOKEN_CONSTRUCTIONRECEIPTS' },
+  // Receipts are read from receipts.rp ("RP Receipts"): const.receipt.rp forwards every email to it, and the office's own
+  // replies are there too (Trae, 12/14/26: "receipts.rp can take the place of const.rec"). The key stays
+  // 'constructionreceipts' because every filed receipt and expense is keyed on it. It reads through RPMail's sign-in for
+  // receipts.rp (Settings → RPMail), so there is no token of its own to keep alive.
+  { key: 'constructionreceipts', email: 'receipts.rp@gmail.com',          purpose: 'Receipts — cost updates and Expenses & Receipts (const.receipt.rp forwards here)', envKey: 'GMAIL_TOKEN_RECEIPTS_RP', rpmail: true },
   { key: 'rpinvoicing',          email: 'rpinvoicing@gmail.com',          purpose: 'Service invoicing — tech completions, ticket workups, and (via a Gmail auto-forward rule on const.inv.rp) every foreman field ticket', envKey: 'GMAIL_TOKEN_RPINVOICING' },
   { key: 'maintenance',          email: 'maintenance.rps@gmail.com',      purpose: 'Fleet maintenance — shop receipts',                                    envKey: 'GMAIL_TOKEN_MAINTENANCE' },
 ]
 
 // Public demo shows placeholder mailbox addresses instead of the real company inboxes.
-export const BILLING_INBOXES: ReadonlyArray<{ key: BillingInbox; email: string; purpose: string; envKey: string }> = IS_DEMO
+export const BILLING_INBOXES: ReadonlyArray<InboxMeta> = IS_DEMO
   ? BILLING_INBOXES_REAL.map(b => ({ ...b, email: `${b.key}@demo.rpintelligence.app` }))
   : BILLING_INBOXES_REAL
 
@@ -64,7 +70,9 @@ function credentialsFor(inbox: BillingInbox): Creds | null {
 export function inboxStatus() {
   return BILLING_INBOXES.map(i => {
     const c = credentialsFor(i.key)
-    return { ...i, connected: !!c, via: c?.via ?? null }
+    // An RPMail-read inbox counts as connected; if RPMail has no sign-in for it the sync says so in its errors.
+    const viaMail = !c && !!i.rpmail && !IS_DEMO
+    return { ...i, connected: !!c || viaMail, via: c?.via ?? (viaMail ? 'RPMail sign-in' : null) }
   })
 }
 
@@ -80,7 +88,10 @@ export async function getAccessToken(inbox: BillingInbox): Promise<string> {
   const c = cached[inbox]
   if (c && Date.now() < c.expires - 300_000) return c.token
   const creds = credentialsFor(inbox)
-  let failed = `No Gmail token for inbox "${inbox}" — set ${BILLING_INBOXES.find(i => i.key === inbox)?.envKey}`
+  const meta = BILLING_INBOXES.find(i => i.key === inbox)
+  let failed = meta?.rpmail
+    ? `${meta.email} is not signed in to RPMail — Settings → RPMail → Connect`
+    : `No Gmail token for inbox "${inbox}" — set ${meta?.envKey}`
   if (creds) {
     const res = await fetch(TOKEN_URL, {
       method: 'POST',
