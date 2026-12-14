@@ -64,6 +64,8 @@ export const guide: WrittenGuide = {
       <><b>Disposal</b> shows <b>Roll-off dumpsters &amp; haul-away near here</b> (they bring the container) and <b>Landfills &amp; recycling yards near here</b> (we take it there).</>,
       <><b>Vac Truck</b> shows vac truck, hydrovac and frac tank vendors, closest first, with their hourly rates. They travel, so the farther ones are listed too. <b>Rate sheets</b> at the top of Vendors has every price on each vendor&apos;s sheet.</>,
       <>Each vendor shows how far their plant or yard is, the phone, the address, the reps and the jobs we used them on nearby.</>,
+      <>Nobody close on file? Press <b>Search the web</b>. In about a minute it lists plants, yards and outfits it found online near the place, closest first, with the phone, address, website and the people to ask for. Check the details when you call.</>,
+      <>Press <b>Save to vendors</b> on one to add it to Vendors with its address and people. <b>On file</b> means we already have it. Only the office can save; everyone can search.</>,
     ], note: <>A vendor shows on the lookup when its <b>Supplies / Category</b> is exactly &quot;concrete&quot;, &quot;disposal&quot; or &quot;vac truck&quot;. Fill in <b>Plant / yard address</b> on the vendor so the page can work out how far away it is. Miles are straight-line, not driving miles.</> },
     { id: 'people', title: 'Subcontractors, Customers and Contacts', steps: [
       <><b>Subcontractors</b>: open a job, press its <b>Subcontractors</b> tab and press <b>Add one first.</b> to get to the list. Open <b>Add Subcontractor</b>, fill in <b>Company / Name</b> and <b>Trade / Specialty</b>, and press <b>Add Subcontractor</b>.</>,

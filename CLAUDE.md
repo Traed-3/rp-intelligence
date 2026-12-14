@@ -1230,7 +1230,7 @@ the shop. Trae, 11/24/26: "I want it to encompass the entire app."
   the model that answered, tokens, est. cost at list price, company / user / ref; never throws). Table + SQL roll-up
   `ai_usage_rollup(company, since)` (migration ai_usage.sql, APPLIED 2026-12-10 via Supabase MCP; service role only).
   Feature keys (`AI_FEATURES`): rp_assist (each look-up round), tank_chart, service_ticket, billing_doc, receipt_scan,
-  receipt_card, field_ticket, site_aerial. Page: Settings -> AI usage (/settings/ai-usage, OWNER ONLY; 7 / 30 / 90 days,
+  receipt_card, field_ticket, site_aerial, vendor_web_search (web searches priced at $10 / 1,000 on top of tokens). Page: Settings -> AI usage (/settings/ai-usage, OWNER ONLY; 7 / 30 / 90 days,
   by feature, model and Eastern day). Prices are in `PRICES` there: update them when Anthropic changes a price or a new
   model is used. A NEW CLAUDE CALL ANYWHERE IN THE APP MUST CALL logClaudeUsage with a new AI_FEATURES key.
   Test: tests/ai-usage.test.ts. Counting started 12/10/26; nothing before that is in the table.
@@ -1743,6 +1743,27 @@ vendor in that area", then "backfill the info from old tickets ... old receipts"
   `AREA_TYPES` / `AREA_TYPE_INFO` + a list function on the page. Disposal vendors in the table 12/11/26: Southern MD roll-off
   (C & C Roll Off, U-Call We Haul), Richmond roll-off / haul-away / recycling (River City Rubbish, S.B. Cox, CD Hall, EZ Dump,
   Gillies Creek), Frederick (Coffman Recycling, county landfill).
+- **SEARCH THE WEB (Trae, 12/14/26: "I need to be able to look around the internet if we are in a weird area").** Once the place is
+  found, the lookup shows a "Search the web" box (components/construction/vendor-web-search.tsx): big, right under the place, when
+  nothing on file is close (`nothingNear` in lib/vendor-area.ts: concrete = no PLANT near, subs don't count; disposal = no hauler
+  or no yard near; vac truck = nobody inside 60 mi), else small at the foot of the lists. Press = POST
+  /api/construction/vendors/web-search {q, type} (place worked out again on the server; maxDuration 300) -> lib/vendor-web-search-server.ts:
+  Claude (`claude-opus-5-5`, env VENDOR_SEARCH_MODEL; refusal fallback `claude-opus-4-8`, env VENDOR_SEARCH_FALLBACK_MODEL) with
+  Anthropic's server web search tool (`web_search_20260209`, up to 8 searches) and a strict `record_vendors` tool it calls once at
+  the end (tool_choice stays auto: forced tool choice is refused by Opus 5.5). pause_turn is sent back to continue; one reminder if
+  it answers in text. Rules, prompt, tool schema and clean-up (phones, states, emails, websites, subtypes = the page's own values,
+  12 max, duplicates) are pure in lib/vendor-web-search.ts (tests/vendor-web-search.test.ts). Vendors of the kind already on file
+  within 1.5x the radius are named in the ask so it looks for new ones; results are placed on the map (`geocodeVendor`, 3 at a time)
+  for miles, sorted closest first, and matched to con_vendors by name (`findOnFile`: same name + town = "On file", same name in
+  another town = "on file at another location"). Results are kept for the tab in sessionStorage (`vendor-web:<type>:<q>`), so a
+  refresh or a save does not pay again; "Search again" does. ANYONE WHO CAN OPEN THE LOOKUP MAY SEARCH (construction techs too:
+  the route is allowed for them in lib/role-access.ts); SAVE TO VENDORS is `canWriteConstruction` only (`saveWebVendor`,
+  app/(app)/construction/vendors/lookup/actions.ts): cleans again, returns the existing vendor when the same name + town is on file,
+  inserts con_vendors (category of the type, subtype, address + lat/lng, phone / email, contact_name = first person, note "Found by
+  web search M/D/YY near <place>." + services + website) and one con_vendor_reps row per person found. Logged as AI feature
+  `vendor_web_search`; `costOf` now adds $10 per 1,000 web searches (`usage.server_tool_use.web_search_requests`). Errors: credit
+  outage -> `noteOutOfCredit('Vendor web search')` + CREDIT_USER_MESSAGE; anything else a plain sentence. Not built: no
+  con_vendor_usage row on save (a find is not a use or a quote).
 
 ---
 

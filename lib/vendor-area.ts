@@ -115,6 +115,18 @@ export function nearOrClosest<R extends Pick<AreaRanked, 'score'>>(rows: R[], ne
   return { rows: rows.filter(r => r.score < 9e9).slice(0, fallback), fellBack: true }
 }
 
+/**
+ * Nothing on file close to the place for this type, so the page leads with "Search the web": concrete = no plant near
+ * (subs travel, so they do not count), disposal = no hauler or no yard near, vac truck = nobody inside the near circle.
+ */
+export function nothingNear(type: AreaType, ranked: Pick<AreaRanked, 'score' | 'v'>[]): boolean {
+  const { nearMi } = AREA_TYPE_INFO[type]
+  const near = (rows: Pick<AreaRanked, 'score'>[]) => rows.some(r => r.score <= nearMi)
+  if (type === 'concrete') return !near(ranked.filter(r => !isConcreteSub(r.v)))
+  if (type === 'disposal') return !near(ranked.filter(r => isHauler(r.v))) || !near(ranked.filter(r => !isHauler(r.v)))
+  return !near(ranked)
+}
+
 /** The link for a type button: keeps what was typed so a person can flip between the three. */
 export function lookupHref(type: AreaType, q?: string) {
   const p = new URLSearchParams({ type })

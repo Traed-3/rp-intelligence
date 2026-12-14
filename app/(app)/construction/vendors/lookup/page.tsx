@@ -5,9 +5,10 @@ import { resolvePlace } from '@/lib/vendor-lookup'
 import { buildSheets, isRate, type RateRow } from '@/lib/vendor-rates'
 import {
   AREA_TYPES, AREA_TYPE_INFO, parseAreaType, rankByArea, distanceLabel, pickRates, nearOrClosest, lookupHref,
-  isConcreteSub, isHauler, type AreaType, type AreaVendor, type AreaUsage, type AreaRanked,
+  isConcreteSub, isHauler, nothingNear, type AreaType, type AreaVendor, type AreaUsage, type AreaRanked,
 } from '@/lib/vendor-area'
 import { VendorAreaSection, type AreaCardRow } from '@/components/construction/vendor-area-card'
+import { VendorWebSearch } from '@/components/construction/vendor-web-search'
 import type { VendorRep } from '@/components/construction/vendor-reps'
 import { Search, MapPin, Boxes, Trash2, Truck } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -25,7 +26,7 @@ const DUMP_MI = 40   // on the concrete list: concrete dump / recycling this clo
 const COLUMNS = 'id, name, category, subtype, contact_name, phone, email, account_number, notes, address, city, state, zip, lat, lng, service_area'
 
 export default async function VendorAreaLookupPage({ searchParams }: { searchParams: Promise<{ q?: string; type?: string }> }) {
-  const { company_id, fullAccess } = await requireVendorAccess()
+  const { company_id, fullAccess, canWrite } = await requireVendorAccess()
   const sp = await searchParams
   const type = parseAreaType(sp.type)
   const info = AREA_TYPE_INFO[type]
@@ -73,6 +74,9 @@ export default async function VendorAreaLookupPage({ searchParams }: { searchPar
     }
   }
   const ranked = rankByArea(vendors, jobs, place).map(card(type))
+  // Nothing on file close by: the web search leads, right under the place. Otherwise it waits at the foot of the lists.
+  const thin = located && nothingNear(type, ranked)
+  const webSearch = located && <VendorWebSearch type={type} q={q} noun={info.noun} canSave={canWrite} prominent={thin} />
 
   const Icon = ICONS[type]
   const typeButtons = (
@@ -144,12 +148,14 @@ export default async function VendorAreaLookupPage({ searchParams }: { searchPar
           <span>Near <span className="font-semibold text-gray-900">{place.label}</span> <span className="text-gray-400">· miles are straight-line</span></span>
         </p>
       )}
+      {thin && webSearch}
 
       {type === 'concrete' && <ConcreteLists ranked={ranked} disposal={located ? rankByArea(extra, jobs, place).map(card('disposal')).filter(r => r.plantMi != null && r.plantMi <= DUMP_MI) : []} located={located} full={fullAccess} q={q} />}
       {type === 'disposal' && <DisposalLists ranked={ranked} located={located} full={fullAccess} />}
       {type === 'vac-truck' && <VacTruckLists ranked={ranked} located={located} full={fullAccess} />}
 
       {vendors.length === 0 && <p className="text-sm text-gray-500">No {info.noun} vendors on file yet. Add one under Vendors with the category &ldquo;{info.category}&rdquo; and its plant / yard address.</p>}
+      {!thin && webSearch}
     </div>
   )
 }

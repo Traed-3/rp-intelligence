@@ -14,6 +14,7 @@ export const AI_FEATURES = {
   receipt_card: { label: 'Receipt card lookup', desc: 'Reads which card paid, for the card list' },
   field_ticket: { label: 'Field ticket reader', desc: 'Reads construction crew tickets for a job' },
   site_aerial: { label: 'Site picture scan', desc: 'Finds the store, canopy and tank pad on the aerial picture' },
+  vendor_web_search: { label: 'Vendor web search', desc: 'Vendors by Area: finds concrete, disposal and vac truck vendors online near a site' },
 } as const
 export type AiFeature = keyof typeof AI_FEATURES
 
@@ -34,6 +35,8 @@ const PRICES: { match: RegExp; input: number; output: number; label: string }[] 
 ]
 /** Unknown model: priced as Opus so the page never understates. */
 const UNKNOWN = { input: 5, output: 25 }
+/** Anthropic's web search tool: $10 per 1,000 searches, on top of the tokens its results add. */
+const WEB_SEARCH_EACH = 0.01
 
 export function modelLabel(model: string): string {
   return PRICES.find(p => p.match.test(model))?.label ?? model
@@ -44,6 +47,8 @@ export type ClaudeUsage = {
   output_tokens?: number | null
   cache_read_input_tokens?: number | null
   cache_creation_input_tokens?: number | null
+  /** Server tools the answer ran (web search is billed per search) */
+  server_tool_use?: { web_search_requests?: number | null } | null
 }
 
 const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.round(v) : 0)
@@ -56,6 +61,7 @@ export function costOf(model: string, usage: ClaudeUsage | null | undefined): nu
     + n(u.output_tokens) * p.output
     + n(u.cache_read_input_tokens) * p.input * 0.1
     + n(u.cache_creation_input_tokens) * p.input * 1.25) / 1_000_000
+    + n(u.server_tool_use?.web_search_requests) * WEB_SEARCH_EACH
   return Math.round(dollars * 1_000_000) / 1_000_000
 }
 
