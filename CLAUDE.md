@@ -935,7 +935,8 @@ ticket email; scans in the private `svc-work-order-docs` bucket).
   (`company_lingo.contact_id` ties a people row to the card; a row is made when the person has none). It never learns the person's own
   initials, someone else's initials or a truck number, at most 3 new entries per person a day (log table `company_lingo_learned`, with the ticket that taught it; migration
   ticket_name_learning_limits.sql, APPLIED 2026-12-14), and keeps the list to the 120 characters the reader sees by dropping the oldest
-  LEARNED entries only (what a person typed always stays). The read records what it
+  LEARNED entries only (what a person typed always stays; a learned entry the office deletes is marked `removed_at` by a trigger,
+  so typing it back in makes it a typed one; per-person advisory lock, migration ticket_name_learning_lock.sql, APPLIED 2026-12-14). The read records what it
   learned in `extracted.learned_misreads`. A new crew member only needs initials on their contact card. Wrong entries: delete them in Words & lingo.
 - NO WORK ORDER ON THE TICKET = CHECK ECONSTRUCTION FOR THE JOB (Trae, 12/8/26: "if you see a ticket come thru without a work
   order on it - you need to check econstruction for the job"). The hourly pg_cron `svc-ticket-link-jobs`
