@@ -12,6 +12,8 @@ import {
 import { addToolItem, setToolStatus, deleteToolItem } from './actions'
 import { ToolForm } from './tool-form'
 import { DeleteToolButton } from './delete-tool-button'
+import { assignToolItem } from '../../tools/actions'
+import { canAssignTools } from '@/lib/truck-tools'
 
 const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const fmtDate = (d: string) =>
@@ -37,10 +39,10 @@ export default async function AssetToolsPage({ params }: { params: Promise<{ id:
     .single()
   if (!asset) notFound()
 
-  const [{ data: itemsRaw }, { data: typesRaw }] = await Promise.all([
+  const [{ data: itemsRaw }, { data: typesRaw }, { data: trucksRaw }] = await Promise.all([
     admin
       .from('asset_tool_items')
-      .select('id, type_id, item_name, kind, mileage, quantity, total_cost, purchased_on, vendor, receipt_url, status, notes')
+      .select('id, type_id, item_name, kind, mileage, quantity, total_cost, purchased_on, vendor, receipt_url, status, notes, source_document_id, submitter_name')
       .eq('asset_id', id)
       .order('purchased_on', { ascending: false })
       .order('created_at', { ascending: false }),
@@ -50,7 +52,12 @@ export default async function AssetToolsPage({ params }: { params: Promise<{ id:
       .eq('company_id', profile!.company_id)
       .eq('is_active', true)
       .order('name'),
+    admin.from('assets').select('id, unit_number, status').eq('company_id', profile!.company_id),
   ])
+  const otherTrucks = (trucksRaw ?? [])
+    .filter((a) => a.id !== id && a.status !== 'retired')
+    .sort((a, b) => a.unit_number.localeCompare(b.unit_number, 'en', { numeric: true, sensitivity: 'base' }))
+  const canMove = canAssignTools(profile!.role)
 
   const types: ToolType[] = (typesRaw ?? []) as ToolType[]
   const typeById = new Map(types.map((t) => [t.id, t]))
@@ -92,9 +99,12 @@ export default async function AssetToolsPage({ params }: { params: Promise<{ id:
 
   return (
     <div className="p-6 max-w-4xl mx-auto">
-      <Link href={`/assets/${id}`} className="text-sm text-gray-500 hover:text-gray-700">
-        ← Back to {asset.unit_number}
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Link href={`/assets/${id}`} className="text-sm text-gray-500 hover:text-gray-700">
+          ← Back to {asset.unit_number}
+        </Link>
+        <Link href="/assets/tools" className="text-sm text-gray-500 hover:text-gray-700">Every truck&apos;s tools →</Link>
+      </div>
       <h1 className="rp-title mt-2">Tools &amp; Supplies — {asset.unit_number}</h1>
       {vehicleLabel && <p className="text-gray-500 text-sm mt-0.5">{vehicleLabel}</p>}
 
@@ -151,6 +161,11 @@ export default async function AssetToolsPage({ params }: { params: Promise<{ id:
                           🔁 repeat
                         </span>
                       )}
+                      {it.source_document_id && (
+                        <span className="ml-2 text-[11px] px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground border border-border">
+                          from receipt{it.submitter_name ? ` · ${it.submitter_name}` : ''}
+                        </span>
+                      )}
                       {it.mileage != null && <p className="text-xs text-gray-400 mt-0.5">at {it.mileage.toLocaleString()} mi</p>}
                       {it.notes && <p className="text-xs text-gray-400 italic mt-0.5">{it.notes}</p>}
                     </td>
@@ -176,8 +191,8 @@ export default async function AssetToolsPage({ params }: { params: Promise<{ id:
                       )}
                     </td>
                     <td className="py-2 pr-3">
-                      {it.receipt_url ? (
-                        <a href={it.receipt_url} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
+                      {it.receipt_url || it.source_document_id ? (
+                        <a href={`/assets/tools/receipt/${it.id}`} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
                           View
                         </a>
                       ) : (
@@ -185,6 +200,15 @@ export default async function AssetToolsPage({ params }: { params: Promise<{ id:
                       )}
                     </td>
                     <td className="py-2">
+                      {canMove && it.kind === 'tool' && otherTrucks.length > 0 && (
+                        <form action={assignToolItem.bind(null, it.id)} className="flex items-center gap-1 mb-1">
+                          <select name="asset_id" defaultValue="" required className="rounded border border-gray-300 px-1.5 py-1 text-xs">
+                            <option value="" disabled>Move to…</option>
+                            {otherTrucks.map((t) => <option key={t.id} value={t.id}>{t.unit_number}</option>)}
+                          </select>
+                          <button type="submit" className="text-xs text-blue-600 hover:underline">Move</button>
+                        </form>
+                      )}
                       {canDelete && <DeleteToolButton action={deleteToolItem.bind(null, it.id, id)} label={it.item_name} />}
                     </td>
                   </tr>

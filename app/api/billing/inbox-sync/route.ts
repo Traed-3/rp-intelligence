@@ -6,6 +6,7 @@ import { backfillPermitEmails } from '@/lib/permit-email-backfill'
 import { backfillFieldTicketsForJob } from '@/lib/field-ticket-gmail-match'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { importReceiptExpenses } from '@/lib/receipt-expense-import'
+import { scanReceiptsForTools } from '@/lib/truck-tools'
 
 /** Supabase pg_cron (migration billing_sync_pg_cron.sql) sends the Vault token `rps_sync_token`; sync_token_ok() checks it in the DB. */
 async function syncTokenOk(token: string | null): Promise<boolean> {
@@ -18,7 +19,7 @@ export const runtime = 'nodejs'
 export const maxDuration = 60
 
 /**
- * GET /api/billing/inbox-sync?secret=…&pass=sync|extract|both|updates|orders|expenses|backfill-permits[&inbox=econstruction][&max=30][&since=14][&limit=3][&after=YYYY-MM-DD][&before=YYYY-MM-DD]
+ * GET /api/billing/inbox-sync?secret=…&pass=sync|extract|both|updates|orders|expenses|tools|backfill-permits[&inbox=econstruction][&max=30][&since=14][&limit=3][&after=YYYY-MM-DD][&before=YYYY-MM-DD]
  *
  * `after`/`before` pin a dated slice for `pass=sync&inbox=…` (historical catch-up) and `pass=expenses`.
  * `pass=expenses[&apply=1]` imports emailed receipts into Expenses & Receipts (dry run without apply=1).
@@ -76,6 +77,13 @@ export async function GET(request: NextRequest) {
     // Tech updates, field tickets and Peggy's invoice workups onto their jobs (lib/job-email-feed.ts).
     if (pass === 'updates') out.updates = await syncJobEmailFeed({ sinceDays: Math.min(sinceDays, 7), part: 'updates' })
     if (pass === 'orders') out.updates = await syncJobEmailFeed({ sinceDays: Math.min(sinceDays, 7), part: 'orders' })
+    // Tools on the receipts emailed to Construction Receipts -> each truck's tool list (lib/truck-tools.ts).
+    // pass=tools[&limit=12][&concurrency=4]; pg_cron billing-sync-tools runs it every 15 minutes.
+    if (pass === 'tools') {
+      const toolLimit = Math.min(parseInt(q.get('limit') ?? '12', 10) || 12, 60)
+      const concurrency = Math.min(parseInt(q.get('concurrency') ?? '4', 10) || 4, 8)
+      out.tools = await scanReceiptsForTools({ limit: toolLimit, concurrency, budgetMs: 45_000 })
+    }
     if (pass === 'backfill-permits') {
       const offset = Math.max(parseInt(q.get('offset') ?? '0', 10) || 0, 0)
       const permitLimit = Math.min(parseInt(q.get('limit') ?? '5', 10) || 5, 10)

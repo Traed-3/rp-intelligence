@@ -15,6 +15,7 @@ export const AI_FEATURES = {
   field_ticket: { label: 'Field ticket reader', desc: 'Reads construction crew tickets for a job' },
   site_aerial: { label: 'Site picture scan', desc: 'Finds the store, canopy and tank pad on the aerial picture' },
   vendor_web_search: { label: 'Vendor web search', desc: 'Vendors by Area: finds concrete, disposal and vac truck vendors online near a site' },
+  truck_tools: { label: 'Truck tools from receipts', desc: 'Picks the tools out of the receipts emailed to Construction Receipts for each truck\'s list' },
 } as const
 export type AiFeature = keyof typeof AI_FEATURES
 
