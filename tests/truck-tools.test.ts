@@ -8,7 +8,7 @@ vi.mock('@/lib/receipt-submitter', () => ({ resolveSubmitter: async () => ({ pro
 vi.mock('@/lib/asset-tools', () => ({ DEFAULT_REPEAT_WINDOW_MONTHS: 12, loadRepeatsForNewItem: async () => [] }))
 vi.mock('@/lib/notifications', () => ({ notifyRepeatToolPurchase: async () => {} }))
 
-const { trucksIn, toolCost, lineAmount, canAssignTools, SHOP_STOCK } = await import('@/lib/truck-tools')
+const { trucksIn, toolCost, lineAmount, canAssignTools, SHOP_STOCK, subjectAmount } = await import('@/lib/truck-tools')
 
 const fleet = [
   { id: 'o15', unit_number: 'O15' },
@@ -90,6 +90,19 @@ describe('toolCost', () => {
   })
   it('prices a line from unit cost x qty', () => {
     expect(lineAmount({ qty: 2, unit_cost: 2.5 })).toBe(5)
+  })
+})
+
+describe('subjectAmount', () => {
+  it('reads a dash after the amount as a separator, not a minus', () => {
+    expect(subjectAmount('42.10-HDP-R18 digging bar')).toBe(42.1)
+    expect(subjectAmount('116.39- TEC- 28890- paint, drill bits')).toBe(116.39)
+    expect(subjectAmount('63.58 - TEC- DEF for TT20')).toBe(63.58)
+  })
+  it('takes a leading minus as a return', () => {
+    expect(subjectAmount('-23.29 HDP SU-10193 return')).toBe(-23.29)
+    expect(subjectAmount('Re: 1,204.50 TEC Q17 tools')).toBe(1204.5)
+    expect(subjectAmount('fuel for bobcat')).toBe(null)
   })
 })
 
