@@ -73,6 +73,8 @@ const SU = /\bSU[\s-]?(\d{3,6}[A-Z]?)\b/i
 const BRANDED = /\b(?:global|bp|sheetz|wawa|cpg|7-?eleven|store|site|job)[\s#:-]*(\d{4,6})\b/i
 const FIVE = /(?<![\w./-])(\d{5})(?![\w/])/g
 
+const STD_UNIT = /^[A-Z]{1,3}\d{1,3}[A-Z]?$/i
+const ODD_UNIT = /^(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{2,15}$/
 const SHARED_BOX = /^(receipts\.rp|const\.receipt\.rp|constructionreceipts|maintenancereceipts?\.rp)@gmail\.com$/i
 const WEEK_MS = 7 * 86_400_000
 /** Inboxes whose sender Gmail confirmed before the email was filed (expenseSenderOk in lib/billing-inbox-sync.ts). Only
@@ -111,11 +113,16 @@ export function parseReceiptSubject(subject: string | null | undefined, unitNumb
   }
   rest = rest.replace(/^for\s+/i, '').trim()
 
-  // Truck / unit: the longest unit number that appears as a whole word ("TT20" before "T20").
-  const units = [...unitNumbers].filter(u => /^[A-Z]{1,3}\d{1,3}[A-Z]?$/i.test(u)).sort((a, b) => b.length - a.length)
+  // Truck / unit: the longest unit number that appears as a whole word ("TT20" before "T20"). The shop's named units
+  // ("DS F150 hose", "SAD", "FORKLIFT", "Denali") count too, but only spelled exactly as stored or in capitals, so a plain
+  // word ("ds", "Fwd:", "grease interceptor") never picks a truck.
+  const units = [...unitNumbers].filter(u => STD_UNIT.test(u) || ODD_UNIT.test(u)).sort((a, b) => b.length - a.length)
   let unit: string | null = null
   for (const u of units) {
-    if (new RegExp(`(^|[^A-Za-z0-9])${u}([^A-Za-z0-9]|$)`, 'i').test(rest)) { unit = u; break }
+    const hit = STD_UNIT.test(u)
+      ? new RegExp(`(^|[^A-Za-z0-9])${u}([^A-Za-z0-9]|$)`, 'i').test(rest)
+      : [u, u.toUpperCase()].some(w => new RegExp(`(^|[^A-Za-z0-9])${w}([^A-Za-z0-9:]|$)`).test(rest))
+    if (hit) { unit = u; break }
   }
 
   let store: string | null = null
