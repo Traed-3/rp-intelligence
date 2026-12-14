@@ -107,7 +107,7 @@ How these tickets are written:
 - wo_number is only a real work order: WOT…, FWKD…, INC… or an SR number. Initials or short codes in the "customer's order no." box are not a work order — leave wo_number null.
 - Part numbers start with a vendor prefix: GRD-, VDR-, GIL-, OPW, FIL-, IRF-, IAC-, FSA-, EMCO, RJ. Copy every character; do not guess a digit — if one is unclear put the number in notes.
 - Sites: 7-Eleven stores are 5 digits (often written "7/11 33962"); Sunoco is SU-#### ; Wawa is 3 or 4 digits; Global is "Global #####". Work orders: WOT + 7 digits (7-Eleven), FWKD + 7 digits (Wawa), INC + 8 digits.
-- Mechanic / helper boxes hold initials. Match them, and the signature, to the staff list below and give the full name. If nothing matches, give what is written; never invent a name from a scrawled signature.
+- Mechanic / helper boxes hold initials, and initials are always letters: a digit you think you see is a letter that looks like it (6 = G, 1 = I, 5 = S, 0 = O, 8 = B, so "613" or "6B" is "GB"). Match them first to the crew initials list below (each person's own initials, as they sign them), then the signature to the staff list, and give the full name. If nothing matches, give what is written; never invent a name from a scrawled signature.
 - A second ticket page with a list of items, quantities or part numbers is the back of the ticket even if it is on plain paper.
 - If a "ticket tracker entry" is given below, it is what the same crew typed for this visit. Use it only to decide between readings of handwriting you are unsure of. The ticket itself is the record: where the two differ in substance, transcribe the ticket and say so in notes.
 
@@ -132,6 +132,28 @@ async function companyLingo(admin: ReturnType<typeof createAdminClient>, company
       return `${term}${meaning ? ` = ${meaning}` : ''}${misreads ? ` (misread as: ${misreads})` : ''}${note ? ` — ${note}` : ''}`
     })
   return lines.length ? lines.join('\n') : FALLBACK_LINGO
+}
+
+/**
+ * Crew initials from each person's contact card (con_contacts.initials, plus alt_initials for the shorter forms some
+ * people write). The same list the crew board reads truck logs with, so a person added there is read on tickets too.
+ */
+async function crewInitials(admin: ReturnType<typeof createAdminClient>, companyId: string): Promise<string> {
+  const { data, error } = await admin.from('con_contacts').select('name, initials, alt_initials, is_active')
+    .eq('company_id', companyId).not('initials', 'is', null).limit(300)
+  if (error) return ''
+  const plain = (v: unknown, max: number) => String(v ?? '').replace(/[\u0000-\u001f<>{}`]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max)
+  const cleanName = (n: string) => n.replace(/"[^"]*"/g, ' ').replace(/\s+-\s+.*$/, '').replace(/\s+/g, ' ').trim()
+  return (data ?? [])
+    .map(r => {
+      const main = plain(r.initials, 6).toUpperCase(), name = cleanName(plain(r.name, 80))
+      if (!main || !name) return null
+      const alts = ((r.alt_initials as string[] | null) ?? []).map(a => plain(a, 6).toUpperCase()).filter(a => a && a !== main)
+      return { active: r.is_active !== false, line: `${[main, ...alts].join(' or ')} = ${name}${r.is_active === false ? ' (no longer with the company)' : ''}` }
+    })
+    .filter((r): r is { active: boolean; line: string } => !!r)
+    .sort((a, b) => Number(b.active) - Number(a.active) || a.line.localeCompare(b.line))
+    .map(r => r.line).join('; ')
 }
 
 type Att = { name: string; mime: string; path: string; size: number }
@@ -283,7 +305,7 @@ export async function extractWorkOrderDocument(docId: string): Promise<{ ok: boo
     admin.from('svc_technicians').select('full_name').eq('company_id', doc.company_id).eq('is_active', true),
     admin.from('profiles').select('full_name').eq('company_id', doc.company_id),
   ])
-  const lingo = await companyLingo(admin, doc.company_id)
+  const [lingo, initials] = await Promise.all([companyLingo(admin, doc.company_id), crewInitials(admin, doc.company_id)])
   const staff = [...new Set([...(techs ?? []), ...(people ?? [])].map(p => (p.full_name ?? '').trim()).filter(n => n.includes(' ')))].sort()
 
   let tracker: { smartsheet_row_id: number; work_date: string | null; site: string | null; technicians: string | null; onsite_hours: number | null; description: string | null; parts: string | null; status: string | null } | null = null
@@ -305,6 +327,7 @@ export async function extractWorkOrderDocument(docId: string): Promise<{ ok: boo
       `Email subject: ${doc.subject ?? ''}`,
       `From: ${doc.sender ?? ''} <${doc.sender_email ?? ''}>`,
       `Email date: ${received.toISOString().slice(0, 10)}`,
+      initials ? `Crew initials: ${initials}` : '',
       staff.length ? `Staff list: ${staff.join('; ')}` : '',
       `<company_lingo>\n${lingo}\n</company_lingo>`,
       tracker ? `Ticket tracker entry typed by the crew for ${tracker.site} on ${tracker.work_date}: techs ${tracker.technicians ?? '—'}; on-site ${tracker.onsite_hours ?? '—'} h; work: ${tracker.description ?? '—'}; parts: ${tracker.parts ?? '—'}; status: ${tracker.status ?? '—'}` : '',
