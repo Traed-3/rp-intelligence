@@ -13,7 +13,7 @@ import { buttonVariants } from '@/components/ui/button'
 import { ClickableRow } from '@/components/clickable-row'
 import { Wrench } from '@/components/icons/solar'
 import { DEFAULT_REPEAT_WINDOW_MONTHS, findRepeats } from '@/lib/asset-tools'
-import { canAssignTools } from '@/lib/truck-tools'
+import { canAssignTools, truckPickerGroups } from '@/lib/truck-tools'
 import { isShopOnly } from '@/lib/role-access'
 import { acceptSuggestedTrucks, assignToolItem, dismissToolItem, restoreToolItem } from './actions'
 
@@ -59,7 +59,7 @@ export default async function TruckToolsPage({ searchParams }: { searchParams: P
   const showReceipts = !isShopOnly(profile!.role)
 
   const [{ data: assetsRaw }, { data: typesRaw }] = await Promise.all([
-    admin.from('assets').select('id, unit_number, name, make, model, status, assigned_profile_id, profiles:assigned_profile_id(full_name)')
+    admin.from('assets').select('id, unit_number, name, make, model, status, is_active, assigned_profile_id, profiles:assigned_profile_id(full_name), asset_type:asset_types(name)')
       .eq('company_id', companyId),
     admin.from('asset_tool_types').select('id, repeat_window_months').eq('company_id', companyId),
   ])
@@ -134,12 +134,16 @@ export default async function TruckToolsPage({ searchParams }: { searchParams: P
   // 0 on a tool read off a receipt = the receipt printed no price for that line.
   const cost = (it: Item) => (it.total_cost > 0 || !it.source_document_id ? money(it.total_cost) : <span className="text-muted-foreground" title="The receipt printed no price for this line">no price</span>)
   const who = (it: Item) => it.submitter_name ?? it.submitter_email?.split('@')[0] ?? '—'
-  const truckSelect = (name: string, preset: string | null) => (
-    <select name={name} defaultValue={preset ?? ''} required className="rp-input h-8 py-0 text-sm w-auto">
-      <option value="" disabled>Truck…</option>
-      {assets.filter(a => a.status !== 'retired' || a.id === preset).map(a => <option key={a.id} value={a.id}>{a.unit_number}</option>)}
-    </select>
-  )
+  const truckSelect = (name: string, preset: string | null) => {
+    const { trucks, other } = truckPickerGroups(assets, preset)
+    return (
+      <select name={name} defaultValue={preset ?? ''} required className="rp-input h-8 py-0 text-sm w-auto">
+        <option value="" disabled>Truck…</option>
+        <optgroup label="Trucks">{trucks.map(a => <option key={a.id} value={a.id}>{a.unit_number}</option>)}</optgroup>
+        {other.length > 0 && <optgroup label="Trailers, equipment, other">{other.map(a => <option key={a.id} value={a.id}>{a.unit_number}</option>)}</optgroup>}
+      </select>
+    )
+  }
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">

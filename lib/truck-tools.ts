@@ -41,6 +41,16 @@ export const canAssignTools = (role: string | null | undefined) => !!role && TOO
 
 export type TruckAsset = { id: string; unit_number: string; email_aliases?: string[] | null }
 
+/** Asset types that are trucks a crew carries tools on; the rest (trailers, equipment, buildings) go lower in the pickers. */
+export const TRUCK_TYPE_NAMES = ['Service Truck', 'Pickup Truck', 'Employee Vehicle']
+type PickerAsset = { id: string; unit_number: string; status?: string | null; is_active?: boolean | null; asset_type?: { name: string | null } | { name: string | null }[] | null }
+const typeName = (a: PickerAsset) => (Array.isArray(a.asset_type) ? a.asset_type[0]?.name : a.asset_type?.name) ?? null
+/** The truck pickers: trucks first, then other units; retired and inactive units left out (unless already chosen). */
+export function truckPickerGroups<T extends PickerAsset>(assets: readonly T[], keep: string | null = null): { trucks: T[]; other: T[] } {
+  const live = assets.filter(a => a.id === keep || (a.status !== 'retired' && a.is_active !== false && typeName(a) !== 'Retired'))
+  return { trucks: live.filter(a => TRUCK_TYPE_NAMES.includes(typeName(a) ?? '')), other: live.filter(a => !TRUCK_TYPE_NAMES.includes(typeName(a) ?? '')) }
+}
+
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const UNIT_SHAPE = /^([A-Z]{1,3})(\d{1,3}[A-Z]?)$/i
 
@@ -131,7 +141,7 @@ const SYSTEM = `You sort purchase receipts for Rappahannock Petroleum, a fuel-st
 
 TOOLS (list these): hand tools (pliers, wrenches, sockets and socket sets, screwdrivers, nut drivers, hammers, mallets, pry bars, levels, tape measures, utility knives, snips, wire strippers, crimpers, chisels, files, scrapers, caulk guns, trowels, floats, shovels, rakes, digging bars, pipe wrenches, clamps, vises), power tools (drills, impact drivers, grinders, saws, rotary tools, heat guns, vacuums, blowers), their batteries and chargers, drill bits and bit sets, hole saws, extension cords and cord reels, work lights and flashlights, ladders, meters and testers, tool bags, tool boxes, organizers.
 
-NOT TOOLS (never list): blades, discs, sandpaper, wire / eraser / flap wheels and brushes for a drill or grinder, and other wear items that get used up; hose clamps, band clamps, worm-gear and pipe clamps (those are parts; a tool clamp is a bar clamp, C-clamp or locking clamp); gloves, safety glasses, vests, hard hats; tape, glue, caulk, sealant, paint, markers, zip ties, fasteners (nuts, bolts, screws, anchors); fittings, pipe, valves, wire, conduit, lumber, concrete, gravel and every other job material or part; fuel, oil, DEF and other fluids; wipes, towels, rags, trash bags, cleaners; food, drinks, phone chargers and cables; services, rentals, labor, delivery, fees.
+NOT TOOLS (never list): blades, discs, sandpaper, wire / eraser / flap wheels and brushes for a drill or grinder, chip brushes and other throw-away paint brushes, and other wear items that get used up; hose clamps, band clamps, worm-gear and pipe clamps (those are parts; a tool clamp is a bar clamp, C-clamp or locking clamp); gloves, safety glasses, vests, hard hats; tape, glue, caulk, sealant, paint, markers, zip ties, fasteners (nuts, bolts, screws, anchors); fittings, pipe, valves, wire, conduit, lumber, concrete, gravel and every other job material or part; fuel, oil, DEF and other fluids; wipes, towels, rags, trash bags, cleaners; food, drinks, phone chargers and cables; services, rentals, labor, delivery, fees.
 
 Receipts often print one item on two lines: a short line with the price and a longer description line with no price (or the other way round). Put both line numbers on the one tool. Name each tool the way a person would say it, brand first when it is printed, e.g. "Milwaukee 6-in-1 combination pliers", "Husky 20-pc SAE/metric ratcheting wrench set". Store codes for brands: MKE = Milwaukee, DW = DeWalt, KLN = Klein, RYO = Ryobi; Husky and HDX are Home Depot's own brands. The name is only the tool: never put a truck or unit number, store number, site, job, card code (TEC, HDP, LWS, CC) or the store's name in it. When a line is cut off ("SHOCKWAVE IM <A>"), name only what the printed words make plain (e.g. "Milwaukee Shockwave impact-duty bits"); never guess a bigger or different tool than the price fits (a $30 line is not a drill or an impact driver). qty = how many of that tool. type = the closest name from the type list, or null when none fits. If the email names more than one truck, set truck to the unit it was for when the email says so, "ALL" when it was bought for every truck named, else null. When the receipt has no lines at all, you may list a tool the email subject names, with lines = []. If there are no tools, return an empty list. Record the answer with record_tools.`
 
@@ -334,6 +344,10 @@ export async function scanReceiptsForTools(opts: { limit?: number; docIds?: stri
       return
     }
 
+    // Every read replaces what an earlier read filed for this receipt (a re-read can find fewer or no tools), but never a
+    // row a person moved, set aside or changed.
+    await admin.from('asset_tool_items').delete().eq('source_document_id', d.id).is('created_by', null)
+      .or('truck_source.is.null,truck_source.not.in.(office,not_truck)')
     if (!picks.length) { await markRead(d.id, { tools: 0, model }); return }
     out.withTools++
 
@@ -389,11 +403,6 @@ export async function scanReceiptsForTools(opts: { limit?: number; docIds?: stri
       }
     })
 
-    if (opts.docIds?.length) {
-      // A re-read replaces what this pass filed before for the receipt, but never a row a person moved or changed.
-      await admin.from('asset_tool_items').delete().eq('source_document_id', d.id).is('created_by', null)
-        .or('truck_source.is.null,truck_source.not.in.(office,not_truck)')
-    }
     for (const r of rows) {
       const { _window, _unit, ...row } = r as Record<string, unknown> & { _window: number; _unit: string | null }
       const { data: saved, error: insErr } = await admin.from('asset_tool_items').insert(row).select('id').single()
