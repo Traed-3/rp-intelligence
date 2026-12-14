@@ -67,6 +67,9 @@ const REPLY = /^\s*(?:(?:re|fwd?|fw)\s*:\s*)+/i
 const AMOUNT = /^\s*(-?)\s*\$?\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2})[oO]?)?\s*(-)?(?=[\s,\-–]|$)/
 // Payment / account code right after the amount: TEC, HDP, LWS, NOL, ICN, SPT, J&J, SDSW, SPCO, SOURCE …
 const CODE = /^[\s,\-–]*([A-Za-z][A-Za-z&]{1,5})(?=[\s,\-–.]|$)[\s,\-–]*/
+// Typed with no spaces at all ("89.47TECPP16", "127.03TECFuel", "160TECRecert"): an amount stuck straight onto a
+// three-letter code in capitals. Only tried when AMOUNT finds nothing.
+const GLUED = /^\s*(-?)\s*\$?\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?(?=[A-Z]{3})/
 // Words crews start a description with when they skip the code ("168.46 UV LIGHT for ELL for A1").
 const NOT_A_CODE = /^(for|the|and|of|to|on|re|fwd|shop|hotel|fuel|def|stock|work|paid|uv|light|home|lowes|concrete|global|dispenser|construction|permit|application|mke|husky|tool|tools|office|disposable|sheetz)$/i
 const SU = /\bSU[\s-]?(\d{3,6}[A-Z]?)\b/i
@@ -96,7 +99,9 @@ export function parseReceiptSubject(subject: string | null | undefined, unitNumb
   let rest = raw.replace(REPLY, '')
 
   let amount: number | null = null
-  const m = rest.match(AMOUNT)
+  let m = rest.match(AMOUNT)
+  const glued = !m && GLUED.test(rest)
+  if (glued) m = rest.match(GLUED)
   if (m) {
     const n = Number(`${m[2].replace(/,/g, '')}.${m[3] ?? '0'}`)
     amount = m[1] === '-' || m[4] === '-' ? -n : n
@@ -104,7 +109,10 @@ export function parseReceiptSubject(subject: string | null | undefined, unitNumb
   }
 
   let code: string | null = null
-  if (amount != null) {
+  if (amount != null && glued) {
+    code = rest.slice(0, 3)
+    rest = rest.slice(3)
+  } else if (amount != null) {
     const c = rest.match(CODE)
     if (c && !NOT_A_CODE.test(c[1]) && !unitNumbers.some(u => u.toUpperCase() === c[1].toUpperCase())) {
       code = c[1].toUpperCase()

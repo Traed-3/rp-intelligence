@@ -78,3 +78,25 @@ describe('shop truck names in a receipt subject', () => {
     expect(parseReceiptSubject('12.00 TEC FWD: see below', units).unit).toBeNull()
   })
 })
+
+describe('receipt subjects typed with no spaces', () => {
+  const units = ['PP16', 'JJ10', 'NN14', 'DS']
+  it('reads the amount and the code stuck together', async () => {
+    const { parseReceiptSubject } = await import('@/lib/receipt-expense-import')
+    const a = parseReceiptSubject('89.47TECPP16', units)
+    expect([a.amount, a.code, a.unit]).toEqual([89.47, 'TEC', 'PP16'])
+    const b = parseReceiptSubject('160TECRecert', units)
+    expect([b.amount, b.code, b.description]).toEqual([160, 'TEC', 'Recert'])
+    const c = parseReceiptSubject('10.70TEC59451', units)
+    expect([c.amount, c.code, c.store]).toEqual([10.7, 'TEC', '59451'])
+    const d = parseReceiptSubject('26.49TEC def', units)
+    expect([d.amount, d.code, d.description]).toEqual([26.49, 'TEC', 'def'])
+  })
+  it('leaves spaced subjects and junk as they were', async () => {
+    const { parseReceiptSubject } = await import('@/lib/receipt-expense-import')
+    const a = parseReceiptSubject('182.49 TEC L12 front end alignment', units)
+    expect([a.amount, a.code]).toEqual([182.49, 'TEC'])
+    expect(parseReceiptSubject('3.44.43-TEC-J10', units).amount).toBeNull()
+    expect(parseReceiptSubject('12/14 shop list', units).amount).toBeNull()
+  })
+})
