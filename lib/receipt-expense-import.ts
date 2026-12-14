@@ -255,6 +255,8 @@ export async function importReceiptExpenses(opts: { since?: string; until?: stri
       if (p.isReply && originals.has(subjectKey(d.subject))) { skip('reply to a receipt on file'); continue }
       // "0.00 NOL bin restock" = a packing slip for an account order, not a charge.
       if (p.amount === 0) { skip('$0 packing slip'); continue }
+      // "548.00 SCR 8 dispensers scrap yard - gave money to Peggy" = the scrap yard paying us: money in, not a charge.
+      if (p.code === 'SCR') { skip('scrap-yard payment (money in)'); continue }
       const amount = p.amount ?? receiptTotal
       if (amount == null || amount === 0) { skip('no amount'); continue }
 
