@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { NextRequest } from 'next/server'
 import { GET, POST } from '@/app/api/rpmail/[op]/route'
-import { world, addPerson, addBox, signInAs, type Person } from './fakes'
+import { world, addCrewRule, addPerson, addBox, signInAs, type Person } from './fakes'
 
 // What an owner controls: what each person may do in a shared mailbox, the company's own blocked-content rules,
 // and the activity log. Every request goes through the real API route.
@@ -137,10 +137,11 @@ describe('the company\'s own blocked-content rules', () => {
 describe('the activity log', () => {
   it('records sign-outs, sends, deletes, blocked sends and access changes, with no message text', async () => {
     await level(bob, office, 'full')
+    addCrewRule(A, ['price'])
     signInAs(bob)
     await send(office, { subject: 'Quote follow-up' })
     await call('POST', 'file', { mailbox: office, id: officeMsg, dest: 'Trash' })
-    await send(crew, { body: 'The price is $4,500 for the job.' })                    // the built-in pricing rule refuses this
+    await send(crew, { body: 'The price is $4,500 for the job.' })                    // the company's own crew rule refuses this
     signInAs(ann)
     await call('POST', 'admin_user', { profile: tom.id, enabled: false })
     await call('POST', 'admin_grant', { mailbox: office, profile: bob.id, on: false })

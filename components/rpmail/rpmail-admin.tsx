@@ -70,7 +70,7 @@ export function RpmailAdmin({ connected, connectError }: { connected?: string; c
         <ul className="list-disc pl-5 space-y-0.5 text-muted-foreground">
           <li>It is optional. Nobody has it until it is turned on, by the person on their own RPMail page or by you here.</li>
           <li>Each person connects their own Gmail with &ldquo;Sign in with Google&rdquo;. Only that person can open it.</li>
-          <li>Shared mailboxes are ticked here, one person at a time. Tech and shop logins can only be given a mailbox marked &ldquo;the crew reads this&rdquo;; the others carry customer pricing.</li>
+          <li>Shared mailboxes are ticked here, one person at a time. Tech and shop logins can only be given a mailbox marked &ldquo;the crew reads this&rdquo;.</li>
           <li>Pricing can never be sent to or from a mailbox marked &ldquo;the crew reads this&rdquo;.</li>
           <li>Mail from a shared mailbox goes out under the name in its &ldquo;Sends as&rdquo; box, not the name of the person who pressed Send.</li>
         </ul>
@@ -91,7 +91,7 @@ export function RpmailAdmin({ connected, connectError }: { connected?: string; c
                 <SendName key={b.send_name} b={b} save={v => void run(() => api('admin_shared', { id: b.id, name: b.name, crew_reads: b.crew_reads, send_name: v }),
                   v ? `Mail from ${b.name} now goes out as "${v}".` : `Mail from ${b.name} now goes out under the name of whoever sends it.`)} />
               </div>
-              <label className="text-xs inline-flex items-center gap-1.5"><input type="checkbox" checked={b.crew_reads} onChange={e => void run(() => api('admin_shared', { id: b.id, name: b.name, crew_reads: e.target.checked }), 'Saved.')} />The crew reads this (no pricing)</label>
+              <label className="text-xs inline-flex items-center gap-1.5"><input type="checkbox" checked={b.crew_reads} onChange={e => void run(() => api('admin_shared', { id: b.id, name: b.name, crew_reads: e.target.checked }), 'Saved.')} />The crew reads this</label>
               {s.googleReady && <a className={buttonVariants({ variant: b.connected ? 'outline' : 'default', size: 'sm' })} href={`/api/rpmail/connect?mailbox=${b.id}`}>{b.connected ? 'Sign in again' : 'Sign in with Google'}</a>}
               {b.connected && <button className={buttonVariants({ variant: 'ghost', size: 'sm' })} onClick={() => void ask({ text: `Disconnect ${b.address}? Everyone who has it loses it in RPMail until it is signed in again. Gmail itself is not touched.`, yes: 'Disconnect' }).then(ok => { if (ok) void run(() => api('disconnect', { mailbox: b.id }), 'Disconnected.') })}>Disconnect</button>}
               <button className={buttonVariants({ variant: 'ghost', size: 'sm' })} onClick={() => void ask({ text: `Take ${b.address} out of RPMail for everyone? Gmail itself is not touched.`, yes: 'Remove', danger: true }).then(ok => { if (ok) void run(() => api('admin_shared_delete', { id: b.id }), 'Removed.') })}>Remove</button>
@@ -188,7 +188,6 @@ function ContentRules({ start, save }: { start: ContentRule[]; save: (rules: Con
     <section className="rp-card overflow-hidden">
       <div className="rp-card-head"><h2 className="rp-card-title">Blocked content</h2></div>
       <div className="px-5 py-4 space-y-3 text-sm">
-        <p className="rounded-md border border-border bg-raised px-3 py-2 text-muted-foreground"><span className="font-semibold text-foreground">Always on: customer pricing.</span> A message that mentions pricing cannot be sent to or from a mailbox marked &ldquo;the crew reads this&rdquo;. This rule is built in and cannot be switched off.</p>
         <p className="text-muted-foreground">Add your own. RPMail checks the subject, the message, the quoted mail under a reply and the names of attached files, and refuses to send if it finds one of your words or phrases. Whole words only, upper or lower case.</p>
         {rules.map((r, i) => (
           <div key={r.id ?? 'new' + i} className="rounded-md border border-border p-3 space-y-2">

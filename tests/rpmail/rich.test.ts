@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { world, addPerson, addBox, type Person } from './fakes'
+import { world, addCrewRule, addPerson, addBox, type Person } from './fakes'
 import { requireMe, mailboxFor, type Me } from '@/lib/rpmail/access'
 import { syncMailbox } from '@/lib/rpmail/sync'
 import { sendMail } from '@/lib/rpmail/mail-ops'
@@ -196,12 +196,12 @@ describe('sending with formatting', () => {
     expect(parts(last().raw).map(x => x.type)).toEqual(['text/plain', 'text/html'])
   })
 
-  it('still blocks pricing when it is only in the formatted copy, in a link address, or split up to hide it', async () => {
+  it('a company rule still catches words only in the formatted copy, in a link address, or split up to hide them', async () => {
+    addCrewRule(A, ['labor rate', 'price', 'quote', 'invoice', 'estimate'])
     const send = (html: string) => sendMail(me, { mailbox: crew, mode: 'new', to: 'customer@example.com', subject: 'Schedule', confirmed: true, body: 'See you at 7.', html })
     const n = world.gmail.sent.length
-    await expect(send('<div>The job is <b>$4,200</b></div>')).rejects.toThrow(/Blocked/)
+    await expect(send('<div>Our <b>labor rate</b> went up</div>')).rejects.toThrow(/Blocked/)
     await expect(send('<div>The pri<b></b>ce went up</div>')).rejects.toThrow(/Blocked/)
-    await expect(send('<div>Total &#36;<i></i>4,200</div>')).rejects.toThrow(/Blocked/)
     await expect(send('<div>Our quo​te is ready</div>')).rejects.toThrow(/Blocked/)
     await expect(send('<div>See <a href="https://files.example/invoice-771.pdf">this file</a></div>')).rejects.toThrow(/Blocked/)
     await expect(sendMail(me, { mailbox: box, mode: 'new', to: 'econstruction.rp@gmail.com', subject: 'FYI', confirmed: true, html: '<ul><li>estimate attached</li></ul>' })).rejects.toThrow(/Blocked/)

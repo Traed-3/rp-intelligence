@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import sharp from 'sharp'
-import { world, addPerson, addBox, type Person } from './fakes'
+import { world, addCrewRule, addPerson, addBox, type Person } from './fakes'
 import { requireMe, mailboxFor, type Me } from '@/lib/rpmail/access'
 import { syncMailbox } from '@/lib/rpmail/sync'
 import { sendMail } from '@/lib/rpmail/mail-ops'
@@ -100,8 +100,9 @@ describe('sending with the designed signature', () => {
 })
 
 describe('the checks a message gets still read the card', () => {
-  it('pricing in a card cannot reach a mailbox the crew reads', async () => {
+  it('a company rule for the crew reads the card too', async () => {
     const crew = addBox(A, 'econstruction.rp@gmail.com', 'shared', [ann], { crew_reads: true })
+    addCrewRule(A, ['labor'])
     await saveCard(me, { mailbox: box, html: '<table><tr><td>Trae</td><td>Labor $95.00/hr, total $1,250.00</td></tr></table>' })
     await expect(sendMail(me, { mailbox: box, mode: 'new', to: 'econstruction.rp@gmail.com', subject: 'Hi', body: 'See below', card: true, confirmed: true })).rejects.toThrow()
     expect(world.gmail.sent.filter(s => s.raw.includes('rpmail-card'))).toEqual([])

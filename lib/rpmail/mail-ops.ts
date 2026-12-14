@@ -5,7 +5,7 @@ import { logActivity } from './activity'
 import { contentRules, contentGuard } from './company'
 import { getPrefs, dayStartIn, DEFAULT_TZ } from './prefs'
 import { knownSites, loadMessages, toRow, walkParts, bodyText, gmailFind, FIND_MAX, PLAIN_STAR, type IndexRow } from './sync'
-import { buildRaw, cleanRecipients, pricingGuard, type OutFile } from './mime'
+import { buildRaw, cleanRecipients, type OutFile } from './mime'
 import { parseAddrs, decodeWords, splitAddrList, dropBlocks, senderConfirmed, AUTH_SERVERS } from './parse'
 import { isRelayBox } from './relay'
 import { takeAttachments, takePictures, dropAttachments, MAX_ATTACH } from './compose-ops'
@@ -517,10 +517,9 @@ export async function sendMail(who: Me, p: { mailbox?: unknown; mode?: unknown; 
   })
   if ([...files, ...pictures].reduce((n, f) => n + f.data.length, 0) > MAX_ATTACH) throw new UserError('The attachments and pictures add up to more than 20 MB, which is more than email can carry. Take one off.')
 
-  // The built-in pricing rule, then any rules the company wrote for itself. A refused send is written to the activity log.
+  // Any rules the company wrote for itself. A refused send is written to the activity log.
   try {
     const crewReads = await noPricingAddresses(box.company_id), text = [subject, full, cardOut?.text ?? '', ...files.map(f => f.name), ...pictures.map(f => f.name)].join('\n')   // the card's words are read too
-    pricingGuard(box.address, [...to, ...cc], text, crewReads)
     contentGuard(await contentRules(box.company_id), box.address, [...to, ...cc], text, crewReads)
   } catch (e) {
     if (e instanceof UserError) await logActivity(who, 'blocked_send', { box, detail: e.message.slice(0, 220) })
@@ -572,7 +571,7 @@ export async function sendMail(who: Me, p: { mailbox?: unknown; mode?: unknown; 
  * Send a scheduled message: the draft that has been waiting in the mailbox. Called only by lib/rpmail/schedule.ts, for a
  * person who scheduled it themselves, when its time comes (or when they press Send now).
  * Everything is checked again first, as if they pressed Send right now: they still have the mailbox and may send from it,
- * the draft is still there and has someone to go to, and the pricing and blocked-content rules pass on what is in the
+ * the draft is still there and has someone to go to, and the company's blocked-content rules pass on what is in the
  * draft now (it may have been changed in Gmail since). Gmail is asked once only, so a send is never repeated by itself.
  */
 export async function sendScheduled(who: Me, s: { mailbox_id: string; draft_id: string }) {
@@ -588,7 +587,6 @@ export async function sendScheduled(who: Me, s: { mailbox_id: string; draft_id: 
   const text = [subject, bodyText(plain, html), ...files.map(f => f.name)].join('\n')
   try {
     const crewReads = await noPricingAddresses(box.company_id)
-    pricingGuard(box.address, to, text, crewReads)
     contentGuard(await contentRules(box.company_id), box.address, to, text, crewReads)
   } catch (e) {
     if (e instanceof UserError) await logActivity(who, 'blocked_send', { box, detail: e.message.slice(0, 220) })

@@ -4,8 +4,8 @@ import { UserError } from './gmail'
 import { isMailAdmin, Forbidden, type Me } from './access'
 import { logActivity } from './activity'
 
-// RPMail: rules a company writes for itself about what may not be sent. They sit on top of the one rule that is
-// built in and cannot be switched off (customer pricing never goes to or from a mailbox the crew reads).
+// RPMail: rules a company writes for itself about what may not be sent. There is no built-in pricing block
+// (removed 12/14/26 at Trae's request: receipts and dollar amounts go to the crew mailbox like anything else).
 
 export type ContentRule = {
   id: string; name: string; words: string[]; on: boolean

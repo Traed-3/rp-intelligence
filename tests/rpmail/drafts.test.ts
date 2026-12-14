@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { world, addPerson, addBox, type Person } from './fakes'
+import { world, addCrewRule, addPerson, addBox, type Person } from './fakes'
 import { requireMe, mailboxFor, type Me } from '@/lib/rpmail/access'
 import { syncMailbox } from '@/lib/rpmail/sync'
 import { sendMail } from '@/lib/rpmail/mail-ops'
@@ -138,8 +138,9 @@ describe('finishing a draft', () => {
     expect(last().raw).toContain('From: "Ann Owner" <ann@gmail.com>')
   })
 
-  it('still runs the pricing rule on a reopened draft and its files', async () => {
+  it('still runs the company rules on a reopened draft and its files', async () => {
     const crew = addBox(A, 'econstruction.rp@gmail.com', 'shared', [ann], { crew_reads: true })
+    addCrewRule(A, ['invoice'])
     const d = world.gmail.addDraft('econstruction.rp@gmail.com', { to: 'c@example.com', subject: 'Photos', body: 'x', files: [{ name: 'invoice 12.pdf', type: 'application/pdf', data: Buffer.from('%PDF') }] })
     await expect(sendMail(me, { mailbox: crew, mode: 'new', draft_id: d.id, to: 'c@example.com', subject: 'Photos', body: 'See attached', confirmed: true, keep: [0] })).rejects.toThrow(/Blocked/)
     expect(world.gmail.sent).toEqual([])

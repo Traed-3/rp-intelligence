@@ -1,8 +1,8 @@
 import { randomBytes } from 'crypto'
-import { ADDR_RE, CTRL_RE, PRICE_RE, splitAddrList } from './parse'
+import { ADDR_RE, CTRL_RE, splitAddrList } from './parse'
 import { UserError } from './gmail'
 
-// RPMail: builds the outgoing message (plain text, an HTML copy when it has formatting, optional attachments) and holds the pricing guard.
+// RPMail: builds the outgoing message (plain text, an HTML copy when it has formatting, optional attachments).
 
 export type OutFile = { name: string; type: string; data: Buffer }
 export type OutMail = {
@@ -25,30 +25,6 @@ export function cleanRecipients(to: string, cc: string, needTo: boolean): { to: 
   if (bad.length) throw new UserError(`This does not look like an email address: ${bad[0].slice(0, 80)}`)
   if (needTo && !T.length) throw new UserError('Add who it is going to.')
   return { to: T, cc: C }
-}
-
-/**
- * Customer pricing never goes to or from a mailbox the crew reads (its Sent mail is open to them too).
- * `text` is everything that would go out: subject, body, quoted mail and attachment names.
- */
-/**
- * Vendors whose prices the crew may see (Trae 12/9/26: ICON's prices are on its own website, and the survey email
- * "<site> ICON Material Quote" goes out from the Construction Department mailbox). Mail addressed only to these is not
- * held back. What RPS charges a customer is still blocked everywhere else.
- */
-export const VENDOR_PRICING_OK: readonly string[] = ['icontainment.com']
-const vendorOnly = (recipients: string[]) => recipients.length > 0 && recipients.every(a => VENDOR_PRICING_OK.some(d => a.toLowerCase().trim().endsWith('@' + d)))
-
-export function pricingGuard(fromAddr: string, recipients: string[], text: string, noPricing: Set<string>) {
-  if (!PRICE_RE.test(text)) return
-  if (vendorOnly(recipients)) return
-  if (noPricing.has(fromAddr.toLowerCase())) {
-    throw new UserError(`Blocked: this mentions pricing and would go out from ${fromAddr}, where the crew can read the Sent mail. Send it from your own email or take the pricing out (check the quoted text below your reply and the attachment names too).`)
-  }
-  const hit = recipients.filter(a => noPricing.has(a.toLowerCase()))
-  if (hit.length) {
-    throw new UserError(`Blocked: this mentions pricing and is addressed to ${hit.join(', ')}. Remove that address or take the pricing out (check the quoted text below your reply and the attachment names too).`)
-  }
 }
 
 export function buildRaw(m: OutMail): string {

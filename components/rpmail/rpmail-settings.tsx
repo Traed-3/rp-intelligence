@@ -163,7 +163,7 @@ function BoxSettings({ box, isDefault, canDefault, googleReady, setDefault, say,
       <div className="flex flex-wrap items-center gap-2">
         <div className="min-w-0 flex-1">
           <p className="font-semibold text-foreground">{box.name} <span className="font-normal text-muted-foreground">{box.address}</span></p>
-          <p className="text-xs text-muted-foreground">{box.connected ? 'Connected. ' : 'Signed out. '}{may}{box.crew_reads ? ' The crew reads this mailbox: no pricing.' : ''}{box.last_error ? ' Mail is not arriving: ' + box.last_error : ''}</p>
+          <p className="text-xs text-muted-foreground">{box.connected ? 'Connected. ' : 'Signed out. '}{may}{box.crew_reads ? ' The crew reads this mailbox.' : ''}{box.last_error ? ' Mail is not arriving: ' + box.last_error : ''}</p>
         </div>
         {googleReady && <a className={btn(box.connected ? 'ghost' : 'default', 'xs')} href={`/api/rpmail/connect?mailbox=${box.id}`}>{box.connected ? 'Sign in again' : 'Sign in with Google'}</a>}
       </div>

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { world, addPerson, addBox, type Person } from './fakes'
+import { world, addCrewRule, addPerson, addBox, type Person } from './fakes'
 import { requireMe, type Me } from '@/lib/rpmail/access'
 import { syncMailbox } from '@/lib/rpmail/sync'
 import { mailboxFor } from '@/lib/rpmail/access'
@@ -219,24 +219,28 @@ describe('sending', () => {
   })
 })
 
-describe('customer pricing never goes to or from a mailbox the crew reads', () => {
+describe('no pricing block: receipts and prices go to and from the crew mailbox (Trae 12/14/26)', () => {
   const tries: [string, Record<string, unknown>][] = [
     ['from the crew mailbox', { mailbox: 'CREW', mode: 'new', to: 'customer@example.com', subject: 'Quote', body: 'The price is $4,500' }],
-    ['to econstruction.rp', { mailbox: 'BOX', mode: 'new', to: 'econstruction.rp@gmail.com', subject: 'FYI', body: 'Invoice total $900' }],
+    ['to econstruction.rp', { mailbox: 'BOX', mode: 'new', to: 'econstruction.rp@gmail.com', subject: 'Roll off receipt', body: 'Invoice 6221 total $730' }],
     ['cc to econstruction.rp', { mailbox: 'BOX', mode: 'new', to: 'customer@example.com', cc: 'Econstruction.RP@gmail.com', subject: 'Estimate attached', body: 'see below' }],
-    ['pricing only in an attachment name', { mailbox: 'CREW', mode: 'new', to: 'customer@example.com', subject: 'Paperwork', body: 'Attached.', files: ['FILE'] }],
+    ['with a priced attachment name', { mailbox: 'CREW', mode: 'new', to: 'customer@example.com', subject: 'Paperwork', body: 'Attached.', files: ['FILE'] }],
   ]
-  for (const [name, p] of tries) it('blocks pricing ' + name, async () => {
-    const path = `${ann.id}/55555555-5555-4555-8555-555555555555/Quote 34006.pdf`
+  for (const [name, p] of tries) it('sends ' + name, async () => {
+    const path = `${ann.id}/55555555-5555-4555-8555-555555555555/Invoice 34006.pdf`
     world.db.files.set(path, { data: Buffer.from('x'), type: 'application/pdf' })
     const args = { ...p, mailbox: p.mailbox === 'CREW' ? crew : box, files: p.files ? [path] : undefined, confirmed: true }
-    await expect(sendMail(me, args)).rejects.toThrow(/Blocked/)
-    expect(world.gmail.sent).toEqual([])
+    await sendMail(me, args)
+    expect(world.gmail.sent.length).toBe(1)
   })
 
-  it('blocks pricing hidden in the quoted mail under a reply sent from the crew mailbox', async () => {
-    const q = world.gmail.add('ann@gmail.com', { from: 'pat@vendor.com', subject: 'Numbers', body: 'Our quote is $12,000' }).id
-    await expect(sendMail(me, { mailbox: box, from: crew, mode: 'reply', id: q, to: 'pat@vendor.com', body: 'Thanks', confirmed: true })).rejects.toThrow(/Blocked/)
+  it('a company rule for the crew still reads the quoted mail under a reply and the attachment names', async () => {
+    addCrewRule(A, ['labor rate'])
+    const q = world.gmail.add('ann@gmail.com', { from: 'pat@vendor.com', subject: 'Numbers', body: 'Our labor rate is $95' }).id
+    await expect(sendMail(me, { mailbox: box, from: crew, mode: 'reply', id: q, to: 'pat@vendor.com', body: 'Thanks', confirmed: true })).rejects.toThrow(/Blocked by your company's rule/)
+    const path = `${ann.id}/55555555-5555-4555-8555-555555555555/Labor rate sheet.pdf`
+    world.db.files.set(path, { data: Buffer.from('x'), type: 'application/pdf' })
+    await expect(sendMail(me, { mailbox: crew, mode: 'new', to: 'customer@example.com', subject: 'Paperwork', body: 'Attached.', files: [path], confirmed: true })).rejects.toThrow(/Blocked by your company's rule/)
     expect(world.gmail.sent).toEqual([])
   })
 
