@@ -70,9 +70,10 @@ export async function GET(request: NextRequest) {
       // it only looks at the last 3 days and skips anything already imported, so it's cheap.
       out.expenses = await importReceiptExpenses()
     }
-    // Manual / historical run: pass=expenses&after=2026-01-01[&before=2026-07-01][&apply=1] (dry run without apply=1).
+    // Manual / historical run: pass=expenses&after=2026-01-01[&before=2026-07-01][&inbox=rpreceipts][&apply=1]
+    // (dry run without apply=1; inbox = one receipts feed only).
     if (pass === 'expenses') {
-      out.expenses = await importReceiptExpenses({ since: after ?? new Date(Date.now() - sinceDays * 86_400_000).toISOString(), until: before, apply: q.get('apply') === '1', limit: 500 })
+      out.expenses = await importReceiptExpenses({ since: after ?? new Date(Date.now() - sinceDays * 86_400_000).toISOString(), until: before, apply: q.get('apply') === '1', limit: 500, inbox: only ?? undefined })
     }
     // Tech updates, field tickets and Peggy's invoice workups onto their jobs (lib/job-email-feed.ts).
     if (pass === 'updates') out.updates = await syncJobEmailFeed({ sinceDays: Math.min(sinceDays, 7), part: 'updates' })
