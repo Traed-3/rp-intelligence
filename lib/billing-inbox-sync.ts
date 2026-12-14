@@ -22,6 +22,7 @@ import sharp from 'sharp'
 import { CREDIT_WAIT_NOTE, clearOutOfCredit, isOutOfCredit, noteOutOfCredit } from '@/lib/anthropic-credit'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { logClaudeUsage } from '@/lib/ai-usage'
+import { AUTH_SERVERS, senderConfirmed } from '@/lib/rpmail/parse'
 import {
   type BillingInbox, BILLING_INBOXES, connectedInboxes, listMessages, getMessage, getMessageMeta, getThread, getAttachment,
   header, parseAddress, listAttachments, extractText,
@@ -50,8 +51,30 @@ const INBOX_QUERY: Record<BillingInbox, string> = {
   maintenance:          `has:attachment -in:spam -in:trash (invoice OR receipt OR "packing slip" OR "packing list") ${NOT_DISPATCH}`,
 }
 
+/** Does this exact address belong to an app login? (A header value: plain addresses only, matched literally.) */
+async function isProfileEmail(admin: ReturnType<typeof createAdminClient>, companyId: string, email: string): Promise<boolean> {
+  const e = email.trim().toLowerCase()
+  if (!/^[^\s"'(),%*\\<>]+@[^\s"'(),%*\\<>]+\.[a-z]{2,}$/.test(e)) return false
+  const { data } = await admin.from('profiles').select('id').eq('company_id', companyId).eq('email', e).limit(1)
+  return !!data?.length
+}
+
 /** Shop and service receipts: filed for Expenses & Receipts only, never the Receive queue, never read by Claude. */
 export const EXPENSE_ONLY_INBOXES: readonly BillingInbox[] = ['rpreceipts']
+
+/** A company-issued address ("ryatsko.rp@gmail.com", "jcook.rp@icloud.com", "onlineorders.rp@gmail.com") or an office box. */
+const RPS_RECEIPT_SENDER = /^[a-z0-9._-]+\.rp@(?:gmail|icloud)\.com$|^rpinvoicing@gmail\.com$/i
+
+/**
+ * May this email become an expense? receipts.rp takes mail from anyone, so only a company address, or someone with an app
+ * login (`isProfile`), counts, and only when Gmail confirmed on arrival that the From address is real (DKIM / DMARC / SPF
+ * in the topmost Authentication-Results, the one mx.google.com adds). A forged From line is skipped, never filed.
+ */
+export function expenseSenderOk(authResults: string | null | undefined, fromEmail: string, isProfile = false): boolean {
+  const email = fromEmail.trim().toLowerCase()
+  if (!isProfile && !RPS_RECEIPT_SENDER.test(email)) return false
+  return senderConfirmed(authResults, email, AUTH_SERVERS.gmail)
+}
 
 /** "182.49 TEC L12 front end alignment", "-109.54 ADV CREDIT", "Fwd: 21.95 TEC Uber" — a receipt by its subject line. */
 export function isReceiptSubject(subject: string): boolean {
@@ -208,8 +231,14 @@ export async function syncInbox(inbox: BillingInbox, opts: { maxResults?: number
       const body = extractText(msg)
       const atts = listAttachments(msg).filter(a => KEEP_MIME.test(a.mimeType) || KEEP_EXT.test(a.filename)).filter(a => a.size <= MAX_ATTACHMENT_BYTES).slice(0, MAX_ATTACHMENTS)
       const expenseOnly = EXPENSE_ONLY_INBOXES.includes(inbox)
-      // Shop and service: only receipts (a leading amount in the subject), with or without a photo.
+      // Shop and service: only receipts (a leading amount in the subject), with or without a photo, from a company
+      // sender Gmail vouched for.
       if (expenseOnly && !isReceiptSubject(subject)) { result.skipped++; continue }
+      if (expenseOnly) {
+        const auth = header(msg, 'Authentication-Results')
+        const ok = expenseSenderOk(auth, from.email) || (await isProfileEmail(admin, company_id, from.email) && expenseSenderOk(auth, from.email, true))
+        if (!ok) { result.skipped++; continue }
+      }
       if (!atts.length && !expenseOnly) { result.skipped++; continue }   // signature images only — not paperwork
 
       const stored: { name: string; mime: string; path: string; size: number }[] = []

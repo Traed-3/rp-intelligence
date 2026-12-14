@@ -38,6 +38,7 @@ export type ReceiptDoc = {
   sender_email: string | null
   subject: string | null
   received_at: string
+  body_preview?: string | null
   kind: string | null
   vendor: string | null
   reference: string | null
@@ -73,6 +74,13 @@ const BRANDED = /\b(?:global|bp|sheetz|wawa|cpg|7-?eleven|store|site|job)[\s#:-]
 const FIVE = /(?<![\w./-])(\d{5})(?![\w/])/g
 
 const SHARED_BOX = /^(receipts\.rp|const\.receipt\.rp|constructionreceipts|maintenancereceipts?\.rp)@gmail\.com$/i
+const WEEK_MS = 7 * 86_400_000
+
+/** "---------- Forwarded message --------- From: Austin Renner <arenner.rp@gmail.com>" → the original sender. */
+export function forwardedSender(body: string | null | undefined): { name: string | null; email: string } | null {
+  const m = (body ?? '').match(/-{3,}\s*Forwarded message\s*-{3,}\s*From:\s*([^<\n]*?)\s*<\s*([^\s<>@]+@[^\s<>]+?)\s*>/i)
+  return m ? { name: m[1].replace(/["*]/g, '').trim() || null, email: m[2].toLowerCase() } : null
+}
 
 const html = (s: string | null | undefined) => (s ?? '').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').trim()
 
@@ -176,7 +184,7 @@ export async function importReceiptExpenses(opts: { since?: string; until?: stri
   const skip = (why: string) => { out.skipped[why] = (out.skipped[why] ?? 0) + 1 }
 
   let q = admin.from('billing_inbox_documents')
-    .select('id, company_id, inbox, gmail_message_id, gmail_thread_id, sender, sender_email, subject, received_at, kind, vendor, reference, document_date, primary_path, attachments, extracted, extract_status, con_job_id')
+    .select('id, company_id, inbox, gmail_message_id, gmail_thread_id, sender, sender_email, subject, received_at, kind, vendor, reference, document_date, primary_path, attachments, extracted, extract_status, con_job_id, body_preview')
     .in('inbox', RECEIPT_INBOXES as unknown as string[])
     .gte('received_at', since)
     .order('received_at')
@@ -231,19 +239,29 @@ export async function importReceiptExpenses(opts: { since?: string; until?: stri
       const amount = p.amount ?? receiptTotal
       if (amount == null || amount === 0) { skip('no amount'); continue }
 
-      // Who sent it. A forward from the shared receipts box credits whoever sent the original.
-      let senderEmail = d.sender_email, senderName = d.sender
-      if (SHARED_BOX.test(senderEmail ?? '')) {
-        const base = subjectKey(d.subject)
-        const orig = (docs as ReceiptDoc[]).find(o => o.id !== d.id && !SHARED_BOX.test(o.sender_email ?? '') && subjectKey(o.subject) === base)
-        if (orig) { senderEmail = orig.sender_email; senderName = orig.sender }
+      // Who sent it. A forward from a shared receipts box credits whoever sent the original, but only someone on file
+      // (an app login, HR record or contact): first the sender named in the forwarded block, else the same receipt sent
+      // straight in by that person within a week. Anyone else and it stays with the box.
+      const lookup = async (email: string | null, name: string | null) => {
+        const k = `${d.company_id}|${(email ?? '').toLowerCase()}`
+        let w = submitters.get(k)
+        if (!w) { w = await resolveSubmitter(admin as never, d.company_id, email, name); submitters.set(k, w) }
+        return w
       }
-      const key = `${d.company_id}|${(senderEmail ?? '').toLowerCase()}`
-      let who = submitters.get(key)
-      if (!who) {
-        who = await resolveSubmitter(admin as never, d.company_id, senderEmail, senderName)
-        submitters.set(key, who)
+      let who = await lookup(d.sender_email, d.sender)
+      if (SHARED_BOX.test(d.sender_email ?? '')) {
+        const fwd = forwardedSender(d.body_preview)
+        const fwdWho = fwd && !SHARED_BOX.test(fwd.email) ? await lookup(fwd.email, fwd.name) : null
+        if (fwdWho?.known) who = fwdWho
+        else {
+          const base = subjectKey(d.subject), at = Date.parse(d.received_at)
+          const orig = (docs as ReceiptDoc[]).find(o => o.id !== d.id && o.company_id === d.company_id && !SHARED_BOX.test(o.sender_email ?? '')
+            && subjectKey(o.subject) === base && Math.abs(Date.parse(o.received_at) - at) <= WEEK_MS)
+          const origWho = orig ? await lookup(orig.sender_email, orig.sender) : null
+          if (origWho?.known) who = origWho
+        }
       }
+      const senderEmail = who.email ?? d.sender_email, senderName = who.name ?? d.sender
 
       const unit = p.unit ? (assets ?? []).find(a => a.company_id === d.company_id && a.unit_number?.toUpperCase() === p.unit!.toUpperCase()) : null
       let job: { id: string; job_number: string | null } | null = null

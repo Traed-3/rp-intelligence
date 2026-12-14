@@ -13,6 +13,8 @@ export type Submitter = {
   profileId: string | null
   name: string | null
   email: string | null
+  /** the address matched an app login, an HR record or a construction contact */
+  known?: boolean
 }
 
 /** "Jesse Franks <jessefranks.rp@gmail.com>" → { name, email } */
@@ -43,19 +45,19 @@ export async function resolveSubmitter(
   // 1. App login with that email
   const { data: prof } = await admin.from('profiles')
     .select('id, full_name').eq('company_id', companyId).ilike('email', pat).limit(1).maybeSingle()
-  if (prof) return { profileId: prof.id, name: prof.full_name ?? fallbackName, email }
+  if (prof) return { profileId: prof.id, name: prof.full_name ?? fallbackName, email, known: true }
 
   // 2. HR record (work or personal email), linked to a profile when it has one
   let { data: hr } = await admin.from('hr_employees')
     .select('full_name, profile_id').eq('company_id', companyId).ilike('email', pat).limit(1).maybeSingle()
   if (!hr) ({ data: hr } = await admin.from('hr_employees')
     .select('full_name, profile_id').eq('company_id', companyId).ilike('personal_email', pat).limit(1).maybeSingle())
-  if (hr) return { profileId: hr.profile_id ?? null, name: hr.full_name ?? fallbackName, email }
+  if (hr) return { profileId: hr.profile_id ?? null, name: hr.full_name ?? fallbackName, email, known: true }
 
   // 3. Construction contact
   const { data: cc } = await admin.from('con_contacts')
     .select('name').eq('company_id', companyId).ilike('email', pat).limit(1).maybeSingle()
-  if (cc) return { profileId: null, name: cc.name ?? fallbackName, email }
+  if (cc) return { profileId: null, name: cc.name ?? fallbackName, email, known: true }
 
   // 4. No match: keep what the email said
   return { profileId: null, name: fallbackName ?? email, email }

@@ -26,3 +26,34 @@ describe('shop and service receipts', () => {
     expect(RECEIPT_INBOXES).toContain('rpreceipts')
   })
 })
+
+describe('who may file a shop or service receipt', () => {
+  // Gmail's own verdict, as mx.google.com writes it at the top of a gmail-to-gmail message.
+  const gmailPass = (from: string) => `mx.google.com; dkim=pass header.i=@gmail.com header.s=20230601 header.b=abc123; spf=pass (google.com: domain of ${from} designates 209.85.220.41 as permitted sender) smtp.mailfrom=${from}; dmarc=pass (p=NONE sp=QUARANTINE dis=NONE) header.from=gmail.com`
+
+  it('takes a company address Gmail vouched for', async () => {
+    const { expenseSenderOk } = await import('@/lib/billing-inbox-sync')
+    expect(expenseSenderOk(gmailPass('ryatsko.rp@gmail.com'), 'ryatsko.rp@gmail.com')).toBe(true)
+    expect(expenseSenderOk(gmailPass('onlineorders.rp@gmail.com'), 'onlineorders.rp@gmail.com')).toBe(true)
+    expect(expenseSenderOk('mx.google.com; dkim=pass header.i=@icloud.com header.s=1a1hai header.b=x; dmarc=pass (p=QUARANTINE) header.from=icloud.com', 'jcook.rp@icloud.com')).toBe(true)
+  })
+
+  it('skips a forged From line, a missing verdict, and outsiders', async () => {
+    const { expenseSenderOk } = await import('@/lib/billing-inbox-sync')
+    // From says ryatsko but Gmail only vouched for the sender's own domain
+    expect(expenseSenderOk('mx.google.com; dkim=pass header.i=@evil.example header.s=s header.b=x; spf=pass smtp.mailfrom=evil.example; dmarc=fail header.from=gmail.com', 'ryatsko.rp@gmail.com')).toBe(false)
+    expect(expenseSenderOk('mx.google.com; spf=softfail smtp.mailfrom=gmail.com; dmarc=fail header.from=gmail.com', 'ryatsko.rp@gmail.com')).toBe(false)
+    expect(expenseSenderOk('', 'ryatsko.rp@gmail.com')).toBe(false)
+    expect(expenseSenderOk('evil.example; dkim=pass header.i=@gmail.com; dmarc=pass header.from=gmail.com', 'ryatsko.rp@gmail.com')).toBe(false)
+    expect(expenseSenderOk(gmailPass('someone@gmail.com'), 'someone@gmail.com')).toBe(false)
+    expect(expenseSenderOk(gmailPass('someone@gmail.com'), 'someone@gmail.com', true)).toBe(true)
+  })
+
+  it('reads the original sender out of a forwarded message', async () => {
+    const { forwardedSender } = await import('@/lib/receipt-expense-import')
+    expect(forwardedSender('---------- Forwarded message --------- From: Austin Renner < arenner.rp@gmail.com > Date: Fri, Feb 20, 2026')).toEqual({ name: 'Austin Renner', email: 'arenner.rp@gmail.com' })
+    expect(forwardedSender('---------- Forwarded message ---------\nFrom: Online Orders <onlineorders.rp@gmail.com>\nDate: Thu')).toEqual({ name: 'Online Orders', email: 'onlineorders.rp@gmail.com' })
+    expect(forwardedSender('From: Austin Renner <arenner.rp@gmail.com>')).toBeNull()
+    expect(forwardedSender(null)).toBeNull()
+  })
+})
