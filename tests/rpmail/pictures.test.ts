@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { NextRequest } from 'next/server'
 import { GET } from '@/app/api/rpmail/[op]/route'
-import { world, addPerson, addBox, signInAs, type Person } from './fakes'
+import { world, addCrewRule, addPerson, addBox, signInAs, type Person } from './fakes'
 import { requireMe, mailboxFor, type Me } from '@/lib/rpmail/access'
 import { syncMailbox } from '@/lib/rpmail/sync'
 import { sendMail } from '@/lib/rpmail/mail-ops'
@@ -151,7 +151,8 @@ describe('sending pictures', () => {
     expect(world.gmail.sent).toEqual([])
   })
 
-  it('reads a picture\'s name for the pricing rule, like an attachment\'s', async () => {
+  it('reads a picture\'s name for the company rules, like an attachment\'s', async () => {
+    addCrewRule(A, ['invoice'])
     const p = put(path(ann.id, 'invoice 771.png'))
     await expect(sendMail(me, { mailbox: crew, mode: 'new', to: 'customer@example.com', subject: 'Photo', confirmed: true, html: '<div>See below</div>' + pictureTag(p) })).rejects.toThrow(/Blocked/)
     expect(world.gmail.sent).toEqual([])

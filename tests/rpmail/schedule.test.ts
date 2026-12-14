@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { world, addPerson, addBox, type Person } from './fakes'
+import { world, addCrewRule, addPerson, addBox, type Person } from './fakes'
 import { requireMe, mailboxFor, type Me } from '@/lib/rpmail/access'
 import { syncMailbox } from '@/lib/rpmail/sync'
 import { sendMail } from '@/lib/rpmail/mail-ops'
@@ -53,33 +53,35 @@ describe('scheduling a message', () => {
     expect(outgoing()).toHaveLength(1)
   })
 
-  it('runs every send check when it is scheduled: confirm, a sensible time, the addresses and the pricing rule', async () => {
+  it('runs every send check when it is scheduled: confirm, a sensible time, the addresses and the company rules', async () => {
+    addCrewRule(A, ['labor rate'])
     await expect(scheduleMail(me, later({ confirmed: false }))).rejects.toThrow(/Press Schedule, then confirm/)
     await expect(scheduleMail(me, later({ send_at: Date.now() - 1000 }))).rejects.toThrow(/at least a minute/)
     await expect(scheduleMail(me, later({ send_at: Date.now() + 400 * 24 * HOUR }))).rejects.toThrow(/six months/)
     await expect(scheduleMail(me, later({ send_at: 'soon' }))).rejects.toThrow(/Pick a day and time/)
     await expect(scheduleMail(me, later({ to: 'not an address' }))).rejects.toThrow(/does not look like an email address/)
-    await expect(scheduleMail(me, later({ to: 'econstruction.rp@gmail.com', body: 'The quote is $4,500' }))).rejects.toThrow(/Blocked: this mentions pricing/)
-    await expect(scheduleMail(me, later({ mailbox: crew, body: 'Invoice total $900' }))).rejects.toThrow(/Blocked/)
+    await expect(scheduleMail(me, later({ to: 'econstruction.rp@gmail.com', body: 'Our labor rate is $95' }))).rejects.toThrow(/Blocked by your company's rule/)
+    await expect(scheduleMail(me, later({ mailbox: crew, body: 'Labor rate $95' }))).rejects.toThrow(/Blocked/)
     expect(rows()).toEqual([])
     expect(world.gmail.sent).toEqual([])                                        // not even a draft was made
     expect(whenOf(Date.now() + 2 * 60_000)).toBeGreaterThan(Date.now())
   })
 
-  it('checks again when it goes: pricing put into the draft afterwards is caught, nothing goes out, and the person is told', async () => {
+  it('checks again when it goes: a blocked word put into the draft afterwards is caught, nothing goes out, and the person is told', async () => {
+    addCrewRule(A, ['labor rate'])
     await scheduleMail(me, later())
     const d = world.gmail.drafts.get('ann@gmail.com')![0]
     const m = world.gmail.get('ann@gmail.com', d.msg)!
-    m.to = 'econstruction.rp@gmail.com'; m.body = 'Your quote: $12,000'          // changed in Gmail before the time came
+    m.to = 'econstruction.rp@gmail.com'; m.body = 'Our labor rate: $95'          // changed in Gmail before the time came
     makeDue()
     expect(await sendDue()).toMatchObject({ sent: 0, failed: 1 })
     expect(outgoing()).toEqual([])
     expect(rows()[0]).toMatchObject({ status: 'failed' })
-    expect(String(rows()[0].error)).toMatch(/Blocked: this mentions pricing/)
+    expect(String(rows()[0].error)).toMatch(/Blocked by your company's rule/)
     const n = world.db.t('notifications')
     expect(n).toHaveLength(1)
     expect(n[0]).toMatchObject({ recipient_id: ann.id, type: 'rpmail_schedule_failed', title: 'A scheduled message was not sent' })
-    expect(String(n[0].message)).toMatch(/Blocked: this mentions pricing.* It is still in Drafts in \S/)
+    expect(String(n[0].message)).toMatch(/Blocked by your company's rule.* It is still in Drafts in \S/)
     expect(world.gmail.drafts.get('ann@gmail.com')).toHaveLength(1)            // the draft is kept
   })
 

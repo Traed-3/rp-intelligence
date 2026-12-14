@@ -1,6 +1,5 @@
 // RPMail: pure helpers for reading mail headers and sorting what a message is about. No server-only imports.
 
-export const PRICE_RE = /\$\s?\d|\b(quote[ds]?|invoice[ds]?|pricing|price[ds]?|markup|estimate)\b/i
 export const ADDR_RE = /^[^@\s<>,;]+@[^@\s<>,;]+\.[^@\s<>,;]+$/
 export const CTRL_RE = /[\x00-\x1f\x7f]/
 const WAIT_RE = /\?|please (advise|confirm|let|send|call)|let (me|us) know|can you|could you|waiting (on|for)|need(s|ed)? (you|this|an answer|a response)|asap|get back to/i

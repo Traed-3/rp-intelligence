@@ -387,3 +387,10 @@ export function addBox(company: string, address: string, kind: 'personal' | 'sha
   return id
 }
 export const signInAs = (p: Person | null) => { world.user = p?.id ?? null }
+/** A company's own blocked-content rule for the crew mailboxes (there is no built-in pricing block since 12/14/26). */
+export function addCrewRule(company: string, words: string[], name = 'Labor rates') {
+  const t = world.db.t('rpmail_company')
+  let row = t.find(r => r.company_id === company)
+  if (!row) { row = { company_id: company, data: { blocked: [] } }; t.push(row) }
+  ;(row.data as { blocked: unknown[] }).blocked.push({ id: randomUUID(), name, words, on: true, scope: 'crew' })
+}

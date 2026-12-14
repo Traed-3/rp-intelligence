@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { parseAddrs, findSite, findPo, isBulk, subjectKey, asksForSomething, senderConfirmed, AUTH_SERVERS } from '@/lib/rpmail/parse'
 import { headerMap } from '@/lib/rpmail/gmail'
-import { pricingGuard, cleanRecipients, buildRaw } from '@/lib/rpmail/mime'
+import * as mime from '@/lib/rpmail/mime'
+import { cleanRecipients, buildRaw } from '@/lib/rpmail/mime'
+import { contentGuard } from '@/lib/rpmail/company'
 import { sanitizeHtml, groupThreads } from '@/lib/rpmail/mail-ops'
 import { mayGrant } from '@/lib/rpmail/access'
 import { moveBoxTo } from '@/lib/rpmail/order'
@@ -72,13 +74,6 @@ describe('was it really from that sender? (Always show pictures, 12/4/26)', () =
 })
 
 describe('what may go out', () => {
-  const none = new Set(['econstruction.rp@gmail.com'])
-  it('pricing guard', () => {
-    expect(() => pricingGuard('me@gmail.com', ['econstruction.rp@gmail.com'], 'the quote is ready', none)).toThrow(/Blocked/)
-    expect(() => pricingGuard('econstruction.rp@gmail.com', ['x@y.com'], 'total $ 500', none)).toThrow(/Blocked/)
-    expect(() => pricingGuard('me@gmail.com', ['customer@y.com'], 'the quote is $500', none)).not.toThrow()
-    expect(() => pricingGuard('econstruction.rp@gmail.com', ['x@y.com'], 'crew on site at 7', none)).not.toThrow()
-  })
   it('recipients are checked', () => {
     expect(cleanRecipients('a@b.com; c@d.com', '', true)).toEqual({ to: ['a@b.com', 'c@d.com'], cc: [] })
     expect(() => cleanRecipients('', '', true)).toThrow()
@@ -162,15 +157,11 @@ describe('a person\'s own settings', () => {
   })
 })
 
-describe('pricing guard and vendors', () => {
+describe('no pricing block (Trae 12/14/26)', () => {
   const crew = new Set(['econstruction.rp@gmail.com'])
-  it('lets the ICON survey email go out from the Construction Department mailbox', () => {
-    expect(() => pricingGuard('econstruction.rp@gmail.com', ['techsupport@icontainment.com'], 'SU-8001 ICON Material Quote', crew)).not.toThrow()
-    expect(() => pricingGuard('econstruction.rp@gmail.com', ['techsupport@icontainment.com', 'orders@icontainment.com'], 'Quote - Order $459.00', crew)).not.toThrow()
-  })
-  it('still blocks pricing when anyone else is on it', () => {
-    expect(() => pricingGuard('econstruction.rp@gmail.com', ['techsupport@icontainment.com', 'someone@customer.com'], 'Material Quote', crew)).toThrow(/Blocked/)
-    expect(() => pricingGuard('econstruction.rp@gmail.com', ['someone@noticontainment.com'], 'Material Quote', crew)).toThrow(/Blocked/)
-    expect(() => pricingGuard('econstruction.rp@gmail.com', [], 'Material Quote', crew)).toThrow(/Blocked/)
+  it('a receipt with dollar amounts goes to and from the crew mailbox', () => {
+    expect('pricingGuard' in mime).toBe(false)
+    expect(() => contentGuard([], 'me@gmail.com', ['econstruction.rp@gmail.com'], 'Hash-26 roll off receipt, Invoice 6221, $730.00', crew)).not.toThrow()
+    expect(() => contentGuard([], 'econstruction.rp@gmail.com', ['someone@customer.com'], 'Material Quote $459.00', crew)).not.toThrow()
   })
 })

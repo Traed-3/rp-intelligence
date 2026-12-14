@@ -9,7 +9,7 @@
 import { meById, myMailboxes, noPricingAddresses, type Me } from '@/lib/rpmail/access'
 import { boxInfos, type BoxInfo } from '@/lib/rpmail/overview'
 import { contacts } from '@/lib/rpmail/compose-ops'
-import { cleanRecipients, pricingGuard } from '@/lib/rpmail/mime'
+import { cleanRecipients } from '@/lib/rpmail/mime'
 import { contentRules, contentGuard } from '@/lib/rpmail/company'
 import { getPrefs } from '@/lib/rpmail/prefs'
 import { UserError } from '@/lib/rpmail/gmail'
@@ -136,7 +136,6 @@ export const mailTools: ToolDef[] = [
         const strangers = unknownAddresses([...to, ...cc], ctx)
         if (strangers.length) return out({ ready: false, message: `Email was read while answering this, so a new message can only go to an address the person typed themselves or one find_email_address returned. Not allowed yet: ${strangers.join(', ')}. Ask the person to type the address.` })
         const crewReads = await noPricingAddresses(ctx.companyId), text = [subject, body].join('\n')
-        pricingGuard(box.address, [...to, ...cc], text, crewReads)
         contentGuard(await contentRules(ctx.companyId), box.address, [...to, ...cc], text, crewReads)
         // One message at a time under an answer: a re-write replaces the one before it.
         ctx.cards = ctx.cards.filter(c => c.kind !== 'email')

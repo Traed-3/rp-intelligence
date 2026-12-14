@@ -52,7 +52,7 @@ const PARTS: Part[] = [
     <>Pick <b>Tomorrow morning</b>, <b>Tomorrow afternoon</b> or <b>Monday morning</b>, or pick any day and time and press <b>Use this time</b>.</>,
     <>Check who it is going to and when, then press <b>Yes, schedule it</b>. It waits in your Drafts and goes out within about a minute of that time, even with RPMail closed.</>,
     <>To change your mind, open the mailbox and press <b>Scheduled</b>: <b>Send now</b>, <b>Edit</b> (opens the draft) or <b>Stop it</b> (it stays in Drafts).</>,
-  ], note: <>Just before it goes out, RPMail checks again that you can still send from that mailbox and that it carries no pricing to a crew mailbox. If anything stops it, it stays in Drafts and you get a notice, so it never goes out unchecked or twice.</> },
+  ], note: <>Just before it goes out, RPMail checks again that you can still send from that mailbox and that it breaks none of your company's blocked-content rules. If anything stops it, it stays in Drafts and you get a notice, so it never goes out unchecked or twice.</> },
   { id: 'drafts', title: 'Drafts', steps: [
     <>Press <b>Save to Gmail Drafts</b> to keep a message for later. It is in Gmail Drafts, so you can finish it in Gmail too.</>,
     <>To finish it in RPMail, open the mailbox and press <b>Drafts</b>, then the draft. Send it, or save it again.</>,
@@ -86,7 +86,6 @@ const PARTS: Part[] = [
   { id: 'trouble', title: 'When something is wrong', steps: [
     <>A yellow bar saying mail is not arriving: press <b>Sign in again</b> on that mailbox and sign in to Google.</>,
     <>&quot;Gmail is busy with this mailbox&quot;: wait a minute and try again.</>,
-    <>&quot;Blocked: this mentions pricing&quot;: send it from your own email, or take the pricing out (check the quoted mail and the file names too).</>,
     <>A shared mailbox you should have is missing, or you can read but not send: ask an owner. They set this in Settings, RPMail.</>,
   ] },
 ]

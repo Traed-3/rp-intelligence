@@ -997,15 +997,16 @@ is never changed from here). PER USER, NEVER PER ROLE.
   (Trae) still gets the page that links to their local RPMail.
 - Which mailboxes: `rpmail_access` rows only. Own mailbox = their login email if it is Gmail, else `rpmail_users.mail_address`
   (owner sets it); created on their visit (`ensurePersonalMailbox`). Shared mailboxes are ticked per person by an OWNER in
-  Settings -> RPMail. `rpmail_mailboxes.crew_reads` = the crew reads it: no pricing to/from it, and it is the only kind a
+  Settings -> RPMail. `rpmail_mailboxes.crew_reads` = the crew reads it, and it is the only kind a
   tech / mechanic / shop login may be given (`mayGrant`; re-checked on every read in `mailboxFor`).
 - Storage: `rpmail_messages` is only an index (from/to/subject/date/Gmail snippet/unread/site/PO/asks/deadline). Bodies and
   attachments are read live from Gmail on open and never stored. Google refresh tokens live in Supabase Vault, reached only
   through `rpmail_token_set/get/clear` (service_role). Every rpmail_* table: RLS on, no policies.
 - Code: lib/rpmail/{access,gmail,sync,mail-ops,overview,connect,mime,parse}.ts, one API route app/api/rpmail/[op]/route.ts
   (+ oauth/callback), components/rpmail/{rpmail-app,compose,rpmail-admin}.tsx, app/(app)/settings/rpmail.
-- Sending: only from the Send button after the confirm step (`confirmed: true`); pricing guard `pricingGuard` (PRICE_RE on
-  subject + body + quoted text + attachment names). Trash = Gmail Trash (30 days), never a permanent delete. Every move has Undo.
+- Sending: only from the Send button after the confirm step (`confirmed: true`). NO pricing guard: `pricingGuard` / PRICE_RE were
+  removed 12/14/26 (Trae: they blocked a roll-off receipt to econstruction; "the only thing I dont want them to see is full price
+  jobs with our labor rates"). Never add a pricing block, filter or warning back. Trash = Gmail Trash (30 days), never a permanent delete. Every move has Undo.
 - Google: Web OAuth client in Google Cloud project `rps-inbox`, scope gmail.modify, redirect
   `https://rpintelligence.app/api/rpmail/oauth/callback`; Vercel env `RPMAIL_GOOGLE_CLIENT_ID` / `RPMAIL_GOOGLE_CLIENT_SECRET`
   (optional `RPMAIL_APP_ORIGIN`). Without them the page shows "Sign in with Google is not switched on yet".
@@ -1031,7 +1032,7 @@ is never changed from here). PER USER, NEVER PER ROLE.
   (always true for an owner and for a person's own mailbox) and `sendMail` / `fileMessage` (Trash, Spam) check `maySend` / `mayDelete`.
   lib/rpmail/activity.ts `logActivity` writes the owner's activity log (`rpmail_activity`: subject lines and addresses only, NEVER message text;
   it must never throw). lib/rpmail/company.ts holds the company's own blocked-content rules (`rpmail_company.data.blocked`), checked by
-  `contentGuard` right after the built-in pricing guard, which stays hard-coded and cannot be switched off.
+  `contentGuard` (the only send-time content check; there is no built-in pricing guard since 12/14/26).
   A person's own settings are lib/rpmail/prefs.ts (`rpmail_prefs.data`, validated on read AND write; extras.ts re-exports getPrefs/setPrefs):
   sender name, default send mailbox, start page, density, time zone (`ZONES`), address groups, and `lists_off` (Trae, 11/24/26:
   "Mailboxes in my lists" on /rpmail/settings): mailboxes the person left out of THEIR OWN lists. `listMailboxes()` in prefs.ts
@@ -1248,7 +1249,7 @@ the shop. Trae, 11/24/26: "I want it to encompass the entire app."
     A website cannot print with no print window. "New hire packet" with no driver type = the assistant asks which of the two.
   - Email (tools/mail.ts): area `mail` = RPMail turned on for THAT PERSON (`AssistantWho.mail`, from rpmail_users.enabled).
     `find_email_address` (staff logins + the person's own RPMail address book) and `write_email`, which runs RPMail's own
-    checks early (`cleanRecipients`, `pricingGuard`, `contentGuard`), picks the From mailbox (`pickBox`: the one named, else
+    checks early (`cleanRecipients`, `contentGuard`), picks the From mailbox (`pickBox`: the one named, else
     prefs.default_from, else their own, else the first they can send from), adds a plain signature, and returns an `email`
     card. Send -> "Send now" posts to /api/rpmail/send with `confirmed: true` from the browser, so `sendMail` re-runs every
     check and writes the activity log. "Edit in RPMail" stores it as that mailbox's unsent new message (localStorage

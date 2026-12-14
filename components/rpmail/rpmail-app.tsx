@@ -1523,7 +1523,7 @@ function BoxView({ box, filter, setFilter, list, sel, msg, msgErr, peek, rowProp
       <div className="rp-card-head rp-accent" data-tone="info">
         <div className="min-w-0">
           <h2 className="rp-card-title truncate">{box.name}</h2>
-          <p className="text-xs text-muted-foreground truncate">{box.address} · {box.loading ? `loading mail: ${box.loading.total - box.loading.left} of ${box.loading.total}` : 'checked ' + ago(box.last_sync_at)}{box.crew_reads ? ' · the crew reads this mailbox: no pricing' : ''}{!box.can_send ? ' · you can read here, not send or delete' : !box.can_delete ? ' · you can read and send here, not delete' : ''}</p>
+          <p className="text-xs text-muted-foreground truncate">{box.address} · {box.loading ? `loading mail: ${box.loading.total - box.loading.left} of ${box.loading.total}` : 'checked ' + ago(box.last_sync_at)}{box.crew_reads ? ' · the crew reads this mailbox' : ''}{!box.can_send ? ' · you can read here, not send or delete' : !box.can_delete ? ' · you can read and send here, not delete' : ''}</p>
         </div>
         <div className="flex items-center gap-1.5">
           <button className={btn('ghost', 'xs')} onClick={() => openOrganize()} title="Labels, rules for new mail, and blocked senders"><Tags />Labels and rules</button>

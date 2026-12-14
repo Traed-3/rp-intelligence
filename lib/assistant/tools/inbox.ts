@@ -12,7 +12,7 @@ import { myMailboxes, maySend, noPricingAddresses, Forbidden, type Mailbox } fro
 import { boxInfos, forYou, doneSet } from '@/lib/rpmail/overview'
 import { listMessages, readMessage, draftPrep, getSignature, groupThreads, toItem, LIST_COLS, type Item, type Row } from '@/lib/rpmail/mail-ops'
 import { searchAll } from '@/lib/rpmail/search'
-import { cleanRecipients, pricingGuard } from '@/lib/rpmail/mime'
+import { cleanRecipients } from '@/lib/rpmail/mime'
 import { contentRules, contentGuard } from '@/lib/rpmail/company'
 import { getPrefs, listMailboxes } from '@/lib/rpmail/prefs'
 import { Busy, NotConnected, UserError } from '@/lib/rpmail/gmail'
@@ -198,9 +198,8 @@ export const inboxTools: ToolDef[] = [
       const [d, sig] = await Promise.all([draftPrep(me, { mailbox: box.id, id, ...(input.reply_all === true ? { all: '1' } : {}) }), getSignature(me, box.id)])
       const body = !sig.card && sig.text.trim() ? `${typed}\n\n${sig.text.trim()}` : typed
       const { to, cc } = cleanRecipients(d.to, d.cc, true)
-      // The same two rules a send gets, read over everything that will go out (the quoted original too).
+      // The company rules a send gets, read over everything that will go out (the quoted original too).
       const crewReads = await noPricingAddresses(ctx.companyId), text = [d.subject, body, d.quoted].join('\n')
-      pricingGuard(box.address, [...to, ...cc], text, crewReads)
       contentGuard(await contentRules(ctx.companyId), box.address, [...to, ...cc], text, crewReads)
       ctx.cards = ctx.cards.filter(c => c.kind !== 'email')
       // A reply only ever goes to the people on the message being answered (RPMail's own reply rules), never to an
