@@ -389,6 +389,10 @@ Own top-level modules shared by Construction and Service (department-tagged), NO
   Only subjects that start with an amount (`isReceiptSubject`); no photo needed (online orders, Uber). RECEIPT_INBOXES
   includes it, so receipt-expense-import turns them into expenses ("Emailed to RP Receipts by ..."); card audit picks
   them up by subject code. Backfilled from 2026-07-01 (same start as the emailed construction expenses).
+  receipts.rp takes mail from anyone, so `expenseSenderOk` files a shop/service receipt only from a company address
+  (`*.rp@gmail|icloud.com`, rpinvoicing) or an app login, AND only when Gmail's topmost Authentication-Results confirms
+  the From (senderConfirmed, lib/rpmail/parse.ts). A forward from a shared box credits the original sender only when that
+  person is on file (Submitter.known): the forwarded block's From line first, else the same subject within 7 days.
   UI: /inventory/receive/queue (tabs by status, inbox status strip, Sync now), /inventory/receive/queue/[id]
   (attachment preview via signed URL, editable lines with PartPicker re-match / "create as new part", mode
   "Put into stock" (receive rows + receipt cost) or "Cost update only", duplicate-reference warning, dismiss).
