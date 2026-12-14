@@ -26,8 +26,9 @@ const BILLING_INBOXES_REAL: ReadonlyArray<InboxMeta> = [
   { key: 'econstruction',        email: 'econstruction.rp@gmail.com',    purpose: 'Construction dispatch — packing slips, vendor quotes, invoice workups', envKey: 'GMAIL_TOKEN_ECONSTRUCTION' },
   // Receipts are read from receipts.rp ("RP Receipts"): const.receipt.rp forwards every email to it, and the office's own
   // replies are there too (Trae, 12/14/26: "receipts.rp can take the place of const.rec"). The key stays
-  // 'constructionreceipts' because every filed receipt and expense is keyed on it. It reads through RPMail's sign-in for
-  // receipts.rp (Settings → RPMail), so there is no token of its own to keep alive.
+  // 'constructionreceipts' because every filed receipt and expense is keyed on it, and the sync only takes mail
+  // addressed to const.receipt.rp (receipts.rp also gets shop and service receipts). It reads through RPMail's sign-in
+  // for receipts.rp (Settings → RPMail), so there is no token of its own to keep alive.
   { key: 'constructionreceipts', email: 'receipts.rp@gmail.com',          purpose: 'Receipts — cost updates and Expenses & Receipts (const.receipt.rp forwards here)', envKey: 'GMAIL_TOKEN_RECEIPTS_RP', rpmail: true },
   { key: 'rpinvoicing',          email: 'rpinvoicing@gmail.com',          purpose: 'Service invoicing — tech completions, ticket workups, and (via a Gmail auto-forward rule on const.inv.rp) every foreman field ticket', envKey: 'GMAIL_TOKEN_RPINVOICING' },
   { key: 'maintenance',          email: 'maintenance.rps@gmail.com',      purpose: 'Fleet maintenance — shop receipts',                                    envKey: 'GMAIL_TOKEN_MAINTENANCE' },

@@ -374,7 +374,9 @@ Own top-level modules shared by Construction and Service (department-tagged), NO
   part number, prefix-stripped, then contains). Route GET /api/billing/inbox-sync?secret&pass=sync|extract|both
   (CRON_SECRET); GitHub Actions gmail-sync.yml job `billing-inbox-sync` every 15 min. Never archives/marks read.
   **Receipts inbox = receipts.rp@gmail.com since 12/14/26** (Trae: "receipts.rp can take the place of const.rec -
-  everything from const.rec is forwarded to receipts.rp"). Key stays `constructionreceipts`; it has `rpmail: true`, so it
+  everything from const.rec is forwarded to receipts.rp"). receipts.rp is the company-wide receipts box (it also gets
+  maintenancereceipts.rp shop receipts and service techs' receipts), so the sync only takes mail To/Cc const.receipt.rp -
+  the same feed as before. Key stays `constructionreceipts`; it has `rpmail: true`, so it
   reads through RPMail's sign-in for receipts.rp (Settings → RPMail), not GMAIL_TOKEN_CONSTRUCTIONRECEIPTS (that token is
   const.receipt.rp's and is no longer used). Migration billing_inbox_receipts_rp.sql (APPLIED 12/14/26): `rfc_message_id`
   (Message-ID without <>; the sync skips an email already filed under the same Message-ID from any mailbox, so the

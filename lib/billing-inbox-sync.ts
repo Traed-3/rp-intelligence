@@ -33,14 +33,16 @@ const FALLBACK_MODEL = 'claude-sonnet-4-6'
 const MAX_ATTACHMENT_BYTES = 12 * 1024 * 1024
 const MAX_ATTACHMENTS = 6
 
-// Gmail search per inbox. constructionreceipts is a receipts-only mailbox, so no keyword gate there.
+// Gmail search per inbox. constructionreceipts is a receipts-only mailbox, so no keyword gate there. It is read from
+// receipts.rp, which also gets the shop's receipts (maintenancereceipts.rp) and service techs' receipts, so only mail
+// addressed to const.receipt.rp is taken: the same receipts as before the move (all 376 in Sep-Dec 2026 were To/Cc it).
 const PAPERWORK = '(invoice OR "packing slip" OR "packing list" OR "pack slip" OR "pick ticket" OR receipt OR quote OR quotation OR proposal OR estimate OR "order confirmation" OR "order acknowledgment" OR shipment OR shipped OR "bill of lading")'
 // Tech completion forwards ("Fwd: 7-Eleven … Work Order WOT…", "WAWA Work Order … is Dispatched") carry jobsite
 // photos, not paperwork — Service Dispatch already handles them, so they are excluded here.
 const NOT_DISPATCH = '-subject:"Work Order" -subject:Dispatched -subject:WOT'
 const INBOX_QUERY: Record<BillingInbox, string> = {
   econstruction:        `has:attachment -in:spam -in:trash ${PAPERWORK} ${NOT_DISPATCH}`,
-  constructionreceipts: 'has:attachment -in:spam -in:trash',
+  constructionreceipts: 'has:attachment -in:spam -in:trash {to:const.receipt.rp@gmail.com cc:const.receipt.rp@gmail.com}',
   rpinvoicing:          `has:attachment -in:spam -in:trash ${PAPERWORK} ${NOT_DISPATCH} (filename:pdf OR filename:xlsx OR filename:xls OR filename:csv)`,
   maintenance:          `has:attachment -in:spam -in:trash (invoice OR receipt OR "packing slip" OR "packing list") ${NOT_DISPATCH}`,
 }
