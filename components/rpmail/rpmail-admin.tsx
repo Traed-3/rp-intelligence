@@ -19,6 +19,7 @@ const LEVELS: [Level, string][] = [['read', 'Read only'], ['send', 'Read and sen
 const SUGGESTED_REAL = [
   { address: 'econstruction.rp@gmail.com', name: 'Construction Dept', crew_reads: true, send_name: 'Rappahannock Construction Dept' },
   { address: 'const.inv.rp@gmail.com', name: 'Construction Invoices', crew_reads: false, send_name: 'Construction Invoices' },
+  { address: 'receipts.rp@gmail.com', name: 'RP Receipts', crew_reads: false, send_name: 'RP Receipts' },
   { address: 'const.receipt.rp@gmail.com', name: 'Construction Receipts', crew_reads: false, send_name: 'Construction Receipts' },
   { address: 'const.log.rp@gmail.com', name: 'Construction Truck Log', crew_reads: true, send_name: 'Construction Log' },
 ]
