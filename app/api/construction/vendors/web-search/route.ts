@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import Anthropic from '@anthropic-ai/sdk'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { canReadConstruction, canUseConcreteLookup } from '@/lib/construction'
+import { vendorAccessFor } from '@/lib/vendor-access'
 import { CREDIT_USER_MESSAGE, clearOutOfCredit, isOutOfCredit, noteOutOfCredit } from '@/lib/anthropic-credit'
 import { IS_DEMO } from '@/lib/demo'
 import { geocodeVendor, milesBetween, resolvePlace } from '@/lib/vendor-lookup'
@@ -27,12 +27,9 @@ export async function POST(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Not signed in.' }, { status: 401 })
   const admin = createAdminClient()
-  const { data: profile } = await admin.from('profiles').select('id, company_id, role').eq('id', user.id).single()
-  if (!profile || !canUseConcreteLookup(profile)) return NextResponse.json({ error: 'Not allowed.' }, { status: 403 })
-  if (canReadConstruction(profile)) {
-    const { data: block } = await admin.from('profile_module_blocks').select('module').eq('profile_id', user.id).eq('module', 'construction').maybeSingle()
-    if (block) return NextResponse.json({ error: 'Not allowed.' }, { status: 403 })
-  }
+  const access = await vendorAccessFor(admin, user.id)
+  if (!access) return NextResponse.json({ error: 'Not allowed.' }, { status: 403 })
+  const profile = access.profile
 
   const body = await request.json().catch(() => ({})) as { q?: unknown; type?: unknown }
   const q = (typeof body.q === 'string' ? body.q : '').trim().slice(0, 120)

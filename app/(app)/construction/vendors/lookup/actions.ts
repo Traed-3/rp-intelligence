@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { canWriteConstruction } from '@/lib/construction'
+import { vendorAccessFor } from '@/lib/vendor-access'
 import { geocodeVendor } from '@/lib/vendor-lookup'
 import { parseAreaType } from '@/lib/vendor-area'
 import { categoryOf, cleanWebVendors, findOnFile, webVendorNote, type WebVendor } from '@/lib/vendor-web-search'
@@ -20,8 +20,9 @@ export async function saveWebVendor(rawType: string, raw: WebVendor, placeLabel:
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { ok: false, error: 'Not signed in.' }
   const admin = createAdminClient()
-  const { data: profile } = await admin.from('profiles').select('id, company_id, role').eq('id', user.id).single()
-  if (!profile || !canWriteConstruction(profile)) return { ok: false, error: 'You do not have permission to add vendors.' }
+  const access = await vendorAccessFor(admin, user.id)
+  if (!access?.canWrite) return { ok: false, error: 'You do not have permission to add vendors.' }
+  const profile = access.profile
 
   const type = parseAreaType(rawType)
   const v = cleanWebVendors({ vendors: [raw] }, type).vendors[0]

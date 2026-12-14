@@ -6,6 +6,7 @@ import {
 import { nothingNear } from '@/lib/vendor-area'
 import { costOf } from '@/lib/ai-usage'
 import { roleMayVisit } from '@/lib/role-access'
+import { vendorAccessFor } from '@/lib/vendor-access'
 
 const raw = (over: Record<string, unknown> = {}) => ({
   name: 'Chaney Enterprises', subtype: 'Ready mix', address: '1000 Tyler Ave', city: 'Radford', state: 'Virginia', zip: '24141-1234',
@@ -127,5 +128,36 @@ describe('cost and access', () => {
     expect(roleMayVisit('construction_tech', '/api/construction/vendors/web-search')).toBe(true)
     expect(roleMayVisit('service_tech', '/api/construction/vendors/web-search')).toBe(false)
     expect(roleMayVisit('construction_tech', '/api/construction/vendors/other')).toBe(false)
+  })
+})
+
+describe('who may search and save (vendorAccessFor)', () => {
+  // A stand-in for the admin client: profiles by id, and the Construction module blocks.
+  const fakeAdmin = (role: string | null, blocked = false) => {
+    const chain = (table: string) => {
+      const q = {
+        select: () => q,
+        eq: () => q,
+        single: async () => ({ data: table === 'profiles' && role ? { id: 'u1', company_id: 'c1', role } : null }),
+        maybeSingle: async () => ({ data: table === 'profile_module_blocks' && blocked ? { module: 'construction' } : null }),
+      }
+      return q
+    }
+    return { from: chain } as unknown as Parameters<typeof vendorAccessFor>[0]
+  }
+
+  it('lets the office save and the techs only search', async () => {
+    expect(await vendorAccessFor(fakeAdmin('construction_manager'), 'u1')).toMatchObject({ fullAccess: true, canWrite: true })
+    expect(await vendorAccessFor(fakeAdmin('viewer'), 'u1')).toMatchObject({ fullAccess: true, canWrite: false })
+    expect(await vendorAccessFor(fakeAdmin('construction_tech'), 'u1')).toMatchObject({ fullAccess: false, canWrite: false })
+  })
+  it('refuses a person whose Construction module is blocked, even a write role', async () => {
+    expect(await vendorAccessFor(fakeAdmin('construction_manager', true), 'u1')).toBeNull()
+    expect(await vendorAccessFor(fakeAdmin('owner', true), 'u1')).toBeNull()
+  })
+  it('refuses other roles and a missing profile', async () => {
+    expect(await vendorAccessFor(fakeAdmin('service_tech'), 'u1')).toBeNull()
+    expect(await vendorAccessFor(fakeAdmin('mechanic'), 'u1')).toBeNull()
+    expect(await vendorAccessFor(fakeAdmin(null), 'u1')).toBeNull()
   })
 })
