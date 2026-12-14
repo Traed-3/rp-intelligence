@@ -54,7 +54,7 @@ let LOGO: Buffer | null = null
 function logo(): Buffer | null {
   if (IS_DEMO) return null  // demo prints a plain fictional letterhead
   if (LOGO) return LOGO
-  for (const p of [join(process.cwd(), 'public', 'rps-letterhead-logo.png'), join(process.cwd(), '..', 'public', 'rps-letterhead-logo.png')]) {
+  for (const p of [join(process.cwd(), 'public', 'rp-logo-llc-flat.png'), join(process.cwd(), '..', 'public', 'rp-logo-llc-flat.png')]) {
     try { LOGO = readFileSync(p); return LOGO } catch { /* try next */ }
   }
   return null
@@ -97,7 +97,7 @@ function Letterhead({ doc, title }: { doc: BillingDoc; title: string }) {
   return (
     <View style={[s.row, { justifyContent: 'space-between', alignItems: 'flex-start' }]}>
       <View style={{ width: 300 }}>
-        {img ? <Image src={{ data: img, format: 'png' }} style={{ width: 235, height: 75 }} /> : <Text style={[s.bold, { fontSize: 16 }]}>{IS_DEMO ? 'SUMMIT PETROLEUM SERVICES (DEMO)' : 'RAPPAHANNOCK PETROLEUM SERVICES'}</Text>}
+        {img ? <Image src={{ data: img, format: 'png' }} style={{ width: 235, height: 75 }} /> : <Text style={[s.bold, { fontSize: 16 }]}>{IS_DEMO ? 'SUMMIT PETROLEUM SERVICES (DEMO)' : 'RAPPAHANNOCK PETROLEUM LLC'}</Text>}
         <View style={[s.addrBox, { width: 235 }]}>
           <Text style={[s.bold, { fontSize: 7.5 }]}>{IS_DEMO ? '100 DEMO WAY, MAPLE HILL, VA 22000' : '225 RITTER RD, WINCHESTER, VA 22602'}</Text>
           <Text style={[s.bold, { fontSize: 7.5 }]}>{IS_DEMO ? '(555) 010-1000   SAMPLE DOCUMENT' : '(540) 869-5033   FAX (540) 869-5406'}</Text>
@@ -320,7 +320,7 @@ export async function renderBillingPdf(doc: BillingDoc, items: Rev19LineInput[],
   const basicRows = faceRows('basic', lines, totals.basic, doc.inputs, detail)
   const addRows = faceRows('additional', lines, totals.additional, doc.inputs, detail)
   const pdf = (
-    <Document title={`${title} ${doc.number}`} author={IS_DEMO ? "Summit Petroleum Services (Demo)" : "Rappahannock Petroleum Services"}>
+    <Document title={`${title} ${doc.number}`} author={IS_DEMO ? "Summit Petroleum Services (Demo)" : "Rappahannock Petroleum LLC"}>
       {view !== 'breakdown' && (
         <Page size="LETTER" style={s.page}>
           <ContinuationHeader doc={doc} title={title} />
@@ -344,7 +344,7 @@ export async function renderBillingPdf(doc: BillingDoc, items: Rev19LineInput[],
         <Page size="LETTER" orientation="landscape" style={[s.page, { paddingHorizontal: 30 }]}>
           <ContinuationHeader doc={doc} title={`Material and Labor Breakdown — ${title}`} />
           <View style={[s.row, { justifyContent: 'space-between', alignItems: 'flex-end' }]}>
-            {logo() ? <Image src={{ data: logo()!, format: 'png' }} style={{ width: 170, height: 54 }} /> : <Text style={s.bold}>{IS_DEMO ? 'SUMMIT PETROLEUM SERVICES (DEMO)' : 'RAPPAHANNOCK PETROLEUM SERVICES'}</Text>}
+            {logo() ? <Image src={{ data: logo()!, format: 'png' }} style={{ width: 170, height: 54 }} /> : <Text style={s.bold}>{IS_DEMO ? 'SUMMIT PETROLEUM SERVICES (DEMO)' : 'RAPPAHANNOCK PETROLEUM LLC'}</Text>}
             <View style={{ alignItems: 'flex-end' }}>
               <Text style={[s.bold, { fontSize: 14 }]}>MATERIAL AND LABOR BREAKDOWN — {doc.number}</Text>
               <Text style={[s.tiny, { color: MUTED }]}>{doc.customerName ?? ''}{doc.storeLabel ? ` · ${doc.storeLabel}` : ''}{doc.siteNumber && doc.siteNumber !== doc.storeLabel ? ` · ${doc.siteNumber}` : ''} · {doc.date ?? ''}{doc.csrNumber ? ` · CSR ${doc.csrNumber}` : ''}</Text>
@@ -368,7 +368,7 @@ function ContinuationHeader({ doc, title }: { doc: BillingDoc; title: string }) 
   return (
     <View fixed render={({ pageNumber }) => pageNumber > 1 ? (
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', borderBottomWidth: 0.6, borderColor: BLACK, paddingBottom: 3, marginBottom: 8 }}>
-        <Text style={[s.bold, { fontSize: 8 }]}>RAPPAHANNOCK PETROLEUM SERVICES</Text>
+        <Text style={[s.bold, { fontSize: 8 }]}>RAPPAHANNOCK PETROLEUM LLC</Text>
         <Text style={{ fontSize: 7.5 }}>{title} {doc.number}{who ? ` · ${who}` : ''}{doc.date ? ` · ${doc.date}` : ''}</Text>
         <Text style={{ fontSize: 7.5, color: MUTED }} render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`} />
       </View>

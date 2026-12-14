@@ -440,7 +440,7 @@ Own top-level modules shared by Construction and Service (department-tagged), NO
 - Trae does not want this module called "Billing" (nav now says Quotes & Invoices); the target shape is
   Quotes -> Projects (Construction jobs) -> Invoicing, plus daily Service invoicing from tickets.
   Catalog gained sku REV19_RATE_CARD rows (lodging, per diem, mobilization, disposables, permits).
-  PDFs carry the company letterhead (public/rps-letterhead-logo.png, from Proton Drive Documents/Logos) and mirror
+  PDFs carry the company letterhead (public/rp-logo-llc-flat.png, the flat black + silver "RAPPAHANNOCK PETROLEUM LLC" logo; switched from the old "Petroleum Services" logo 12/14/26) and mirror
   the RP QUOTE TEMPLATE sheet (peach headers, gray bands, black grid, boxed title, signature line). Quotes print
   one row per category, invoices every line (?detail=0|1). Legacy imported invoices print as stored (`fixed`).
   SIGNER IS PER DOCUMENT: builder "Signed by" picks any active profile (profiles.job_title prints under the
