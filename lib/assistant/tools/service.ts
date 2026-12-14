@@ -76,12 +76,12 @@ export const serviceTools: ToolDef[] = [
   },
   {
     name: 'service_tickets_sent_in', area: 'service',
-    description: 'Tickets the techs emailed in (the "All tickets" log): by site number, tech name, or date range (the day the ticket was emailed in; default the last 7 days). Shows the work date, tech, on-site hours, whether it was complete or needs a return trip, and the parts written on the back.',
+    description: 'Tickets the techs emailed in (the "All tickets" log): by site number, tech name (matches the tech, the helper or whoever emailed it in), or date range (the day the ticket was emailed in; default the last 7 days). Shows the work date, tech, on-site hours, whether it was complete or needs a return trip, and the parts written on the back.',
     input_schema: { type: 'object', properties: { site_number: { type: 'string' }, technician: { type: 'string' }, from: { type: 'string', description: 'YYYY-MM-DD' }, to: { type: 'string', description: 'YYYY-MM-DD' }, limit: { type: 'number' } } },
     async run(input, ctx) {
       const iso = (v: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? String(v) : null)
       let q = ctx.admin.from('svc_work_order_documents')
-        .select('id, ticket_site, ticket_wo_number, work_date, technician, helper, truck, onsite_hours, crew_size, completion, rtn_needed, parts, received_at, extract_status, svc_work_orders(portal_wo_number, status)')
+        .select('id, ticket_site, ticket_wo_number, work_date, technician, helper, sender, truck, onsite_hours, crew_size, completion, rtn_needed, parts, received_at, extract_status, svc_work_orders(portal_wo_number, status)')
         .eq('company_id', ctx.companyId).is('duplicate_of', null)
       const forms = siteVariants(input.site_number)
       if (forms.length) {
@@ -92,7 +92,8 @@ export const serviceTools: ToolDef[] = [
         q = q.or(ids.length ? `ticket_site.in.(${siteList}),work_order_id.in.(${ids.join(',')})` : `ticket_site.in.(${siteList})`)
       }
       const tech = term(input.technician, 30)
-      if (tech) q = q.or(`technician.ilike.%${tech}%,helper.ilike.%${tech}%`)
+      // Also who emailed it in: when the initials on a ticket are misread, the name is wrong but the sender is not.
+      if (tech) q = q.or(`technician.ilike.%${tech}%,helper.ilike.%${tech}%,sender.ilike.%${tech}%,sender_email.ilike.%${tech}%`)
       const from = iso(input.from), to = iso(input.to)
       // Many tickets have no work date read off them yet, so the range goes by the day the email came in.
       if (from) q = q.gte('received_at', `${from}T00:00:00-05:00`)
@@ -101,7 +102,7 @@ export const serviceTools: ToolDef[] = [
       const { data } = await q.order('received_at', { ascending: false }).limit(num(input.limit, 15, 1, 40))
       return out((data ?? []).map((d: any) => ({
         site: d.ticket_site, wo: d.ticket_wo_number || d.svc_work_orders?.portal_wo_number || null, call_status: d.svc_work_orders?.status ?? null,
-        work_date: d.work_date, emailed: d.received_at?.slice(0, 10) ?? null, read: d.extract_status === "done" ? undefined : "not read yet", tech: d.technician, helper: d.helper, truck: d.truck, onsite_hours: d.onsite_hours, crew: d.crew_size,
+        work_date: d.work_date, emailed: d.received_at?.slice(0, 10) ?? null, read: d.extract_status === "done" ? undefined : "not read yet", tech: d.technician, helper: d.helper, sent_in_by: d.sender || null, truck: d.truck, onsite_hours: d.onsite_hours, crew: d.crew_size,
         completion: d.completion, rtn_needed: d.rtn_needed || null,
         parts: Array.isArray(d.parts) ? d.parts.slice(0, 12).map((p: any) => [p.qty, p.description, p.part_number].filter(Boolean).join(' ')) : [],
         link: `/service/tickets/inbox/${d.id}`,
