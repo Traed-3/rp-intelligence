@@ -43,8 +43,19 @@ const NOT_DISPATCH = '-subject:"Work Order" -subject:Dispatched -subject:WOT'
 const INBOX_QUERY: Record<BillingInbox, string> = {
   econstruction:        `has:attachment -in:spam -in:trash ${PAPERWORK} ${NOT_DISPATCH}`,
   constructionreceipts: 'has:attachment -in:spam -in:trash {to:const.receipt.rp@gmail.com cc:const.receipt.rp@gmail.com}',
+  // The rest of receipts.rp (shop + service). No has:attachment: an online order or an Uber is a charge with no photo.
+  // Mail it sent itself is the office replying, not a charge.
+  rpreceipts:           '-in:spam -in:trash -in:sent -to:const.receipt.rp@gmail.com -cc:const.receipt.rp@gmail.com',
   rpinvoicing:          `has:attachment -in:spam -in:trash ${PAPERWORK} ${NOT_DISPATCH} (filename:pdf OR filename:xlsx OR filename:xls OR filename:csv)`,
   maintenance:          `has:attachment -in:spam -in:trash (invoice OR receipt OR "packing slip" OR "packing list") ${NOT_DISPATCH}`,
+}
+
+/** Shop and service receipts: filed for Expenses & Receipts only, never the Receive queue, never read by Claude. */
+export const EXPENSE_ONLY_INBOXES: readonly BillingInbox[] = ['rpreceipts']
+
+/** "182.49 TEC L12 front end alignment", "-109.54 ADV CREDIT", "Fwd: 21.95 TEC Uber" — a receipt by its subject line. */
+export function isReceiptSubject(subject: string): boolean {
+  return /^\s*(?:(?:re|fwd?|fw)\s*:\s*)*-?\s*\$?\s*\d[\d,]*(?:\.\d{1,2})?(?![\d/])/i.test(subject)
 }
 
 /** A tech forwarding a portal dispatch back with photos — never paperwork for the receive queue. */
@@ -133,7 +144,7 @@ export function classifyKind(inbox: BillingInbox, subject: string, senderEmail: 
   const bodyLow = body.slice(0, 600).toLowerCase()
   const ours = RPS_SENDER.test(senderEmail)
   if (/packing|pack slip|pick ticket|shipment|shipped|bill of lading|tracking/.test(hay)) return 'packing_slip'
-  if (/receipt/.test(hay) || inbox === 'constructionreceipts') return 'receipt'
+  if (/receipt/.test(hay) || inbox === 'constructionreceipts' || inbox === 'rpreceipts') return 'receipt'
   if (/quote|quotation|proposal|estimate/.test(hay)) return 'vendor_quote'
   if (/invoice|statement|bill/.test(hay) || /invoice/.test(bodyLow)) return ours ? 'customer_invoice' : 'vendor_invoice'
   if (/order confirmation|acknowledg/.test(hay)) return 'packing_slip'
@@ -196,7 +207,10 @@ export async function syncInbox(inbox: BillingInbox, opts: { maxResults?: number
       if (isDispatchTraffic(subject, from.email)) { result.skipped++; continue }
       const body = extractText(msg)
       const atts = listAttachments(msg).filter(a => KEEP_MIME.test(a.mimeType) || KEEP_EXT.test(a.filename)).filter(a => a.size <= MAX_ATTACHMENT_BYTES).slice(0, MAX_ATTACHMENTS)
-      if (!atts.length) { result.skipped++; continue }   // signature images only — not paperwork
+      const expenseOnly = EXPENSE_ONLY_INBOXES.includes(inbox)
+      // Shop and service: only receipts (a leading amount in the subject), with or without a photo.
+      if (expenseOnly && !isReceiptSubject(subject)) { result.skipped++; continue }
+      if (!atts.length && !expenseOnly) { result.skipped++; continue }   // signature images only — not paperwork
 
       const stored: { name: string; mime: string; path: string; size: number }[] = []
       for (const a of atts) {
@@ -211,16 +225,17 @@ export async function syncInbox(inbox: BillingInbox, opts: { maxResults?: number
       const extractable = stored.some(s => /pdf|^image\/(jpeg|jpg|png|gif|webp)$|text\/(csv|plain)/i.test(s.mime) || /\.(pdf|jpe?g|png|gif|webp|csv|txt)$/i.test(s.name))
       // Our own paperwork (a tech's startup report, an invoice we sent) is filed under "Our paperwork", not To-do,
       // and Claude is not asked to read it — only vendor documents get line extraction.
-      const internal = kind === 'customer_invoice' || (kind === 'other' && RPS_SENDER.test(from.email))
+      const internal = !expenseOnly && (kind === 'customer_invoice' || (kind === 'other' && RPS_SENDER.test(from.email)))
 
       const { error } = await admin.from('billing_inbox_documents').insert({
         company_id, inbox, gmail_message_id: id, gmail_thread_id: msg.threadId, rfc_message_id: rfcId, source_mailbox: mailbox,
         sender: from.name || from.email, sender_email: from.email, subject, received_at: receivedAt.toISOString(),
         body_preview: body.slice(0, 1200), kind, vendor: guessVendor(from.name, from.email), reference: findReference(subject, body),
         attachments: stored, primary_path: primary?.path ?? null,
-        extract_status: internal ? 'skipped' : extractable ? 'pending' : 'skipped',
-        extract_error: internal ? 'Internal paperwork (sent from an RPS address) — filed, not read.' : extractable ? null : 'Attachment type not readable automatically (spreadsheet/HEIC) — enter the lines by hand.',
-        status: internal ? 'linked' : 'new',
+        extract_status: expenseOnly || internal ? 'skipped' : extractable ? 'pending' : 'skipped',
+        extract_error: expenseOnly ? 'Shop / service receipt — filed for Expenses & Receipts, not read.'
+          : internal ? 'Internal paperwork (sent from an RPS address) — filed, not read.' : extractable ? null : 'Attachment type not readable automatically (spreadsheet/HEIC) — enter the lines by hand.',
+        status: expenseOnly ? 'expense' : internal ? 'linked' : 'new',
       })
       if (error) throw new Error(error.message)
       result.new++

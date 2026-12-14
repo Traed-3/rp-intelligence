@@ -24,7 +24,9 @@ import { INBOX_BUCKET } from '@/lib/billing-inbox-sync'
 import { resolveSubmitter, type Submitter } from '@/lib/receipt-submitter'
 
 
-export const RECEIPT_INBOXES = ['constructionreceipts'] as const
+export const RECEIPT_INBOXES = ['constructionreceipts', 'rpreceipts'] as const
+/** The mailbox name a receipt was emailed to, for the expense's notes. */
+const INBOX_NAME: Record<string, string> = { constructionreceipts: 'Construction Receipts', rpreceipts: 'RP Receipts' }
 
 export type ReceiptDoc = {
   id: string
@@ -70,7 +72,7 @@ const SU = /\bSU[\s-]?(\d{3,6}[A-Z]?)\b/i
 const BRANDED = /\b(?:global|bp|sheetz|wawa|cpg|7-?eleven|store|site|job)[\s#:-]*(\d{4,6})\b/i
 const FIVE = /(?<![\w./-])(\d{5})(?![\w/])/g
 
-const SHARED_BOX = /^(receipts\.rp|const\.receipt\.rp|constructionreceipts)@gmail\.com$/i
+const SHARED_BOX = /^(receipts\.rp|const\.receipt\.rp|constructionreceipts|maintenancereceipts?\.rp)@gmail\.com$/i
 
 const html = (s: string | null | undefined) => (s ?? '').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').trim()
 
@@ -293,7 +295,8 @@ export async function importReceiptExpenses(opts: { since?: string; until?: stri
         notes: [
           amount < 0 ? 'RETURN / CREDIT (negative amount in the email subject).' : null,
           !unit && !p.store && !bucket ? 'NEEDS A TRUCK, SITE OR JOB # — none in the email subject.' : null,
-          `Emailed to Construction Receipts by ${who.name ?? senderName ?? senderEmail}${who.email ? ` <${who.email}>` : ''} on ${ymd(d.received_at)}.`,
+          `Emailed to ${INBOX_NAME[d.inbox] ?? 'Construction Receipts'} by ${who.name ?? senderName ?? senderEmail}${who.email ? ` <${who.email}>` : ''} on ${ymd(d.received_at)}.`,
+          !d.attachments?.length ? 'No receipt photo was attached to the email; the amount is from the subject line.' : null,
           `Subject: ${html(d.subject)}`,
           receiptTotal != null && Math.abs(receiptTotal - amount) > 0.01 ? `Receipt total reads $${receiptTotal.toFixed(2)}.` : null,
           p.code && !pm ? `Code ${p.code} is not in Settings → Payment methods.` : null,
