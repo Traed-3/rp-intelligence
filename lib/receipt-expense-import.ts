@@ -20,7 +20,7 @@
  * Skipped: $0 packing slips, emails with no amount anywhere, and "Re:" replies to a receipt already on file.
  */
 import { createAdminClient } from '@/lib/supabase/admin'
-import { INBOX_BUCKET } from '@/lib/billing-inbox-sync'
+import { EXPENSE_ONLY_INBOXES, INBOX_BUCKET } from '@/lib/billing-inbox-sync'
 import { resolveSubmitter, type Submitter } from '@/lib/receipt-submitter'
 
 
@@ -75,6 +75,9 @@ const FIVE = /(?<![\w./-])(\d{5})(?![\w/])/g
 
 const SHARED_BOX = /^(receipts\.rp|const\.receipt\.rp|constructionreceipts|maintenancereceipts?\.rp)@gmail\.com$/i
 const WEEK_MS = 7 * 86_400_000
+/** Inboxes whose sender Gmail confirmed before the email was filed (expenseSenderOk in lib/billing-inbox-sync.ts). Only
+ *  there is a forwarded block's From line trusted: it is body text, so it counts only when the forwarder is proven. */
+const SENDER_VERIFIED_INBOXES: ReadonlySet<string> = new Set(EXPENSE_ONLY_INBOXES)
 
 /** "---------- Forwarded message --------- From: Austin Renner <arenner.rp@gmail.com>" → the original sender. */
 export function forwardedSender(body: string | null | undefined): { name: string | null; email: string } | null {
@@ -240,8 +243,8 @@ export async function importReceiptExpenses(opts: { since?: string; until?: stri
       if (amount == null || amount === 0) { skip('no amount'); continue }
 
       // Who sent it. A forward from a shared receipts box credits whoever sent the original, but only someone on file
-      // (an app login, HR record or contact): first the sender named in the forwarded block, else the same receipt sent
-      // straight in by that person within a week. Anyone else and it stays with the box.
+      // (an app login, HR record or contact): first the sender named in the forwarded block (verified inboxes only),
+      // else the same receipt sent straight in by that person within a week. Anyone else and it stays with the box.
       const lookup = async (email: string | null, name: string | null) => {
         const k = `${d.company_id}|${(email ?? '').toLowerCase()}`
         let w = submitters.get(k)
@@ -250,7 +253,7 @@ export async function importReceiptExpenses(opts: { since?: string; until?: stri
       }
       let who = await lookup(d.sender_email, d.sender)
       if (SHARED_BOX.test(d.sender_email ?? '')) {
-        const fwd = forwardedSender(d.body_preview)
+        const fwd = SENDER_VERIFIED_INBOXES.has(d.inbox) ? forwardedSender(d.body_preview) : null
         const fwdWho = fwd && !SHARED_BOX.test(fwd.email) ? await lookup(fwd.email, fwd.name) : null
         if (fwdWho?.known) who = fwdWho
         else {
