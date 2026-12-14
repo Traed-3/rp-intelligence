@@ -1,7 +1,8 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { canReadConstruction, canWriteConstruction, canUseConcreteLookup, canSeeProjectPurchases, type ConProfile } from '@/lib/construction'
+import { canReadConstruction, canWriteConstruction, canSeeProjectPurchases, type ConProfile } from '@/lib/construction'
+import { vendorAccessFor } from '@/lib/vendor-access'
 import { canUseFieldSurveys, canEditFieldSurveys, isSurveyOnly, surveyOwnOnly } from '@/lib/field-surveys'
 
 /**
@@ -55,16 +56,10 @@ export async function requireVendorAccess(): Promise<ConProfile & { fullAccess: 
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
-  const admin = createAdminClient()
-  const { data: profile } = await admin.from('profiles').select('id, company_id, role').eq('id', user.id).single()
-  if (!profile || !canUseConcreteLookup(profile)) redirect('/dashboard')
-  const fullAccess = canReadConstruction(profile)
-  if (fullAccess) {
-    // A per-person Construction block (Settings → Users) still applies to the office roles.
-    const { data: block } = await admin.from('profile_module_blocks').select('module').eq('profile_id', user.id).eq('module', 'construction').maybeSingle()
-    if (block) redirect('/dashboard')
-  }
-  return { ...(profile as ConProfile), fullAccess, canWrite: canWriteConstruction(profile) }
+  // A per-person Construction block (Settings → Users) still applies to the office roles: lib/vendor-access.ts.
+  const access = await vendorAccessFor(createAdminClient(), user.id)
+  if (!access) redirect('/dashboard')
+  return { ...access.profile, fullAccess: access.fullAccess, canWrite: access.canWrite }
 }
 
 /**
