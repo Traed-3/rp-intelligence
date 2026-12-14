@@ -8,7 +8,7 @@ vi.mock('@/lib/receipt-submitter', () => ({ resolveSubmitter: async () => ({ pro
 vi.mock('@/lib/asset-tools', () => ({ DEFAULT_REPEAT_WINDOW_MONTHS: 12, loadRepeatsForNewItem: async () => [] }))
 vi.mock('@/lib/notifications', () => ({ notifyRepeatToolPurchase: async () => {} }))
 
-const { trucksIn, toolCost, lineAmount, canAssignTools } = await import('@/lib/truck-tools')
+const { trucksIn, toolCost, lineAmount, canAssignTools, SHOP_STOCK } = await import('@/lib/truck-tools')
 
 const fleet = [
   { id: 'o15', unit_number: 'O15' },
@@ -74,8 +74,30 @@ describe('toolCost', () => {
     expect(toolCost({ lines: [], name: 'Drill', type: null, qty: 1, truck: null }, [], { total: 129.99 }, true)).toBe(129.99)
     expect(toolCost({ lines: [], name: 'Drill', type: null, qty: 1, truck: null }, [], { total: 129.99 }, false)).toBe(0)
   })
+  it('fills the only unpriced line from the subtotal gap, with its tax share', () => {
+    const ls = [{ qty: 1, description: 'snips', line_total: 20 }, { qty: 1, description: 'WRECKING BAR', line_total: null }]
+    // subtotal 30 -> bar = 10; tax 1.50 over 30 -> 0.50
+    expect(toolCost({ lines: [2], name: 'Bar', type: null, qty: 1, truck: null }, ls, { tax: 1.5, subtotal: 30 }, false)).toBe(10.5)
+  })
+  it('leaves an unpriced line at 0 when the math is not certain', () => {
+    const ls = [{ qty: 1, description: 'snips', line_total: 20 }, { qty: 1, description: 'bar', line_total: null }, { qty: 1, description: 'tape', line_total: null }]
+    expect(toolCost({ lines: [2], name: 'Bar', type: null, qty: 1, truck: null }, ls, { tax: 0, subtotal: 30 }, false)).toBe(0)
+    const even = [{ qty: 1, description: 'snips', line_total: 30 }, { qty: 1, description: 'bar', line_total: null }]
+    expect(toolCost({ lines: [2], name: 'Bar', type: null, qty: 1, truck: null }, even, { tax: 0, subtotal: 30 }, false)).toBe(0)
+  })
+  it('takes the email amount for a one-line receipt with no prices', () => {
+    expect(toolCost({ lines: [1], name: 'Level', type: null, qty: 1, truck: null }, [{ qty: 1, description: 'level' }], {}, false, 22.23)).toBe(22.23)
+  })
   it('prices a line from unit cost x qty', () => {
     expect(lineAmount({ qty: 2, unit_cost: 2.5 })).toBe(5)
+  })
+})
+
+describe('SHOP_STOCK', () => {
+  it('spots shop purchases', () => {
+    expect(SHOP_STOCK.test('187.52 ICN for shop stock fast foam and gun')).toBe(true)
+    expect(SHOP_STOCK.test('40.00 HDP for the shop drill')).toBe(true)
+    expect(SHOP_STOCK.test('21.17 HDP O15 shop vac')).toBe(false)
   })
 })
 

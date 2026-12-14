@@ -131,6 +131,8 @@ export default async function TruckToolsPage({ searchParams }: { searchParams: P
     showReceipts && (it.receipt_url || it.source_document_id)
       ? <a href={`/assets/tools/receipt/${it.id}`} target="_blank" rel="noopener noreferrer" className="text-brand hover:underline">Receipt</a>
       : <span className="text-muted-foreground">—</span>
+  // 0 on a tool read off a receipt = the receipt printed no price for that line.
+  const cost = (it: Item) => (it.total_cost > 0 || !it.source_document_id ? money(it.total_cost) : <span className="text-muted-foreground" title="The receipt printed no price for this line">no price</span>)
   const who = (it: Item) => it.submitter_name ?? it.submitter_email?.split('@')[0] ?? '—'
   const truckSelect = (name: string, preset: string | null) => (
     <select name={name} defaultValue={preset ?? ''} required className="rp-input h-8 py-0 text-sm w-auto">
@@ -192,7 +194,7 @@ export default async function TruckToolsPage({ searchParams }: { searchParams: P
                       <div className="font-medium text-foreground">{it.item_name}</div>
                       {it.notes && <div className="text-xs text-muted-foreground">{it.notes}</div>}
                     </td>
-                    <td className="num">{money(it.total_cost)}</td>
+                    <td className="num">{cost(it)}</td>
                     <td>{who(it)}</td>
                     <td>{it.vendor ?? '—'}</td>
                     <td>{receiptLink(it)}</td>
@@ -275,7 +277,7 @@ export default async function TruckToolsPage({ searchParams }: { searchParams: P
                       {!it.source_document_id && <StatusPill tone="muted" className="ml-2">logged by hand</StatusPill>}
                     </td>
                     <td className="num">{it.quantity}</td>
-                    <td className="num">{money(it.total_cost)}</td>
+                    <td className="num">{cost(it)}</td>
                     <td>{who(it)}</td>
                     <td>{it.vendor ?? '—'}</td>
                     <td>{receiptLink(it)}</td>
@@ -300,7 +302,7 @@ export default async function TruckToolsPage({ searchParams }: { searchParams: P
                   <tr key={it.id}>
                     <td className="whitespace-nowrap">{fmtDate(it.purchased_on)}</td>
                     <td>{it.item_name}</td>
-                    <td className="num">{money(it.total_cost)}</td>
+                    <td className="num">{cost(it)}</td>
                     <td>{who(it)}</td>
                     <td>{receiptLink(it)}</td>
                     {canAssign && (
