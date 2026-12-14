@@ -897,6 +897,18 @@ ticket email; scans in the private `svc-work-order-docs` bucket).
   (`companyLingo()` in lib/svc-work-order-docs-extract.ts), so do NOT hard-code abbreviations in SYSTEM: add them to the table.
   Edited at /service/tickets/lingo ("Words & lingo" link on All Tickets; LINGO_EDIT_ROLES in lib/ticket-log.ts).
   RUL = regular unleaded, MUL = midgrade unleaded (not "MID"), PUL = premium unleaded, ATG = automatic tank gauge, STP = submersible pump.
+- NAMES: CREW INITIALS AND LEARNING (Trae, 12/14/26: "I want you to learn as you fix these so we dont keep having to do this";
+  Glen's "GB" was read "E15" / "613" on 20 tickets, Chevy's "CLS" as Collin Smith, Jonathan's "JBS" as Elijah Smith). Each read gets a
+  "Crew initials" line from the FIELD people's contact cards (con_contacts.initials + alt_initials, kind employee, title construction /
+  service tech / superintendent; office cards stay off, so TD is never Trae). Photos under 1200 px are enlarged to 1600 px first.
+  The reader also returns `mechanic_as_written` / `helper_as_written` (the letters as they look). lib/ticket-names.ts (tests/ticket-names.test.ts):
+  when the crew member who EMAILED the ticket (sender_email = his contact card email) is in neither box, the reader looks once more with
+  his initials in hand (`second_look`); a second look that finds him replaces the first read, else the note says "check the names".
+  LEARNING NEEDS THAT OUTSIDE CHECK: only letters that were matched to the sender are saved, through SQL `lingo_learn_misread(company,
+  contact, token)` (migration ticket_name_learning.sql, APPLIED 2026-12-14), into the "misread as" list of the sender's Words & Lingo row
+  (`company_lingo.contact_id` ties a people row to the card; a row is made when the person has none). It never learns the person's own
+  initials, someone else's initials or a truck number, and keeps the list to the 120 characters the reader sees. The read records what it
+  learned in `extracted.learned_misreads`. A new crew member only needs initials on their contact card. Wrong entries: delete them in Words & lingo.
 - NO WORK ORDER ON THE TICKET = CHECK ECONSTRUCTION FOR THE JOB (Trae, 12/8/26: "if you see a ticket come thru without a work
   order on it - you need to check econstruction for the job"). The hourly pg_cron `svc-ticket-link-jobs`
   (`svc_ticket_link_jobs()`) used to tie a ticket to a job only on an exact work order number. It now also uses
