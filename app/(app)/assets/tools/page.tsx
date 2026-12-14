@@ -14,6 +14,7 @@ import { ClickableRow } from '@/components/clickable-row'
 import { Wrench } from '@/components/icons/solar'
 import { DEFAULT_REPEAT_WINDOW_MONTHS, findRepeats } from '@/lib/asset-tools'
 import { canAssignTools } from '@/lib/truck-tools'
+import { isShopOnly } from '@/lib/role-access'
 import { acceptSuggestedTrucks, assignToolItem, dismissToolItem, restoreToolItem } from './actions'
 
 /**
@@ -54,6 +55,8 @@ export default async function TruckToolsPage({ searchParams }: { searchParams: P
   const { data: profile } = await admin.from('profiles').select('company_id, role').eq('id', user!.id).single()
   const companyId = profile!.company_id as string
   const canAssign = canAssignTools(profile!.role)
+  // The shop-only role has no receipts (role lockdown); vendor cost stays, as on every truck page.
+  const showReceipts = !isShopOnly(profile!.role)
 
   const [{ data: assetsRaw }, { data: typesRaw }] = await Promise.all([
     admin.from('assets').select('id, unit_number, name, make, model, status, assigned_profile_id, profiles:assigned_profile_id(full_name)')
@@ -125,7 +128,7 @@ export default async function TruckToolsPage({ searchParams }: { searchParams: P
     return `/assets/tools${s ? `?${s}` : ''}`
   }
   const receiptLink = (it: Item) =>
-    it.receipt_url || it.source_document_id
+    showReceipts && (it.receipt_url || it.source_document_id)
       ? <a href={`/assets/tools/receipt/${it.id}`} target="_blank" rel="noopener noreferrer" className="text-brand hover:underline">Receipt</a>
       : <span className="text-muted-foreground">—</span>
   const who = (it: Item) => it.submitter_name ?? it.submitter_email?.split('@')[0] ?? '—'
