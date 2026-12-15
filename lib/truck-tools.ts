@@ -16,8 +16,10 @@
  * (source_document_id, source_key), unique. A refusal for Claude credit leaves the receipt unread for the next tick.
  */
 
+import { createHash } from 'node:crypto'
 import Anthropic from '@anthropic-ai/sdk'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { INBOX_BUCKET } from '@/lib/billing-inbox-sync'
 import { clearOutOfCredit, isOutOfCredit, noteOutOfCredit } from '@/lib/anthropic-credit'
 import { logClaudeUsage } from '@/lib/ai-usage'
 import { plausibleDate, RECEIPT_INBOXES } from '@/lib/receipt-expense-import'
@@ -216,6 +218,20 @@ const AMOUNT = /^\s*(-?)\s*\$?\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?/
  * other copy's trucks are part of it (none named counts as part of any); the first one sent wins a tie. Copies naming
  * different trucks ("…TOOL STOCK Q17" and "…TOOL STOCK O15") were meant for both: null, keep them all.
  */
+/** SHA-256 of each stored attachment's bytes, sorted and joined; null when there are none or one can't be read. */
+async function filesHash(admin: ReturnType<typeof createAdminClient>, attachments: unknown): Promise<string | null> {
+  if (!Array.isArray(attachments) || !attachments.length) return null
+  const out: string[] = []
+  for (const a of attachments) {
+    const path = a && typeof a === 'object' ? (a as { path?: unknown }).path : null
+    if (typeof path !== 'string' || !path) return null
+    const { data, error } = await admin.storage.from(INBOX_BUCKET).download(path)
+    if (error || !data) return null
+    out.push(createHash('sha256').update(Buffer.from(await data.arrayBuffer())).digest('hex'))
+  }
+  return out.sort().join(',')
+}
+
 /** The attached files as "size/type", sorted: two emails carrying the very same photo or PDF give the same key. '' = none. */
 export const filesKey = (attachments: unknown) => (Array.isArray(attachments)
   ? attachments.map(a => (a && typeof a === 'object' ? `${(a as { size?: unknown }).size ?? ''}/${(a as { mime?: unknown }).mime ?? ''}` : ''))
@@ -332,8 +348,8 @@ export async function scanReceiptsForTools(opts: { limit?: number; docIds?: stri
 
     const companyAssets = (assets ?? []).filter(a => a.company_id === d.company_id) as (TruckAsset & { status: string | null })[]
 
-    // The same receipt emailed twice: the very same attached file(s) (byte size and type), same sender, total to the cent and
-    // number of lines, sent within two weeks. Header data alone can be forged; the file can't be matched without having it.
+    // The same receipt emailed twice: the very same attached file(s) (same bytes, by SHA-256), same sender, total to the cent
+    // and number of lines, sent within two weeks. Header data alone can be forged; the file can't be matched without having it.
     // Two different photos of one receipt are left as two receipts. One copy keeps the tools (keptCopy); the rest are skipped
     // and what they filed is cleared, except rows a person moved or set aside.
     const total = num(ex.total)
@@ -344,10 +360,15 @@ export async function scanReceiptsForTools(opts: { limit?: number; docIds?: stri
         .eq('company_id', d.company_id).in('inbox', RECEIPT_INBOXES as unknown as string[]).eq('extract_status', 'done')
         .ilike('sender_email', d.sender_email.replace(/[%_\\]/g, '\\$&')).neq('id', d.id)
         .gte('received_at', new Date(t0 - 14 * 86_400_000).toISOString()).lte('received_at', new Date(t0 + 14 * 86_400_000).toISOString())
-      const twins = (twinsRaw ?? []).filter(t => {
+      const sameSize = (twinsRaw ?? []).filter(t => {
         const e = (t.extracted ?? {}) as { total?: unknown; lines?: unknown }
         return filesKey(t.attachments) === files && num(e.total) === total && Array.isArray(e.lines) && e.lines.length === lines.length
       })
+      // Then the file contents themselves (SHA-256 of the stored bytes): a copy is only a twin if it carries the very same file.
+      const mine = sameSize.length ? await filesHash(admin, d.attachments) : null
+      const twins = mine
+        ? (await Promise.all(sameSize.map(async t => ((await filesHash(admin, t.attachments)) === mine ? t : null)))).filter(t => t !== null)
+        : []
       if (twins.length) {
         const unitsOf = (subj: string | null) => trucksIn(subjectWithoutAmount(html(subj)), companyAssets).map(a => a.id)
         const copies = [{ id: d.id, received_at: d.received_at, units: unitsOf(d.subject) },
