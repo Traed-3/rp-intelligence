@@ -5,8 +5,8 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Archive, ArchiveRestore, X } from 'lucide-react'
 import { ClickableRow } from '@/components/clickable-row'
-import { WorkOrderStatusBadge, PriorityBadge, StaleBadge, ConstructionBadge, clientLabel } from '@/components/svc/work-order-badges'
-import type { ConstructionTag } from '@/lib/con-stage'
+import { WorkOrderStatusBadge, PriorityBadge, StaleBadge, ConstructionBadge, HandoffBadge, clientLabel } from '@/components/svc/work-order-badges'
+import type { ConstructionTag, HandoffTag } from '@/lib/con-stage'
 import { ARCHIVE_REASON_PRESETS } from '@/lib/svc-archive-reasons'
 import { archiveWorkOrders, unarchiveWorkOrder } from '@/app/(app)/service/actions'
 
@@ -28,6 +28,7 @@ type WorkOrder = {
   archived_reason: string | null
   svc_technicians?: { full_name: string }[] | null
   construction?: ConstructionTag | null
+  handoff?: HandoffTag | null
 }
 
 /** `mixed` = search results: active and archived calls side by side, so archived-ness is decided per row. */
@@ -149,6 +150,7 @@ export function WorkOrderArchiveTable({ workOrders, showArchived, mixed = false 
                         {w.construction && (
                           <Link href={`/construction/jobs/${w.construction.jobId}`}><ConstructionBadge link={w.construction} /></Link>
                         )}
+                        {!w.construction && w.handoff && <HandoffBadge handoff={w.handoff} />}
                       </div>
                     </td>
                     <td className="px-4 py-3 text-gray-600 hidden lg:table-cell text-xs">

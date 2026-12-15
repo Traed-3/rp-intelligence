@@ -23,7 +23,7 @@ import {
   extractBody, getHeader, parseSender,
   parseDispatchEmail, parseCompletionEmail, isTrustedPortalNotice, isOfficeSender, isTicketSender,
 } from '@/lib/svc-work-order-parser'
-import { CON_DONE_STAGES, woTokens, loadConstructionLinks } from '@/lib/svc-construction-link'
+import { CON_DONE_STAGES, woTokens, loadConstructionLinks, loadEmailHandoffs } from '@/lib/svc-construction-link'
 
 export const WORK_ORDER_DOCS_BUCKET = 'svc-work-order-docs'
 const MAX_ATTACHMENT_BYTES = 12 * 1024 * 1024
@@ -672,12 +672,13 @@ export async function archiveStaleWorkOrders(days = 60, dryRun = true, archivedB
   }
 
   // A call handed to a construction job follows that job — a quiet service mailbox does not mean it is dead.
-  const links = await loadConstructionLinks(admin, COMPANY_ID)
+  // Emailed to econstruction counts too, job or not.
+  const [links, handoffs] = await Promise.all([loadConstructionLinks(admin, COMPANY_ID), loadEmailHandoffs(admin, COMPANY_ID)])
 
   for (const w of candidates ?? []) {
     const woNumber = w.portal_wo_number!
 
-    if (links.has(woNumber.toUpperCase())) {
+    if (links.has(woNumber.toUpperCase()) || handoffs.has(woNumber.toUpperCase())) {
       result.details.push({ woNumber, action: 'skipped — in construction' })
       continue
     }

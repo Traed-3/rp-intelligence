@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { GripVertical } from 'lucide-react'
-import { PriorityBadge, StaleBadge, ConstructionBadge, clientLabel, STATUS_CONFIG } from './work-order-badges'
-import type { ConstructionTag } from '@/lib/con-stage'
+import { PriorityBadge, StaleBadge, ConstructionBadge, HandoffBadge, clientLabel, STATUS_CONFIG } from './work-order-badges'
+import type { ConstructionTag, HandoffTag } from '@/lib/con-stage'
 
 type WorkOrder = {
   id: string
@@ -20,6 +20,7 @@ type WorkOrder = {
   invoice_rejected: boolean
   svc_technicians?: { full_name: string }[] | null
   construction?: ConstructionTag | null
+  handoff?: HandoffTag | null
 }
 
 const STORAGE_KEY = 'svc-board-column-order'
@@ -100,6 +101,7 @@ export function WorkOrderBoard({ workOrders, statuses }: { workOrders: WorkOrder
                       <StaleBadge lastUpdateAt={w.last_update_at} status={w.status} />
                     </div>
                     {w.construction && <div className="mt-1.5"><ConstructionBadge link={w.construction} /></div>}
+                    {!w.construction && w.handoff && <div className="mt-1.5"><HandoffBadge handoff={w.handoff} /></div>}
                     {w.return_trip_needed && <div className="text-xs text-red-600 font-semibold mt-1">⟲ Return trip needed</div>}
                     {w.invoice_rejected && <div className="text-xs text-amber-700 font-medium mt-1">Invoice Rejected</div>}
                   </Link>

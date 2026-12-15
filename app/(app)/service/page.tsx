@@ -4,7 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { WorkOrderArchiveTable } from '@/components/svc/work-order-archive-table'
 import { WorkOrderBoard } from '@/components/svc/work-order-board'
-import { loadConstructionLinks } from '@/lib/svc-construction-link'
+import { loadConstructionLinks, loadEmailHandoffs } from '@/lib/svc-construction-link'
 import { isTicketSender } from '@/lib/svc-work-order-parser'
 import { IS_DEMO } from '@/lib/demo'
 
@@ -63,9 +63,16 @@ export default async function ServiceDispatchPage({
     .from('profiles').select('company_id').eq('id', user!.id).single()
   const companyId = profile!.company_id
 
-  // Calls handed to construction: WO# → the con_jobs row carrying it (and how far along it is).
-  const links = await loadConstructionLinks(admin, companyId)
-  const linkedWos = Array.from(links.keys())
+  // Calls handed to construction: WO# → the con_jobs row carrying it (and how far along it is), plus calls
+  // emailed to econstruction.rp that no job carries yet (Trae, 12/15/26: "make sure the dashboard shows the calls to construction").
+  const [links, handoffs, { data: openWoRows }] = await Promise.all([
+    loadConstructionLinks(admin, companyId),
+    loadEmailHandoffs(admin, companyId),
+    admin.from('svc_work_orders').select('portal_wo_number').eq('company_id', companyId).eq('archived', false).in('status', OPEN_STATUSES).not('portal_wo_number', 'is', null),
+  ])
+  // Matched against the open calls here, so the filter below carries a short list (every WO# on file would not fit in the request).
+  const constructionWos = (openWoRows ?? []).map(r => r.portal_wo_number as string)
+    .filter(wo => links.has(wo.toUpperCase()) || handoffs.has(wo.toUpperCase()))
 
   // Summary counts — the supervisor view: what's overdue, what needs a return trip,
   // what's unbilled. These drive the cards above the table.
@@ -120,7 +127,7 @@ export default async function ServiceDispatchPage({
   } else {
     query = query.eq('archived', false)
     if (constructionOnly) {
-      query = query.in('status', OPEN_STATUSES).in('portal_wo_number', linkedWos.length ? linkedWos : ['—'])
+      query = query.in('status', OPEN_STATUSES).in('portal_wo_number', constructionWos.length ? constructionWos : ['—'])
     } else if (staleOnly) {
       query = query.in('status', OPEN_STATUSES).lt('last_update_at', new Date(sevenDaysAgo).toISOString())
     } else if (oldOnly) {
@@ -165,15 +172,18 @@ export default async function ServiceDispatchPage({
     rawWorkOrders = (await query).data
   }
   const workOrders = (rawWorkOrders ?? []).map(w => {
-    const l = w.portal_wo_number ? links.get(w.portal_wo_number) : undefined
-    return { ...w, construction: l ? { jobId: l.jobId, jobNumber: l.jobNumber, stage: l.stage } : null }
+    const wo = (w.portal_wo_number ?? '').toUpperCase()
+    const l = wo ? links.get(wo) : undefined
+    const h = wo && !l ? handoffs.get(wo) : undefined
+    return {
+      ...w,
+      construction: l ? { jobId: l.jobId, jobNumber: l.jobNumber, stage: l.stage } : null,
+      handoff: h ? { at: h.firstAt, by: h.sentBy } : null,
+    }
   })
 
   // How many open calls have been handed to construction (drives the filter pill).
-  const { data: openLinked } = linkedWos.length
-    ? await admin.from('svc_work_orders').select('id').eq('company_id', companyId).eq('archived', false).in('status', OPEN_STATUSES).in('portal_wo_number', linkedWos)
-    : { data: [] as { id: string }[] }
-  const constructionCount = openLinked?.length ?? 0
+  const constructionCount = constructionWos.length
 
   // Every quick/status/client pill below is built from the same current selection,
   // so clicking one preserves whatever else is already active (e.g. P1 + Wawa + RTN).
@@ -422,7 +432,7 @@ export default async function ServiceDispatchPage({
 
       {constructionOnly && (
         <p className="text-xs text-gray-500 mb-3">
-          Open calls that have been handed to a construction job. When the job reaches close-out, invoicing or complete the call is marked completed automatically.
+          Open calls handed to construction: a construction job carries the WO #, or the call was emailed to econstruction (&ldquo;Sent to construction&rdquo;). When the job reaches close-out, invoicing or complete the call is marked completed automatically.
         </p>
       )}
 

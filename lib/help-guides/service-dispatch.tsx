@@ -22,7 +22,7 @@ export const guide: WrittenGuide = {
     { id: 'board', title: 'Read the board', steps: [
       <>In <b>Tiles</b>, each column is a status: <b>Dispatched</b>, <b>On Site</b>, <b>In Progress</b>, <b>Waiting on Parts</b> and <b>⟲ Return Trip Needed</b>. The number beside the name is how many calls are in it.</>,
       <>A tile shows the store number, the priority, the customer, the work order number and the tech. <b>Unassigned</b> means no tech has been matched to the call yet.</>,
-      <>Tags on a tile: red <b>No update</b> with a number of days (nothing has come in for 7 days or more), <b>⟲ Return trip needed</b>, <b>Invoice Rejected</b>, and an amber tag with a job number when the call was handed to construction.</>,
+      <>Tags on a tile: red <b>No update</b> with a number of days (nothing has come in for 7 days or more), <b>⟲ Return trip needed</b>, <b>Invoice Rejected</b>, and an amber tag with a job number when the call was handed to construction (or <b>Sent to construction</b> with a date when it was emailed to econstruction and has no job yet).</>,
       <>To put the columns in a different order, drag a column by its name. The order is kept in this browser only.</>,
       <>In <b>List</b>, the columns are <b>WO #</b>, <b>Site</b>, <b>Client</b>, <b>Priority</b>, <b>Status</b>, <b>Tech</b> and <b>Last Update</b>, newest activity at the top. The chips <b>All Open</b>, <b>Dispatched</b>, <b>In Progress</b> and <b>Completed</b> pick which status to list.</>,
       <>Press a tile or a row to open the call.</>,
@@ -48,7 +48,8 @@ export const guide: WrittenGuide = {
       <>On a call, people who can edit Construction see <b>Create construction job →</b>. It starts a construction job with the site already filled in.</>,
       <>If the site already has a construction job, it is listed under <b>Already a construction job at this site?</b>. Press <b>This is the one</b> beside the right job to tie the call to it.</>,
       <>A tied call shows an amber <b>Handed to construction</b> box with the job number and its stage. Press the job number to open the job.</>,
-      <>On the board, press <b>In Construction</b> to see only these calls.</>,
+      <>A call that was emailed to econstruction but has no job yet shows an amber <b>Sent to construction</b> tag with the date, and on the call a box that says who sent it and when.</>,
+      <>On the board, press <b>In Construction</b> to see only these calls, both kinds.</>,
     ], note: <>A call handed to construction is marked completed by itself when the job reaches close-out, invoicing or complete.</> },
     { id: 'archive', title: 'Archive old calls and bring one back', steps: [
       <>Switch to <b>List</b>. To archive one call, press the box icon at the end of its row. To archive several, tick their boxes and press <b>Archive Selected</b> in the dark bar.</>,

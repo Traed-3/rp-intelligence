@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils'
 import { ChangeFlash } from '@/components/ui/change-flash'
-import { CON_DONE_STAGES, CON_STAGE_LABEL, type ConstructionTag } from '@/lib/con-stage'
+import { CON_DONE_STAGES, CON_STAGE_LABEL, type ConstructionTag, type HandoffTag } from '@/lib/con-stage'
 import { IS_DEMO } from '@/lib/demo'
 
 // ── Status ────────────────────────────────────────────────────────────────────
@@ -91,6 +91,23 @@ export function ConstructionBadge({ link }: { link: ConstructionTag }) {
       )}
     >
       🏗 {link.jobNumber ? `${link.jobNumber} · ` : ''}{CON_STAGE_LABEL[link.stage] ?? link.stage}
+    </span>
+  )
+}
+
+/** Eastern date, the same on the server and in the browser (no hydration mismatch). */
+function easternDay(iso: string, withYear = false): string {
+  return new Date(iso).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric', ...(withYear ? { year: '2-digit' } : {}) })
+}
+
+/** "🏗 Sent to construction 11/5" — emailed to econstruction.rp, no construction job carries the WO# yet. */
+export function HandoffBadge({ handoff }: { handoff: HandoffTag }) {
+  return (
+    <span
+      title={`Emailed to econstruction${handoff.by ? ` by ${handoff.by}` : ''} on ${easternDay(handoff.at, true)}. No construction job carries this WO# yet.`}
+      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border bg-amber-50 text-amber-800 border-amber-200"
+    >
+      🏗 Sent to construction {easternDay(handoff.at)}
     </span>
   )
 }
