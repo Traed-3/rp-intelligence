@@ -101,21 +101,16 @@ export const ECONSTRUCTION_ADDRESS = 'econstruction.rp@gmail.com'
 /** Company mailboxes that are not anyone's login. */
 const COMPANY_MAILBOXES = new Set(['rpdispatcher@gmail.com', 'rpinvoicing@gmail.com'])
 
-export type HandoffMessage = {
-  subject: string | null; from_addr: string | null; from_name: string | null; date: string | null
-  /** econstruction sent it itself (Gmail's own SENT label, so it cannot be faked by a From line). */
-  sent?: boolean | null
-  labels?: string[] | null
-}
+export type HandoffMessage = { subject: string | null; from_addr: string | null; from_name: string | null; date: string | null }
 
 /**
- * Only mail econstruction sent itself, or mail from a staff address on file (logins, employee contact cards, service
- * techs) or a company mailbox. A look-alike address ("anyone.rp@gmail.com" is free to sign up for) or a customer or
- * vendor writing about a WO# is not a hand-off. Spam and trash never count.
+ * Only mail from an ACTIVE staff address an owner / manager set up (a login or a service tech on the roster) or from
+ * rpdispatcher / rpinvoicing. Security reviews 12/15/26: no address pattern ("anyone.rp@gmail.com" is free to sign up
+ * for), no contact cards (their kind defaults to employee), and not econstruction's own "sent" flag (RPMail's index sets
+ * it from the From line too). Customers and vendors writing about a WO# never count. Spam and trash never reach the
+ * index (isHidden in lib/rpmail/gmail.ts), which is where Gmail puts mail whose From fails its sender checks.
  */
 export function isTrustedHandoff(m: HandoffMessage, staff: ReadonlySet<string>): boolean {
-  if ((m.labels ?? []).some(l => l === 'SPAM' || l === 'TRASH')) return false
-  if (m.sent) return true
   const a = (m.from_addr ?? '').trim().toLowerCase()
   return a !== ECONSTRUCTION_ADDRESS && (COMPANY_MAILBOXES.has(a) || staff.has(a))
 }
@@ -134,15 +129,14 @@ export function handoffsFrom(messages: HandoffMessage[], staff: ReadonlySet<stri
   return out
 }
 
-/** Every staff address on file: logins, employee contact cards and service techs (former ones too: their old mail still counts). */
+/** Active logins and active service techs: the people an owner / manager has set up. */
 export async function loadStaffAddresses(admin: Admin, companyId: string): Promise<Set<string>> {
-  const [{ data: logins }, { data: cards }, { data: techs }] = await Promise.all([
-    admin.from('profiles').select('email').eq('company_id', companyId),
-    admin.from('con_contacts').select('email').eq('company_id', companyId).eq('kind', 'employee'),
-    admin.from('svc_technicians').select('personal_email').eq('company_id', companyId),
+  const [{ data: logins }, { data: techs }] = await Promise.all([
+    admin.from('profiles').select('email').eq('company_id', companyId).eq('is_active', true),
+    admin.from('svc_technicians').select('personal_email').eq('company_id', companyId).eq('is_active', true),
   ])
   const out = new Set<string>()
-  for (const e of [...(logins ?? []).map(r => r.email), ...(cards ?? []).map(r => r.email), ...(techs ?? []).map(r => r.personal_email)]) {
+  for (const e of [...(logins ?? []).map(r => r.email), ...(techs ?? []).map(r => r.personal_email)]) {
     const a = String(e ?? '').trim().toLowerCase()
     if (a.includes('@')) out.add(a)
   }
@@ -166,7 +160,7 @@ export async function loadEmailHandoffs(admin: Admin, companyId: string, opts: {
   const rows: HandoffMessage[] = []
   const PAGE = 1000
   for (let from = 0; from < 20 * PAGE; from += PAGE) {
-    let q = admin.from('rpmail_messages').select('subject, from_addr, from_name, date, sent, labels').in('mailbox_id', ids)
+    let q = admin.from('rpmail_messages').select('subject, from_addr, from_name, date').in('mailbox_id', ids)
     q = wo ? q.ilike('subject', `%${wo}%`) : q.or('subject.ilike.%WOT%,subject.ilike.%FWKD%').gte('date', since)
     const { data, error } = await q.order('date', { ascending: true }).range(from, from + PAGE - 1)
     if (error || !data?.length) break
