@@ -8,7 +8,7 @@ vi.mock('@/lib/receipt-submitter', () => ({ resolveSubmitter: async () => ({ pro
 vi.mock('@/lib/asset-tools', () => ({ DEFAULT_REPEAT_WINDOW_MONTHS: 12, loadRepeatsForNewItem: async () => [] }))
 vi.mock('@/lib/notifications', () => ({ notifyRepeatToolPurchase: async () => {} }))
 
-const { trucksIn, toolCost, lineAmount, canAssignTools, SHOP_STOCK, subjectAmount, subjectWithoutAmount, truckPickerGroups, keptCopy, vendorKey, datesClose } = await import('@/lib/truck-tools')
+const { trucksIn, toolCost, lineAmount, canAssignTools, SHOP_STOCK, subjectAmount, subjectWithoutAmount, truckPickerGroups, keptCopy, filesKey } = await import('@/lib/truck-tools')
 
 const fleet = [
   { id: 'o15', unit_number: 'O15' },
@@ -145,15 +145,15 @@ describe('keptCopy', () => {
   })
 })
 
-describe('vendorKey / datesClose', () => {
-  it('matches one vendor written two ways', () => {
-    expect(vendorKey('The Home Depot #4602')).toBe(vendorKey('Home Depot'))
-    expect(vendorKey("Lowe's Home Centers, LLC")).not.toBe(vendorKey('The Home Depot'))
+describe('filesKey', () => {
+  it('is the same for the same attachments in any order', () => {
+    const a = [{ size: 92949, mime: 'image/jpeg' }, { size: 101871, mime: 'image/jpeg' }]
+    expect(filesKey(a)).toBe(filesKey([...a].reverse()))
+    expect(filesKey(a)).not.toBe(filesKey([{ size: 92949, mime: 'image/jpeg' }]))
   })
-  it('allows a receipt date read a day off', () => {
-    expect(datesClose('2026-05-25', '2026-05-26')).toBe(true)
-    expect(datesClose('2026-05-01', '2026-05-26')).toBe(false)
-    expect(datesClose(null, '2026-05-26')).toBe(true)
+  it('is empty without files', () => {
+    expect(filesKey(null)).toBe('')
+    expect(filesKey([])).toBe('')
   })
 })
 

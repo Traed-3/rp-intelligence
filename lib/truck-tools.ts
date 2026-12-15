@@ -203,6 +203,7 @@ type Doc = {
   id: string; company_id: string; subject: string | null; sender: string | null; sender_email: string | null
   received_at: string; vendor: string | null; document_date: string | null
   extracted: { lines?: ReceiptLine[]; tax?: number | null; subtotal?: number | null; total?: number | null; vendor?: string | null; po_or_job?: string | null; document_date?: string | null } | null
+  attachments?: unknown
 }
 
 export type ToolScanResult = { checked: number; withTools: number; tools: number; waiting: number; skipped: Record<string, number>; errors: string[]; stoppedForCredit?: boolean }
@@ -215,14 +216,11 @@ const AMOUNT = /^\s*(-?)\s*\$?\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?/
  * other copy's trucks are part of it (none named counts as part of any); the first one sent wins a tie. Copies naming
  * different trucks ("…TOOL STOCK Q17" and "…TOOL STOCK O15") were meant for both: null, keep them all.
  */
-/** "The Home Depot #4602" and "Home Depot" are one vendor: lower case, letters and digits only, no leading "the", 8 chars. */
-export const vendorKey = (v: unknown) => (typeof v === 'string' ? v.toLowerCase().replace(/^\s*the\s+/, '').replace(/[^a-z0-9]/g, '').slice(0, 8) : '')
-/** Receipt dates within 3 days of each other (a photo's date can read a day off); a missing date doesn't count against it. */
-export const datesClose = (a: unknown, b: unknown) => {
-  const x = typeof a === 'string' ? Date.parse(a) : NaN
-  const y = typeof b === 'string' ? Date.parse(b) : NaN
-  return isNaN(x) || isNaN(y) || Math.abs(x - y) <= 3 * 86_400_000
-}
+/** The attached files as "size/type", sorted: two emails carrying the very same photo or PDF give the same key. '' = none. */
+export const filesKey = (attachments: unknown) => (Array.isArray(attachments)
+  ? attachments.map(a => (a && typeof a === 'object' ? `${(a as { size?: unknown }).size ?? ''}/${(a as { mime?: unknown }).mime ?? ''}` : ''))
+    .filter(k => /^\d+\//.test(k)).sort().join(',')
+  : '')
 
 export function keptCopy<T extends { id: string; received_at: string; units: string[] }>(copies: readonly T[]): T | null {
   const widest = [...copies].sort((a, b) => b.units.length - a.units.length || Date.parse(a.received_at) - Date.parse(b.received_at) || a.id.localeCompare(b.id))[0]
@@ -261,7 +259,7 @@ export async function scanReceiptsForTools(opts: { limit?: number; docIds?: stri
   const skip = (why: string) => { out.skipped[why] = (out.skipped[why] ?? 0) + 1 }
 
   let q = admin.from('billing_inbox_documents')
-    .select('id, company_id, subject, sender, sender_email, received_at, vendor, document_date, extracted')
+    .select('id, company_id, subject, sender, sender_email, received_at, vendor, document_date, extracted, attachments')
     .in('inbox', RECEIPT_INBOXES as unknown as string[])
     .eq('extract_status', 'done')
   if (opts.docIds?.length) q = q.in('id', opts.docIds)
@@ -334,27 +332,22 @@ export async function scanReceiptsForTools(opts: { limit?: number; docIds?: stri
 
     const companyAssets = (assets ?? []).filter(a => a.company_id === d.company_id) as (TruckAsset & { status: string | null })[]
 
-    // The same receipt emailed twice: same sender, vendor, total to the cent and number of lines, receipt dates within 3 days,
-    // sent within two weeks (the printed words can read differently off two photos). Both copies must have become expenses,
-    // which only a confirmed company sender's receipt does (expenseSenderOk), so a forged From line can't clear a real receipt.
-    // One copy keeps the tools (keptCopy); the rest are skipped and what they filed is cleared, except rows a person changed.
+    // The same receipt emailed twice: the very same attached file(s) (byte size and type), same sender, total to the cent and
+    // number of lines, sent within two weeks. Header data alone can be forged; the file can't be matched without having it.
+    // Two different photos of one receipt are left as two receipts. One copy keeps the tools (keptCopy); the rest are skipped
+    // and what they filed is cleared, except rows a person moved or set aside.
     const total = num(ex.total)
-    if (exp && total != null && total > 0 && lines.length && d.sender_email) {
+    const files = filesKey(d.attachments)
+    if (files && total != null && total > 0 && lines.length && d.sender_email) {
       const t0 = Date.parse(d.received_at)
-      const { data: twinsRaw } = await admin.from('billing_inbox_documents').select('id, subject, received_at, extracted')
+      const { data: twinsRaw } = await admin.from('billing_inbox_documents').select('id, subject, received_at, extracted, attachments')
         .eq('company_id', d.company_id).in('inbox', RECEIPT_INBOXES as unknown as string[]).eq('extract_status', 'done')
         .ilike('sender_email', d.sender_email.replace(/[%_\\]/g, '\\$&')).neq('id', d.id)
         .gte('received_at', new Date(t0 - 14 * 86_400_000).toISOString()).lte('received_at', new Date(t0 + 14 * 86_400_000).toISOString())
-      const looksSame = (twinsRaw ?? []).filter(t => {
-        const e = (t.extracted ?? {}) as { total?: unknown; lines?: unknown; vendor?: unknown; document_date?: unknown }
-        return num(e.total) === total && Array.isArray(e.lines) && e.lines.length === lines.length
-          && vendorKey(e.vendor) === vendorKey(ex.vendor) && datesClose(e.document_date, ex.document_date)
+      const twins = (twinsRaw ?? []).filter(t => {
+        const e = (t.extracted ?? {}) as { total?: unknown; lines?: unknown }
+        return filesKey(t.attachments) === files && num(e.total) === total && Array.isArray(e.lines) && e.lines.length === lines.length
       })
-      const { data: twinExpenses } = looksSame.length
-        ? await admin.from('expenses').select('source_document_id').in('source_document_id', looksSame.map(t => t.id as string))
-        : { data: [] }
-      const confirmed = new Set((twinExpenses ?? []).map(e => e.source_document_id as string))
-      const twins = looksSame.filter(t => confirmed.has(t.id as string))
       if (twins.length) {
         const unitsOf = (subj: string | null) => trucksIn(subjectWithoutAmount(html(subj)), companyAssets).map(a => a.id)
         const copies = [{ id: d.id, received_at: d.received_at, units: unitsOf(d.subject) },
