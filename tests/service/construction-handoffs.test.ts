@@ -3,12 +3,12 @@ import { handoffsFrom, isTrustedHandoff, type HandoffMessage } from '../../lib/s
 
 const staff = new Set(['chullihen.rp@gmail.com', 'dsmith.rp@gmail.com'])
 const msg = (subject: string, from_addr: string, date: string, extra: Partial<HandoffMessage> = {}): HandoffMessage =>
-  ({ subject, from_addr, from_name: null, date, sent: false, labels: [], ...extra })
+  ({ subject, from_addr, from_name: null, date, ...extra })
 
 describe('calls emailed to econstruction', () => {
   it('takes the first trusted email as the hand-off and counts the rest', () => {
     const m = handoffsFrom([
-      msg('Re: 7-Eleven Priority P2 - Emergency Work Order WOT1863544 / INC28671044 has been dispatched. 40312', 'econstruction.rp@gmail.com', '2026-12-14T18:36:53Z', { sent: true }),
+      msg('Re: 7-Eleven Priority P2 - Emergency Work Order WOT1863544 / INC28671044 has been dispatched. 40312', 'chullihen.rp@gmail.com', '2026-12-14T18:36:53Z'),
       msg('7-Eleven Priority P2 - Emergency Work Order WOT1863544 / INC28671044 has been dispatched. 40312', 'dsmith.rp@gmail.com', '2026-11-05T12:12:50Z', { from_name: 'Dave Smith' }),
     ], staff)
     expect(m.get('WOT1863544')).toEqual({ firstAt: '2026-11-05T12:12:50Z', lastAt: '2026-12-14T18:36:53Z', sentBy: 'Dave Smith', emails: 2 })
@@ -26,12 +26,10 @@ describe('calls emailed to econstruction', () => {
     expect([...m.keys()].sort()).toEqual(['FWKD2408187', 'WOT0112893'])
     expect(m.get('FWKD2408187')?.sentBy).toBe('dsmith.rp@gmail.com')
   })
-  it('trusts only mail econstruction sent itself, staff on file and the company mailboxes', () => {
-    expect(isTrustedHandoff(msg('x', 'econstruction.rp@gmail.com', 'd', { sent: true }), staff)).toBe(true)
-    expect(isTrustedHandoff(msg('x', 'econstruction.rp@gmail.com', 'd'), staff)).toBe(false)   // a From line naming econstruction, not sent by it
+  it('trusts only active staff on file and the company mailboxes', () => {
+    expect(isTrustedHandoff(msg('x', 'econstruction.rp@gmail.com', 'd'), staff)).toBe(false)   // a From line can name econstruction
     expect(isTrustedHandoff(msg('x', 'CHullihen.rp@gmail.com', 'd'), staff)).toBe(true)
     expect(isTrustedHandoff(msg('x', 'rpdispatcher@gmail.com', 'd'), staff)).toBe(true)
     expect(isTrustedHandoff(msg('x', 'sparsons.rp@gmail.com', 'd'), staff)).toBe(false)        // not on file
-    expect(isTrustedHandoff(msg('x', 'dsmith.rp@gmail.com', 'd', { labels: ['SPAM'] }), staff)).toBe(false)
   })
 })
