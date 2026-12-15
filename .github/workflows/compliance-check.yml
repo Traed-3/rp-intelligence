@@ -1,8 +1,8 @@
-name: DQF & certification expiry check (7am ET)
+name: DQF & certification expiry check (manual run)
+# The daily run is Supabase pg_cron (job compliance-check, migration supabase/migrations/compliance_check_cron.sql):
+# 7am ET with a noon ET retry. GitHub's schedule ran 8-21 hours late and skipped days, so it no longer schedules this.
+# Keep this workflow for a manual run (Actions -> Run workflow); sends are deduped, so an extra run repeats nothing.
 on:
-  # 11:00 UTC = 7am EDT (Mar-Nov) / 6am EST (Nov-Mar).
-  schedule:
-    - cron: '0 11 * * *'
   workflow_dispatch: {}
 
 permissions:
