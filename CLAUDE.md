@@ -1977,8 +1977,10 @@ Trae, 12/15/26: "make sure the dashboard shows the calls to construction". The I
 only calls whose WO # is on a con_jobs row (`loadConstructionLinks`). A call a service manager emails to econstruction.rp is in
 construction's hands days or weeks before a job carries the number, and some never get a job.
 - `loadEmailHandoffs` in lib/svc-construction-link.ts reads RPMail's index of econstruction.rp (`rpmail_messages`, no Gmail call):
-  a WO # (WOT / FWKD) in the subject of an email from a COMPANY address (`isCompanySender`: *.rp@gmail / proton / icloud,
-  econstruction, rpdispatcher, rpinvoicing; customers and vendors writing about a WO # do not count), last 365 days.
+  a WO # (WOT / FWKD) in the subject of a TRUSTED email (`isTrustedHandoff`), last 365 days. Trusted = econstruction sent it
+  itself (Gmail's SENT, `rpmail_messages.sent`), or the From is a staff address ON FILE (`loadStaffAddresses`: profiles.email,
+  con_contacts.email of kind employee, svc_technicians.personal_email) or rpdispatcher / rpinvoicing. Never a pattern such as
+  "*.rp@gmail.com" (security review 12/15/26: anyone can sign up for one). Customers, vendors, spam and trash never count.
   `handoffsFrom` (pure, tests/service/construction-handoffs.test.ts) keeps the first email (when / who) and the last.
 - /service: the filter and its count take open calls with a job OR a hand-off (matched against the open calls first, so the
   filter's list stays short). A call with no job shows the amber "Sent to construction M/D" tag (`HandoffBadge`); the call page

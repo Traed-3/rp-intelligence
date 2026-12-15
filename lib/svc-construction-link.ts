@@ -98,26 +98,53 @@ export type EmailHandoff = {
 }
 
 export const ECONSTRUCTION_ADDRESS = 'econstruction.rp@gmail.com'
-const COMPANY_MAILBOXES = new Set(['econstruction.rp@gmail.com', 'rpdispatcher@gmail.com', 'rpinvoicing@gmail.com'])
+/** Company mailboxes that are not anyone's login. */
+const COMPANY_MAILBOXES = new Set(['rpdispatcher@gmail.com', 'rpinvoicing@gmail.com'])
 
-/** RPS staff and RPS mailboxes. A customer or vendor writing about a WO# is not a hand-off. */
-export function isCompanySender(addr: string | null | undefined): boolean {
-  const a = (addr ?? '').trim().toLowerCase()
-  return COMPANY_MAILBOXES.has(a) || /^[a-z0-9.+-]+\.rp@(?:gmail\.com|proton\.me|icloud\.com)$/.test(a)
+export type HandoffMessage = {
+  subject: string | null; from_addr: string | null; from_name: string | null; date: string | null
+  /** econstruction sent it itself (Gmail's own SENT label, so it cannot be faked by a From line). */
+  sent?: boolean | null
+  labels?: string[] | null
 }
 
-export type HandoffMessage = { subject: string | null; from_addr: string | null; from_name: string | null; date: string | null }
+/**
+ * Only mail econstruction sent itself, or mail from a staff address on file (logins, employee contact cards, service
+ * techs) or a company mailbox. A look-alike address ("anyone.rp@gmail.com" is free to sign up for) or a customer or
+ * vendor writing about a WO# is not a hand-off. Spam and trash never count.
+ */
+export function isTrustedHandoff(m: HandoffMessage, staff: ReadonlySet<string>): boolean {
+  if ((m.labels ?? []).some(l => l === 'SPAM' || l === 'TRASH')) return false
+  if (m.sent) return true
+  const a = (m.from_addr ?? '').trim().toLowerCase()
+  return a !== ECONSTRUCTION_ADDRESS && (COMPANY_MAILBOXES.has(a) || staff.has(a))
+}
 
 /** WO# → hand-off, from econstruction messages (any order). Pure, so it is tested on its own. */
-export function handoffsFrom(messages: HandoffMessage[]): Map<string, EmailHandoff> {
+export function handoffsFrom(messages: HandoffMessage[], staff: ReadonlySet<string>): Map<string, EmailHandoff> {
   const out = new Map<string, EmailHandoff>()
-  const sorted = messages.filter(m => m.date && isCompanySender(m.from_addr)).sort((a, b) => a.date!.localeCompare(b.date!))
+  const sorted = messages.filter(m => m.date && isTrustedHandoff(m, staff)).sort((a, b) => a.date!.localeCompare(b.date!))
   for (const m of sorted) {
     for (const wo of woTokens(m.subject)) {
       const prev = out.get(wo)
       if (prev) { prev.lastAt = m.date!; prev.emails++; continue }
       out.set(wo, { firstAt: m.date!, lastAt: m.date!, sentBy: m.from_name?.trim() || m.from_addr?.trim().toLowerCase() || null, emails: 1 })
     }
+  }
+  return out
+}
+
+/** Every staff address on file: logins, employee contact cards and service techs (former ones too: their old mail still counts). */
+export async function loadStaffAddresses(admin: Admin, companyId: string): Promise<Set<string>> {
+  const [{ data: logins }, { data: cards }, { data: techs }] = await Promise.all([
+    admin.from('profiles').select('email').eq('company_id', companyId),
+    admin.from('con_contacts').select('email').eq('company_id', companyId).eq('kind', 'employee'),
+    admin.from('svc_technicians').select('personal_email').eq('company_id', companyId),
+  ])
+  const out = new Set<string>()
+  for (const e of [...(logins ?? []).map(r => r.email), ...(cards ?? []).map(r => r.email), ...(techs ?? []).map(r => r.personal_email)]) {
+    const a = String(e ?? '').trim().toLowerCase()
+    if (a.includes('@')) out.add(a)
   }
   return out
 }
@@ -135,17 +162,18 @@ export async function loadEmailHandoffs(admin: Admin, companyId: string, opts: {
   if (!ids.length) return new Map()
 
   const since = new Date(Date.now() - (opts.days ?? 365) * 24 * 60 * 60 * 1000).toISOString()
+  const staffPromise = loadStaffAddresses(admin, companyId)
   const rows: HandoffMessage[] = []
   const PAGE = 1000
   for (let from = 0; from < 20 * PAGE; from += PAGE) {
-    let q = admin.from('rpmail_messages').select('subject, from_addr, from_name, date').in('mailbox_id', ids)
+    let q = admin.from('rpmail_messages').select('subject, from_addr, from_name, date, sent, labels').in('mailbox_id', ids)
     q = wo ? q.ilike('subject', `%${wo}%`) : q.or('subject.ilike.%WOT%,subject.ilike.%FWKD%').gte('date', since)
     const { data, error } = await q.order('date', { ascending: true }).range(from, from + PAGE - 1)
     if (error || !data?.length) break
     rows.push(...(data as HandoffMessage[]))
     if (data.length < PAGE) break
   }
-  const all = handoffsFrom(rows)
+  const all = handoffsFrom(rows, await staffPromise)
   if (!wo) return all
   const one = all.get(wo)
   return one ? new Map([[wo, one]]) : new Map()
