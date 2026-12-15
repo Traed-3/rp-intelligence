@@ -514,9 +514,14 @@ module key `compliance`; roles owner/manager/construction_manager — `lib/compl
   per side, overdue repeat, employee/management email lists, weekly digest, master `emails_enabled` — OFF by default),
   hr_notice_log (dedup). Private bucket `hr-compliance` (scans upload direct via signed upload URL).
 - "Every DOT driver"/"CDL"/"all" requirements show on a file automatically (virtual until saved); optional certs are added per person.
-- Daily check: `lib/compliance-notices.ts` → GET /api/compliance/check (CRON_SECRET) fired by
-  `.github/workflows/compliance-check.yml` at 11:00 UTC. Stage = tightest notice window; dedup on (item, stage, expiry);
-  expired notices repeat every `overdue_repeat_days`. Employee emails + management lists + weekly roll-up via Resend.
+- Daily check: `lib/compliance-notices.ts` → GET /api/compliance/check fired by Supabase pg_cron job `compliance-check`
+  (migration compliance_check_cron.sql, Vault token `rps_sync_token`; CRON_SECRET also works) at 7am ET, plus a noon ET retry
+  that only sends what 7am could not. Stage = tightest notice window; dedup on (item, stage, expiry);
+  expired notices repeat every `overdue_repeat_days` (counted in ET days). Employee emails + management lists + weekly roll-up via Resend.
+  SCHEDULE FIX (12/15/26): the GitHub Actions schedule ran 8-21 h late and skipped days, so Mon 12/14 never ran as Monday and that
+  week's digest to Peggy never went. The GitHub workflow is now manual-only. Weekly digest = once per DIGEST WEEK (digest weekday
+  + the 6 days after; `digestDue` / `digestWeekStart` in lib/compliance.ts): on the digest day, or the next run that week if the
+  digest-day run was missed; never two in one week. Every date is America/New_York (`todayET`, `dateET`). Test: tests/compliance-schedule.test.ts.
 - Import: `node --env-file=.env.local scripts/import-smartsheet-dqf.mjs <seed.json> [--apply]` (idempotent). The seed holds
   personal data, so it is NOT in git: Work Mac copy at ~/Library/Application Support/RPS Compliance/. Sheet password/code columns deliberately NOT imported.
 - DOT audit (added 2026-11-05): `lib/compliance-audit.ts` (pure rules: required DQF item missing/expired = violation,

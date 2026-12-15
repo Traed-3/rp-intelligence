@@ -7,18 +7,23 @@ export const maxDuration = 120
 
 /**
  * GET /api/compliance/check — the daily DQF & certification expiry check.
- * Fired every morning by .github/workflows/compliance-check.yml (CRON_SECRET, Bearer or ?secret=).
+ * Fired by Supabase pg_cron at 7am ET (and again at noon ET as a retry; every send is deduped in hr_notice_log, so a
+ * second run the same day only sends what the first one failed to) — migration compliance_check_cron.sql, Vault token
+ * `rps_sync_token`. CRON_SECRET (Bearer or ?secret=) still works for a manual run (.github/workflows/compliance-check.yml).
  * Sends nothing while Compliance → Settings "Send emails" is off; `dry_run=1` previews regardless.
  * Also deletes RP Assist attachments left unfiled for over a day (lib/assistant/attachments-server.ts).
  */
 export async function GET(request: NextRequest) {
   const secret = process.env.CRON_SECRET
-  const auth = request.headers.get('authorization')
   const q = request.nextUrl.searchParams
-  if (!secret || (auth !== `Bearer ${secret}` && q.get('secret') !== secret)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const bearer = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '') || null
   const admin = createAdminClient()
+  let ok = !!secret && (bearer === secret || q.get('secret') === secret)
+  if (!ok && bearer) {
+    const { data, error } = await admin.rpc('sync_token_ok', { t: bearer })
+    ok = !error && data === true
+  }
+  if (!ok) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const { data: companies } = await admin.from('companies').select('id, name')
   const results = []
   for (const c of companies ?? []) {

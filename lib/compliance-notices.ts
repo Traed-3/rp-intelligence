@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Resend } from 'resend'
 import { withSenderCopy } from '@/lib/email-copy'
-import { departmentLabel, fmtDate, noticeDaysFor, noticeStage, stageLabel, todayET, daysBetween } from '@/lib/compliance'
+import { dateET, departmentLabel, digestDue, fmtDate, noticeDaysFor, noticeStage, stageLabel, todayET, daysBetween } from '@/lib/compliance'
 import { loadFiles, type EmployeeFile, type Row } from '@/lib/compliance-data'
 import { auditAll } from '@/lib/compliance-audit'
 
@@ -17,6 +17,8 @@ export type CheckResult = {
   sent: number
   failed: string[]
   digest: boolean
+  /** ET date of the latest weekly digest on file before this run (null = none ever sent). */
+  lastDigest: string | null
 }
 
 function esc(s: string): string {
@@ -80,12 +82,21 @@ export async function findDueNotices(admin: SupabaseClient, companyId: string) {
     if (!mine.length) return true
     if (c.stage !== 'expired') return false
     const last = mine.map(l => l.sent_at as string).sort().at(-1)!
-    return daysBetween(last.slice(0, 10), today) >= Math.max(1, settings.overdue_repeat_days)
+    // sent_at reads back in UTC: an evening send would count as the next day without converting to ET first.
+    return daysBetween(dateET(last), today) >= Math.max(1, settings.overdue_repeat_days)
   })
   return { settings, files, due, today }
 }
 
-/** Plan the emails for today's notices (+ the weekly digest when it's digest day). */
+/** ET date of the latest weekly digest sent for this company, or null if none has ever gone. */
+export async function lastDigestDate(admin: SupabaseClient, companyId: string): Promise<string | null> {
+  const { data } = await admin.from('hr_notice_log').select('expiration_date')
+    .eq('company_id', companyId).eq('stage', 'digest')
+    .order('expiration_date', { ascending: false }).limit(1)
+  return ((data ?? [])[0]?.expiration_date as string | undefined) ?? null
+}
+
+/** Plan the emails for today's notices (+ the weekly digest when this week's hasn't gone yet). */
 export async function planEmails(admin: SupabaseClient, companyId: string, opts: { forceDigest?: boolean } = {}) {
   const { settings, files, due, today } = await findDueNotices(admin, companyId)
   const emails: OutgoingEmail[] = []
@@ -141,12 +152,13 @@ export async function planEmails(admin: SupabaseClient, companyId: string, opts:
   }
 
   // 3) Weekly digest to management: the whole picture, including missing DQF paperwork.
+  // Due once per digest week (lib/compliance.ts digestDue): on the digest weekday, or on the next run that week if the
+  // digest-day run was missed, so a late or skipped check can't drop the week's digest — and never twice in a week.
   let digest = false
-  const weekday = new Date(`${today}T12:00:00Z`).getUTCDay()
+  const lastDigest = settings.weekly_digest || opts.forceDigest ? await lastDigestDate(admin, companyId) : null
   const digestTo = [...new Set([...settings.management_emails, ...settings.dqf_management_emails, ...settings.cert_management_emails])]
-  if ((settings.weekly_digest && weekday === settings.digest_weekday) || opts.forceDigest) {
-    const { data: already } = await admin.from('hr_notice_log').select('id').eq('company_id', companyId).eq('stage', 'digest').eq('expiration_date', today).limit(1)
-    if ((!already?.length || opts.forceDigest) && digestTo.length) {
+  if ((settings.weekly_digest && digestDue(today, settings.digest_weekday, lastDigest)) || opts.forceDigest) {
+    if (digestTo.length) {
       digest = true
       const windowMax = Math.max(...settings.dqf_notice_days, ...settings.cert_notice_days, 0)
       const expiring: { who: string; what: string; when: string; status: string; tone: 'red' | 'amber' | 'gray' }[] = []
@@ -180,7 +192,7 @@ export async function planEmails(admin: SupabaseClient, companyId: string, opts:
     }
   }
 
-  return { settings, due, emails, digest, today }
+  return { settings, due, emails, digest, today, lastDigest }
 }
 
 /**
@@ -188,10 +200,10 @@ export async function planEmails(admin: SupabaseClient, companyId: string, opts:
  * otherwise returns what it *would* send. Every sent notice is logged so it is never repeated.
  */
 export async function runComplianceCheck(admin: SupabaseClient, companyId: string, opts: { dryRun?: boolean; forceDigest?: boolean; onlyTo?: string } = {}): Promise<CheckResult> {
-  const { settings, due, emails: planned, digest, today } = await planEmails(admin, companyId, { forceDigest: opts.forceDigest })
+  const { settings, due, emails: planned, digest, today, lastDigest } = await planEmails(admin, companyId, { forceDigest: opts.forceDigest })
   const emails = opts.onlyTo ? planned.filter(e => e.to === opts.onlyTo) : planned
   const result: CheckResult = {
-    today, emailsEnabled: settings.emails_enabled, notices: due.length, digest,
+    today, emailsEnabled: settings.emails_enabled, notices: due.length, digest, lastDigest,
     emails: emails.map(e => ({ to: e.to, subject: e.subject, kind: e.kind, items: e.notices.length })),
     sent: 0, failed: [],
   }

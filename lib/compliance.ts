@@ -150,8 +150,35 @@ export function isRequiredFor(
 }
 
 // ── Dates (all plain YYYY-MM-DD, compared in America/New_York) ────────────────
+const ET_DATE = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' })
+/** The America/New_York calendar date of a moment, e.g. a timestamptz like hr_notice_log.sent_at (which reads back in UTC). */
+export function dateET(at: string | Date): string {
+  return ET_DATE.format(typeof at === 'string' ? new Date(at) : at)
+}
 export function todayET(): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+  return dateET(new Date())
+}
+/** Day of the week of a plain YYYY-MM-DD date, 0 = Sunday … 6 = Saturday. */
+export function weekdayOf(iso: string): number {
+  return new Date(`${iso.slice(0, 10)}T12:00:00Z`).getUTCDay()
+}
+export function addDaysISO(iso: string, days: number): string {
+  const d = new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10) + days))
+  return d.toISOString().slice(0, 10)
+}
+/** First day of the digest week `today` is in: the latest date on or before `today` that falls on the digest weekday. */
+export function digestWeekStart(today: string, digestWeekday: number): string {
+  return addDaysISO(today, -((weekdayOf(today) - digestWeekday + 7) % 7))
+}
+/**
+ * Is the weekly roll-up due on this run? One per digest week (the digest weekday and the six days after it).
+ * It goes out on the digest weekday, or — if that day's check was missed or ran too early/late to count as that day —
+ * on the next run that week, so a digest that is 7+ days old always goes out. A second one in the same week never does.
+ * `lastDigest` is the ET date of the latest digest sent (hr_notice_log stage 'digest'), or null if none ever went.
+ */
+export function digestDue(today: string, digestWeekday: number, lastDigest: string | null): boolean {
+  if (!lastDigest) return true
+  return lastDigest.slice(0, 10) < digestWeekStart(today, digestWeekday)
 }
 export function daysBetween(fromISO: string, toISO: string): number {
   const a = Date.UTC(+fromISO.slice(0, 4), +fromISO.slice(5, 7) - 1, +fromISO.slice(8, 10))
