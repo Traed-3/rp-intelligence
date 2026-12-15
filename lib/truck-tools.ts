@@ -209,6 +209,18 @@ export type ToolScanResult = { checked: number; withTools: number; tools: number
 
 const REPLY = /^\s*(?:(?:re|fwd?|fw)\s*:\s*)+/i
 const AMOUNT = /^\s*(-?)\s*\$?\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?/
+/**
+ * Which copy of a receipt emailed more than once is kept ("39.70-TEC stop rust…" and "39.70-stop rust…", or a second email
+ * that adds the truck). Copies are given as the trucks their subjects name. The copy naming the most trucks wins when every
+ * other copy's trucks are part of it (none named counts as part of any); the first one sent wins a tie. Copies naming
+ * different trucks ("…TOOL STOCK Q17" and "…TOOL STOCK O15") were meant for both: null, keep them all.
+ */
+export function keptCopy<T extends { id: string; received_at: string; units: string[] }>(copies: readonly T[]): T | null {
+  const widest = [...copies].sort((a, b) => b.units.length - a.units.length || Date.parse(a.received_at) - Date.parse(b.received_at) || a.id.localeCompare(b.id))[0]
+  if (!widest) return null
+  return copies.every(c => c.units.every(u => widest.units.includes(u))) ? widest : null
+}
+
 /** The subject with any Re:/Fwd: and the leading amount taken off, so the amount is never read as a unit number. */
 export const subjectWithoutAmount = (s: string) => s.replace(REPLY, '').replace(AMOUNT, ' ').trim()
 /** "Return" / "refund" in the subject: a return receipt, whatever sign the amount has. */
@@ -312,6 +324,37 @@ export async function scanReceiptsForTools(opts: { limit?: number; docIds?: stri
     }
 
     const companyAssets = (assets ?? []).filter(a => a.company_id === d.company_id) as (TruckAsset & { status: string | null })[]
+
+    // The same receipt emailed twice: same sender, the same total to the cent and the same number of lines, within two weeks
+    // (the printed words can read differently off two photos). One copy keeps the tools (keptCopy); the rest are skipped and
+    // what they filed is cleared, except rows a person moved or set aside.
+    const total = num(ex.total)
+    if (total != null && total > 0 && lines.length && d.sender_email) {
+      const t0 = Date.parse(d.received_at)
+      const { data: twinsRaw } = await admin.from('billing_inbox_documents').select('id, subject, received_at, extracted')
+        .eq('company_id', d.company_id).in('inbox', RECEIPT_INBOXES as unknown as string[]).eq('extract_status', 'done')
+        .ilike('sender_email', d.sender_email.replace(/[%_\\]/g, '\\$&')).neq('id', d.id)
+        .gte('received_at', new Date(t0 - 14 * 86_400_000).toISOString()).lte('received_at', new Date(t0 + 14 * 86_400_000).toISOString())
+      const twins = (twinsRaw ?? []).filter(t => {
+        const e = (t.extracted ?? {}) as { total?: unknown; lines?: unknown }
+        return num(e.total) === total && Array.isArray(e.lines) && e.lines.length === lines.length
+      })
+      if (twins.length) {
+        const unitsOf = (subj: string | null) => trucksIn(subjectWithoutAmount(html(subj)), companyAssets).map(a => a.id)
+        const copies = [{ id: d.id, received_at: d.received_at, units: unitsOf(d.subject) },
+          ...twins.map(t => ({ id: t.id as string, received_at: t.received_at as string, units: unitsOf(t.subject as string) }))]
+        const kept = keptCopy(copies)
+        if (kept) {
+          const dropped = copies.filter(c => c.id !== kept.id).map(c => c.id)
+          await admin.from('asset_tool_items').delete().in('source_document_id', dropped).is('created_by', null)
+            .or('truck_source.is.null,truck_source.not.in.(office,not_truck)')
+          await admin.from('billing_inbox_documents').update({ tools_scanned_at: new Date().toISOString(), tools_scan: { skipped: 'same receipt sent twice', kept: kept.id } })
+            .in('id', dropped.filter(id => id !== d.id))
+          if (kept.id !== d.id) { skip('same receipt sent twice'); await markRead(d.id, { skipped: 'same receipt sent twice', kept: kept.id }); return }
+        }
+      }
+    }
+
     // The amount at the front is never a unit: "337.79-TEC-SU-10335" is not truck 337.
     let trucks = trucksIn(subjectWithoutAmount(subject), companyAssets)
     let truckSource: 'subject' | 'receipt' | 'expense' | null = trucks.length ? 'subject' : null

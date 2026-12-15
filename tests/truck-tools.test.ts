@@ -8,7 +8,7 @@ vi.mock('@/lib/receipt-submitter', () => ({ resolveSubmitter: async () => ({ pro
 vi.mock('@/lib/asset-tools', () => ({ DEFAULT_REPEAT_WINDOW_MONTHS: 12, loadRepeatsForNewItem: async () => [] }))
 vi.mock('@/lib/notifications', () => ({ notifyRepeatToolPurchase: async () => {} }))
 
-const { trucksIn, toolCost, lineAmount, canAssignTools, SHOP_STOCK, subjectAmount, subjectWithoutAmount, truckPickerGroups } = await import('@/lib/truck-tools')
+const { trucksIn, toolCost, lineAmount, canAssignTools, SHOP_STOCK, subjectAmount, subjectWithoutAmount, truckPickerGroups, keptCopy } = await import('@/lib/truck-tools')
 
 const fleet = [
   { id: 'o15', unit_number: 'O15' },
@@ -125,6 +125,23 @@ describe('truckPickerGroups', () => {
     expect(g.trucks.map(x => x.id)).toEqual(['1'])
     expect(g.other.map(x => x.id)).toEqual(['2'])
     expect(truckPickerGroups(a, '4').trucks.map(x => x.id)).toEqual(['1', '4'])
+  })
+})
+
+describe('keptCopy', () => {
+  const c = (id: string, day: number, units: string[]) => ({ id, received_at: `2026-03-${10 + day}T12:00:00Z`, units })
+  it('keeps the copy that names the truck', () => {
+    expect(keptCopy([c('a', 0, []), c('b', 1, ['p16'])])?.id).toBe('b')
+  })
+  it('keeps the first one sent when they read the same', () => {
+    expect(keptCopy([c('b', 4, []), c('a', 0, [])])?.id).toBe('a')
+    expect(keptCopy([c('b', 2, ['q17']), c('a', 0, ['q17'])])?.id).toBe('a')
+  })
+  it('keeps the copy naming both trucks over one naming one of them', () => {
+    expect(keptCopy([c('a', 0, ['nn14']), c('b', 0, ['nn14', 'p16'])])?.id).toBe('b')
+  })
+  it('keeps both when they name different trucks', () => {
+    expect(keptCopy([c('a', 0, ['q17']), c('b', 0, ['o15'])])).toBeNull()
   })
 })
 
