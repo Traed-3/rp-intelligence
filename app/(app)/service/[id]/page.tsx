@@ -8,10 +8,15 @@ import { createServiceTicket } from '@/app/(app)/service/tickets/actions'
 import { completionLabel, ticketStatusMeta } from '@/lib/service-tickets'
 import { createJobFromWorkOrder } from '@/app/(app)/construction/actions'
 import { linkConstructionJob } from '@/app/(app)/service/actions'
-import { loadConstructionLinks, woTokens } from '@/lib/svc-construction-link'
+import { loadConstructionLinks, loadEmailHandoffs, woTokens } from '@/lib/svc-construction-link'
 import { CON_STAGE_LABEL, CON_DONE_STAGES } from '@/lib/con-stage'
 import { canWriteConstruction } from '@/lib/construction'
 import { TicketDocsCard, TICKET_DOC_COLUMNS, type TicketDocRow } from '@/components/svc/ticket-docs-card'
+
+/** Eastern date and 24-hour time (RP uses military time). */
+function fmtEastern(d: string): string {
+  return new Date(d).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric', year: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+}
 
 function fmt(d: string | null): string {
   if (!d) return '—'
@@ -46,7 +51,10 @@ export default async function WorkOrderDetailPage({
   const canConstruction = canWriteConstruction({ id: user?.id, role: (profile as { role?: string } | null)?.role })
   // The construction job carrying this call's WO# (if it was handed off), else probable jobs at the same site.
   const links = await loadConstructionLinks(admin, profile!.company_id)
-  const link = (w as any).portal_wo_number ? links.get((w as any).portal_wo_number) : undefined
+  const wo = String(w.portal_wo_number ?? '').toUpperCase()
+  const link = wo ? links.get(wo) : undefined
+  // Emailed to econstruction.rp but no job carries the WO# yet.
+  const handoff = wo && !link ? (await loadEmailHandoffs(admin, profile!.company_id, { wo })).get(wo) : undefined
   const siteDigits = String((w as any).site_number ?? '').replace(/\D/g, '')
   const { data: siteJobs } = !link && canConstruction && siteDigits.length >= 4
     ? await admin.from('con_jobs').select('id, job_number, site_number, stage, status_detail, work_order_number, updated_at').eq('company_id', profile!.company_id).ilike('site_number', `%${siteDigits}%`).order('updated_at', { ascending: false }).limit(12)
@@ -102,7 +110,18 @@ export default async function WorkOrderDetailPage({
               : 'This call completes automatically when the job reaches close-out, invoicing or complete.'}
           </p>
         </div>
-      ) : canConstruction && (
+      ) : (<>
+        {handoff && (
+          <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-5">
+            <p className="text-sm font-semibold text-amber-900">🏗 Sent to construction</p>
+            <p className="text-sm text-amber-800 mt-1">
+              Emailed to econstruction{handoff.sentBy ? <> by {handoff.sentBy}</> : null} on {fmtEastern(handoff.firstAt)}
+              {handoff.emails > 1 && <> · {handoff.emails} emails, last {fmtEastern(handoff.lastAt)}</>}.
+            </p>
+            <p className="text-xs text-amber-700 mt-1.5">No construction job carries this WO # yet. Once one does, this call follows that job.</p>
+          </div>
+        )}
+        {canConstruction && (
         <div className="mb-5 space-y-3">
           <form action={createJobFromWorkOrder.bind(null, w.id)}><button type="submit" className="rounded-lg border border-gray-300 bg-card text-gray-800 text-sm font-medium px-4 py-2 hover:bg-gray-50">Create construction job →</button></form>
           {probableJobs.length > 0 && (
@@ -123,7 +142,8 @@ export default async function WorkOrderDetailPage({
             </div>
           )}
         </div>
-      )}
+        )}
+      </>)}
 
       {w.return_trip_needed && (
         <div className="bg-red-50 border border-red-200 rounded-xl p-4 mb-5">

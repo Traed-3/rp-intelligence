@@ -13,3 +13,6 @@ export const CON_STAGE_LABEL: Record<string, string> = {
 }
 
 export type ConstructionTag = { jobId: string; jobNumber: string | null; stage: string }
+
+/** A call emailed to econstruction.rp that no construction job carries yet: when, and by whom. */
+export type HandoffTag = { at: string; by: string | null }

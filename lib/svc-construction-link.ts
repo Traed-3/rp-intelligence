@@ -80,3 +80,73 @@ export async function loadConstructionLinks(admin: Admin, companyId: string): Pr
   }
   return out
 }
+
+// ── Calls emailed to construction ───────────────────────────────────────────────
+
+/**
+ * A call emailed to econstruction.rp (a service manager forwarding the dispatch, construction replying on it)
+ * is in construction's hands before any job carries its WO#; some never get a job at all. Trae, 12/15/26:
+ * "make sure the dashboard shows the calls to construction".
+ */
+export type EmailHandoff = {
+  /** First company email in econstruction with this WO# in the subject = when it was handed over. */
+  firstAt: string
+  lastAt: string
+  /** Who sent that first email (display name, else the address). */
+  sentBy: string | null
+  emails: number
+}
+
+export const ECONSTRUCTION_ADDRESS = 'econstruction.rp@gmail.com'
+const COMPANY_MAILBOXES = new Set(['econstruction.rp@gmail.com', 'rpdispatcher@gmail.com', 'rpinvoicing@gmail.com'])
+
+/** RPS staff and RPS mailboxes. A customer or vendor writing about a WO# is not a hand-off. */
+export function isCompanySender(addr: string | null | undefined): boolean {
+  const a = (addr ?? '').trim().toLowerCase()
+  return COMPANY_MAILBOXES.has(a) || /^[a-z0-9.+-]+\.rp@(?:gmail\.com|proton\.me|icloud\.com)$/.test(a)
+}
+
+export type HandoffMessage = { subject: string | null; from_addr: string | null; from_name: string | null; date: string | null }
+
+/** WO# → hand-off, from econstruction messages (any order). Pure, so it is tested on its own. */
+export function handoffsFrom(messages: HandoffMessage[]): Map<string, EmailHandoff> {
+  const out = new Map<string, EmailHandoff>()
+  const sorted = messages.filter(m => m.date && isCompanySender(m.from_addr)).sort((a, b) => a.date!.localeCompare(b.date!))
+  for (const m of sorted) {
+    for (const wo of woTokens(m.subject)) {
+      const prev = out.get(wo)
+      if (prev) { prev.lastAt = m.date!; prev.emails++; continue }
+      out.set(wo, { firstAt: m.date!, lastAt: m.date!, sentBy: m.from_name?.trim() || m.from_addr?.trim().toLowerCase() || null, emails: 1 })
+    }
+  }
+  return out
+}
+
+/**
+ * Calls emailed to econstruction, read from RPMail's index of that mailbox (`rpmail_messages`, kept current
+ * every 5 minutes; no Gmail call). `wo` narrows it to one call (the call page); otherwise the last `days` days.
+ * Empty when the mailbox is not connected to RPMail.
+ */
+export async function loadEmailHandoffs(admin: Admin, companyId: string, opts: { wo?: string; days?: number } = {}): Promise<Map<string, EmailHandoff>> {
+  const wo = opts.wo ? woTokens(opts.wo)[0] : undefined
+  if (opts.wo && !wo) return new Map()
+  const { data: boxes } = await admin.from('rpmail_mailboxes').select('id').eq('company_id', companyId).eq('address', ECONSTRUCTION_ADDRESS)
+  const ids = (boxes ?? []).map(b => b.id as string)
+  if (!ids.length) return new Map()
+
+  const since = new Date(Date.now() - (opts.days ?? 365) * 24 * 60 * 60 * 1000).toISOString()
+  const rows: HandoffMessage[] = []
+  const PAGE = 1000
+  for (let from = 0; from < 20 * PAGE; from += PAGE) {
+    let q = admin.from('rpmail_messages').select('subject, from_addr, from_name, date').in('mailbox_id', ids)
+    q = wo ? q.ilike('subject', `%${wo}%`) : q.or('subject.ilike.%WOT%,subject.ilike.%FWKD%').gte('date', since)
+    const { data, error } = await q.order('date', { ascending: true }).range(from, from + PAGE - 1)
+    if (error || !data?.length) break
+    rows.push(...(data as HandoffMessage[]))
+    if (data.length < PAGE) break
+  }
+  const all = handoffsFrom(rows)
+  if (!wo) return all
+  const one = all.get(wo)
+  return one ? new Map([[wo, one]]) : new Map()
+}
