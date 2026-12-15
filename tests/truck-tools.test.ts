@@ -8,7 +8,7 @@ vi.mock('@/lib/receipt-submitter', () => ({ resolveSubmitter: async () => ({ pro
 vi.mock('@/lib/asset-tools', () => ({ DEFAULT_REPEAT_WINDOW_MONTHS: 12, loadRepeatsForNewItem: async () => [] }))
 vi.mock('@/lib/notifications', () => ({ notifyRepeatToolPurchase: async () => {} }))
 
-const { trucksIn, toolCost, lineAmount, canAssignTools, SHOP_STOCK, subjectAmount, subjectWithoutAmount, truckPickerGroups, keptCopy } = await import('@/lib/truck-tools')
+const { trucksIn, toolCost, lineAmount, canAssignTools, SHOP_STOCK, subjectAmount, subjectWithoutAmount, truckPickerGroups, keptCopy, vendorKey, datesClose } = await import('@/lib/truck-tools')
 
 const fleet = [
   { id: 'o15', unit_number: 'O15' },
@@ -142,6 +142,18 @@ describe('keptCopy', () => {
   })
   it('keeps both when they name different trucks', () => {
     expect(keptCopy([c('a', 0, ['q17']), c('b', 0, ['o15'])])).toBeNull()
+  })
+})
+
+describe('vendorKey / datesClose', () => {
+  it('matches one vendor written two ways', () => {
+    expect(vendorKey('The Home Depot #4602')).toBe(vendorKey('Home Depot'))
+    expect(vendorKey("Lowe's Home Centers, LLC")).not.toBe(vendorKey('The Home Depot'))
+  })
+  it('allows a receipt date read a day off', () => {
+    expect(datesClose('2026-05-25', '2026-05-26')).toBe(true)
+    expect(datesClose('2026-05-01', '2026-05-26')).toBe(false)
+    expect(datesClose(null, '2026-05-26')).toBe(true)
   })
 })
 
