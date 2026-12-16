@@ -23,10 +23,18 @@ describe('jobChoices', () => {
     expect(jobChoices(rows)[2].siblings).toBe(1)
   })
 
-  it('leaves the WO# off for the outside-surveyor role and still shows the job #', () => {
-    const [a] = jobChoices(rows, { showWo: false })
+  it('gives the outside-surveyor role only the site, job #, brand and state', () => {
+    const [a] = jobChoices(rows, { limited: true })
     expect(a.title).toBe('40312')
-    expect(a.sub.startsWith('40312-26 ·')).toBe(true)
+    expect(a.sub).toBe('40312-26 · 7-Eleven')
+    expect(a.hay).not.toContain('wot')
+    expect(a.hay).not.toContain('udc')
+  })
+
+  it('never sends the bracketed office notes, not even in the search text', () => {
+    const [c] = jobChoices([{ id: 'x', site_number: '28960', scope_of_work: 'Canopy poles\n[Bid package from Paul, 804-930-7012] more' }])
+    expect(c.hay).not.toContain('804-930-7012')
+    expect(c.hay).toContain('canopy poles')
   })
 
   it('shows the state when there is one and skips empty parts', () => {

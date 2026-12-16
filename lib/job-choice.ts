@@ -20,11 +20,12 @@ export function scopeLine(scope: string | null | undefined, max = 80): string {
 }
 
 /**
- * `showWo` false hides the work order number (the locked-down outside-surveyor role only). Keeps the order it is given,
- * except that jobs at one site come together in job-number order (40312-26 before 40312-26A).
+ * `limited` = the locked-down outside-surveyor role: no WO#, no stage and no scope go to its browser, only the site, job #,
+ * brand and state. Keeps the order it is given, except that jobs at one site come together in job-number order
+ * (40312-26 before 40312-26A). Only the cleaned scope (`scopeLine`: office notes in brackets dropped) ever leaves the server.
  */
-export function jobChoices(rows: JobChoiceRow[], opts: { showWo?: boolean; brand?: boolean; state?: boolean } = {}): JobChoice[] {
-  const { showWo = true, brand = true, state = true } = opts
+export function jobChoices(rows: JobChoiceRow[], opts: { limited?: boolean } = {}): JobChoice[] {
+  const limited = !!opts.limited
   const key = (r: JobChoiceRow) => (r.site_number ?? '').trim().toUpperCase()
   const perSite = new Map<string, number>(), firstAt = new Map<string, number>()
   rows.forEach((r, i) => { const k = key(r); if (k) { perSite.set(k, (perSite.get(k) ?? 0) + 1); if (!firstAt.has(k)) firstAt.set(k, i) } })
@@ -33,16 +34,16 @@ export function jobChoices(rows: JobChoiceRow[], opts: { showWo?: boolean; brand
     at(a.r, a.i) - at(b.r, b.i) || (a.r.job_number ?? '').localeCompare(b.r.job_number ?? '', undefined, { numeric: true }) || a.i - b.i)
   return ordered.map(({ r }) => {
     const site = (r.site_number ?? '').trim()
-    const wo = showWo ? (r.work_order_number ?? '').trim() : ''
+    const wo = limited ? '' : (r.work_order_number ?? '').trim()
     const title = [site || r.job_number || 'Job', wo].filter(Boolean).join(' · ')
     const sub = [
       r.job_number && r.job_number !== site ? r.job_number : '',
-      brand ? r.gas_brand ?? '' : '',
-      state ? r.state ?? '' : '',
-      r.stage ? CON_STAGE_LABEL[r.stage] ?? r.stage : '',
-      scopeLine(r.scope_of_work),
+      r.gas_brand ?? '',
+      r.state ?? '',
+      limited || !r.stage ? '' : CON_STAGE_LABEL[r.stage] ?? r.stage,
+      limited ? '' : scopeLine(r.scope_of_work),
     ].filter(Boolean).join(' · ')
-    const hay = `${title} ${sub} ${(r.scope_of_work ?? '').slice(0, 300)}`.toLowerCase()
+    const hay = `${title} ${sub} ${limited ? '' : scopeLine(r.scope_of_work, 300)}`.toLowerCase()
     return { id: r.id, title, sub, siblings: site ? perSite.get(site.toUpperCase()) ?? 1 : 1, hay }
   })
 }

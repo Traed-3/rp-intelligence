@@ -28,8 +28,8 @@ export default async function ContainmentTestsPage() {
   // A site that was tested before keeps the facility name used then.
   const priorName = new Map<string, string>()
   for (const t of tests ?? []) if (t.site_number && t.facility_name && !priorName.has(t.site_number.toUpperCase())) priorName.set(t.site_number.toUpperCase(), t.facility_name)
-  // Two lines per job in the picker: site + WO# (everyone but the outside-surveyor role), then job #, stage and scope.
-  const choice = new Map(jobChoices((jobs ?? []).map(j => ({ ...j, state: sites.get(j.id)?.state ?? null })), { showWo: !profile.surveyOnly }).map(c => [c.id, c]))
+  // Two lines per job in the picker: site + WO#, then job #, stage and scope (the outside-surveyor role gets site, job # and brand only).
+  const choice = new Map(jobChoices((jobs ?? []).map(j => ({ ...j, state: sites.get(j.id)?.state ?? null })), { limited: profile.surveyOnly }).map(c => [c.id, c]))
   const jobOptions = (jobs ?? []).map(j => {
     const r = sites.get(j.id)
     const facility = priorName.get((j.site_number ?? '').toUpperCase()) ?? r?.facility_name ?? ''
