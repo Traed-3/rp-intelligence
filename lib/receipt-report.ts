@@ -14,6 +14,7 @@ import { createClient } from '@/lib/supabase/server'
 import { noAccountingOrHr } from '@/lib/role-access'
 import { safeReceiptUrl } from '@/lib/receipt-url'
 import { chargedTo, type ChargeKind } from '@/lib/expense-display'
+import { looksLikeFuel } from '@/lib/charge-suggest'
 
 /** Who may tick receipts off against a bill. Everyone else who can open Expenses can still read the report. */
 export const RECEIPT_CHECK_ROLES: readonly string[] = ['owner', 'manager', 'office_staff', 'construction_manager', 'construction_superintendent', 'construction_admin']
@@ -51,6 +52,9 @@ export type ReceiptRow = {
   receiptUrl: string | null
   receiptIsImage: boolean
   checked: boolean
+  profileId: string | null  // who sent it, when they have a login
+  assetId: string | null
+  fuel: boolean             // fuel stays on the truck: no "Possibly <site>" hint
   checkedAt: string | null
 }
 
@@ -144,6 +148,7 @@ type Raw = {
   expense_type: string | null; store_number: string | null; project_number: string | null; category_custom: string | null
   payment_method_code: string | null; card_last4: string | null; receipt_url: string | null
   submitter_name: string | null; submitter_email: string | null; statement_checked_at: string | null
+  submitted_by: string | null; asset_id: string | null; is_fuel: boolean | null; gallons: number | string | null
   assets: { unit_number: string | null } | null
   con_jobs: { site_number: string | null } | null
   expense_categories: { name: string | null } | null
@@ -172,6 +177,9 @@ function toRow(e: Raw): ReceiptRow {
     receiptUrl: url,
     receiptIsImage: !!url && /\.(jpe?g|png|gif|webp)(\?|$)/i.test(url),
     checked: !!e.statement_checked_at,
+    profileId: e.submitted_by,
+    assetId: e.asset_id,
+    fuel: looksLikeFuel(e),
     checkedAt: e.statement_checked_at,
   }
 }
@@ -198,7 +206,7 @@ export async function loadReceiptReport(companyId: string, f: ReceiptFilters) {
   // PostgREST hands back at most 1,000 rows a request, so page through long ranges.
   for (let page = 0; page < 20; page++) {
     const { data, error } = await admin.from('expenses')
-      .select('id, expense_date, amount, vendor, description, expense_type, store_number, project_number, category_custom, payment_method_code, card_last4, receipt_url, submitter_name, submitter_email, statement_checked_at, assets(unit_number), con_jobs(site_number), expense_categories(name), profiles!expenses_submitted_by_fkey(full_name, email)')
+      .select('id, expense_date, amount, vendor, description, expense_type, submitted_by, asset_id, is_fuel, gallons, store_number, project_number, category_custom, payment_method_code, card_last4, receipt_url, submitter_name, submitter_email, statement_checked_at, assets(unit_number), con_jobs(site_number), expense_categories(name), profiles!expenses_submitted_by_fkey(full_name, email)')
       .eq('company_id', companyId)
       .gte('expense_date', f.from).lte('expense_date', f.to)
       .order('expense_date').order('created_at').order('id')
