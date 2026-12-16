@@ -4,6 +4,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { ExpenseForm } from './expense-form'
+import { jobChoices } from '@/lib/job-choice'
 import { createExpense } from '../actions'
 import { noAccountingOrHr, roleMayVisit } from '@/lib/role-access'
 import { TitleIcon } from '@/components/ui/title-icon'
@@ -42,7 +43,7 @@ export default async function NewExpensePage({ searchParams }: { searchParams: P
       .eq('company_id', profile!.company_id)
       .not('status', 'in', '(completed,closed,deferred)')
       .order('updated_at', { ascending: false }).limit(30),
-    admin.from('con_jobs').select('id, site_number, work_order_number, stage')
+    admin.from('con_jobs').select('id, site_number, job_number, work_order_number, gas_brand, stage, scope_of_work')
       .eq('company_id', profile!.company_id).neq('stage', 'complete')
       .order('site_number').limit(500),
     admin.from('expenses').select('store_number')
@@ -113,7 +114,7 @@ export default async function NewExpensePage({ searchParams }: { searchParams: P
           assetCategories={assetCategories ?? []}
           storeCategories={storeCategories ?? []}
           openTickets={openTickets ?? []}
-          constructionJobs={constructionJobs ?? []}
+          constructionJobs={jobChoices(constructionJobs ?? [])}
           storeNumbers={storeNumbers}
           projectCategories={projectCategories}
           sourceDoc={sourceDoc}

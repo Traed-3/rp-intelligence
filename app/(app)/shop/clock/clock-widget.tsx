@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, useTransition } from 'react'
+import { JobSelect, type JobSelectOption } from '@/components/construction/job-select'
 
 function formatElapsed(ms: number) {
   const totalSecs = Math.floor(ms / 1000)
@@ -33,7 +34,8 @@ export function ClockWidget({
   clockInAction: (target?: { con_job_id?: string | null; store_number?: string | null }) => Promise<void>
   clockOutAction: () => Promise<void>
   setJobAction?: (target: { con_job_id?: string | null; store_number?: string | null }) => Promise<void>
-  jobs?: { id: string; label: string }[]
+  /** Two lines per job (`jobChoices` in lib/job-choice.ts). */
+  jobs?: JobSelectOption[]
   currentJobId?: string | null
   currentStore?: string | null
 }) {
@@ -101,11 +103,8 @@ export function ClockWidget({
       {jobs.length > 0 && (
         <div className="mt-6 text-left">
           <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">{isClockedIn ? 'Working on' : 'Clock into'}</label>
-          <select value={jobId} onChange={e => setJobId(e.target.value)}
-            className="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-            <option value="">Shop / no job</option>
-            {jobs.map(j => <option key={j.id} value={j.id}>{j.label}</option>)}
-          </select>
+          <JobSelect jobs={jobs} value={jobId} onChange={setJobId} emptyLabel="Shop / no job"
+            inp="w-full rounded-xl border border-gray-300 bg-card px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
           {!jobId && (
             <input value={store} onChange={e => setStore(e.target.value)} placeholder="Or store # (service call)"
               className="mt-2 w-full rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />

@@ -7,6 +7,7 @@ import { DAILY_UPDATE_EMAIL_TO, shortDate } from '@/lib/daily-project-update'
 import { TitleIcon } from '@/components/ui/title-icon'
 import { DailyProjectUpdateForm, type UpdateJob } from '@/components/forms/daily-project-update-form'
 import { saveProjectUpdate, addUpdateFile, emailProjectUpdate } from './actions'
+import { jobChoices } from '@/lib/job-choice'
 
 export const dynamic = 'force-dynamic'
 
@@ -46,8 +47,8 @@ export default async function DailyProjectUpdatePage({ searchParams }: { searchP
 
   const [{ data: me }, { data: jobRows }, { data: peopleRows }, { data: recentRows }] = await Promise.all([
     admin.from('profiles').select('full_name').eq('id', profile.id).single(),
-    admin.from('con_jobs').select('id, site_number, job_number, scope_of_work, stage')
-      .eq('company_id', profile.company_id).in('stage', DAILY_UPDATE_ACTIVE_STAGES as string[]).order('site_number'),
+    admin.from('con_jobs').select('id, site_number, job_number, work_order_number, gas_brand, scope_of_work, stage')
+      .eq('company_id', profile.company_id).in('stage', DAILY_UPDATE_ACTIVE_STAGES as string[]).order('site_number').order('job_number'),
     admin.from('profiles').select('full_name').eq('company_id', profile.company_id).eq('is_active', true).order('full_name'),
     (() => {
       const q = admin.from('con_daily_updates')
@@ -57,7 +58,9 @@ export default async function DailyProjectUpdatePage({ searchParams }: { searchP
     })(),
   ])
 
-  const jobs: UpdateJob[] = (jobRows ?? []).map(j => ({ id: j.id, site: j.site_number, number: j.job_number, scope: j.scope_of_work }))
+  // Two lines per job in the picker (Trae 12/16/26): site + WO#, then job #, brand, stage and scope.
+  const choice = new Map(jobChoices(jobRows ?? []).map(c => [c.id, c]))
+  const jobs: UpdateJob[] = (jobRows ?? []).map(j => ({ ...choice.get(j.id)!, site: j.site_number, number: j.job_number, scope: j.scope_of_work }))
   const people = [...new Set((peopleRows ?? []).map(p => (p.full_name ?? '').trim()).filter(Boolean))]
   const recent = (recentRows ?? []) as unknown as Recent[]
 

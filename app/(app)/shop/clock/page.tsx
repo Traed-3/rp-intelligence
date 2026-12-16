@@ -4,6 +4,7 @@ import { clockIn, clockOut, setClockJob, type ClockTarget } from '../actions'
 import { ClockWidget } from './clock-widget'
 import { saveClockReminder } from '../../time/actions'
 import { WEEKDAYS, nyDay, nyRange, parseClockReminder } from '@/lib/time-clock'
+import { jobChoices } from '@/lib/job-choice'
 
 export default async function ClockPage({ searchParams }: { searchParams: Promise<{ reminder?: string }> }) {
   const { reminder: reminderMsg } = await searchParams
@@ -53,7 +54,7 @@ export default async function ClockPage({ searchParams }: { searchParams: Promis
   // Jobs a person can clock into — receipts they snap while clocked in default to this job.
   const { data: jobs } = await admin
     .from('con_jobs')
-    .select('id, site_number, work_order_number')
+    .select('id, site_number, job_number, work_order_number, gas_brand, stage, scope_of_work')
     .eq('company_id', profile!.company_id)
     .not('stage', 'in', '(complete,quoting)')
     .order('site_number')
@@ -89,7 +90,7 @@ export default async function ClockPage({ searchParams }: { searchParams: Promis
           clockInAction={handleClockIn}
           clockOutAction={handleClockOut}
           setJobAction={handleSetJob}
-          jobs={(jobs ?? []).map(j => ({ id: j.id as string, label: `${j.site_number ?? '—'}${j.work_order_number ? ` (${j.work_order_number})` : ''}` }))}
+          jobs={jobChoices(jobs ?? [])}
           currentJobId={openEntry?.con_job_id ?? null}
           currentStore={openEntry?.store_number ?? null}
         />

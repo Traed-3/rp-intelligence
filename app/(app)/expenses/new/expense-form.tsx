@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { Sparkles, Loader2, AlertTriangle, CreditCard, Truck, Store, HardHat, Package, Fuel } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ImageUpload } from '@/components/ui/image-upload'
+import { JobSelect, type JobSelectOption } from '@/components/construction/job-select'
 import type { ScanResult } from '@/lib/receipt-scan'
 
 type State = { error: string } | null
@@ -15,7 +16,8 @@ type Asset   = { id: string; unit_number: string; name: string | null; make: str
 type PM      = { id: string; code: string; name: string }
 type Cat     = { id: string; name: string }
 type Ticket  = { id: string; ticket_number: string; title: string }
-type ConJob  = { id: string; site_number: string | null; work_order_number: string | null; stage: string | null }
+/** Two lines per job in the project picker (`jobChoices` in lib/job-choice.ts). */
+type ConJob  = JobSelectOption
 
 type Fields = {
   expense_date: string; amount: string; vendor: string; description: string; notes: string
@@ -248,14 +250,7 @@ export function ExpenseForm({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className={lbl}>Construction Project {A('con_job_id')}</label>
-            <select name="con_job_id" className={inp + autoRing('con_job_id')} value={f.con_job_id} onChange={e => edit('con_job_id', e.target.value)}>
-              <option value="">— Select project —</option>
-              {constructionJobs.map(j => (
-                <option key={j.id} value={j.id}>
-                  {j.site_number ?? '—'}{j.work_order_number ? ` (${j.work_order_number})` : ''}
-                </option>
-              ))}
-            </select>
+            <JobSelect jobs={constructionJobs} name="con_job_id" inp={inp + autoRing('con_job_id')} value={f.con_job_id} onChange={v => edit('con_job_id', v)} emptyLabel="— Select project —" />
           </div>
           <div>
             <label className={lbl}>Or Project # <span className="font-normal text-gray-400">(field / service work)</span> {A('project_number')}</label>

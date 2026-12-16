@@ -6,6 +6,7 @@ import { surveyTitle, surveyTypeLabel, SURVEY_TYPES, SUMP_TYPES } from '@/lib/su
 import { createSurvey } from './actions'
 import { ContainmentJobFields } from '@/components/construction/containment-job-fields'
 import { resolveJobSites, fullAddress } from '@/lib/containment-test-sites'
+import { jobChoices } from '@/lib/job-choice'
 import { BRANDS } from '@/lib/service-tickets'
 import { ClipboardCheck } from '@/components/icons/solar'
 import { TitleIcon } from '@/components/ui/title-icon'
@@ -20,11 +21,13 @@ export default async function SurveysPage() {
   const admin = createAdminClient()
   const [{ data: surveys }, { data: jobs }, { data: me }] = await Promise.all([
     (() => { const q = admin.from('con_surveys').select('id, site_number, site_name, survey_type, survey_date, tech_name, status, job_id, updated_at').eq('company_id', profile.company_id); return (profile.ownOnly ? q.eq('created_by', profile.id) : q).order('updated_at', { ascending: false }).limit(60) })(),
-    admin.from('con_jobs').select('id, site_id, site_number, gas_brand, facility_address, work_order_number, stage').eq('company_id', profile.company_id).neq('stage', 'complete').order('site_number'),
+    admin.from('con_jobs').select('id, site_id, site_number, job_number, gas_brand, facility_address, work_order_number, stage, scope_of_work').eq('company_id', profile.company_id).neq('stage', 'complete').order('site_number').order('job_number'),
     admin.from('profiles').select('full_name, phone, email').eq('id', profile.id).single(),
   ])
   const sites = await resolveJobSites(admin, profile.company_id, jobs ?? [])
-  const jobOptions = (jobs ?? []).map(j => { const r = sites.get(j.id); const full = r ? fullAddress(r) : ''; return { id: j.id, label: `${j.site_number}${j.gas_brand ? ` · ${j.gas_brand}` : ''}${profile.fullAccess && j.work_order_number ? ` · ${j.work_order_number}` : ''}`, site_number: j.site_number ?? '', facility_name: r?.facility_name ?? '', address: full, city: '', zip: '', full_address: full } })
+  // Two lines per job in the picker: site + WO# (everyone but the outside-surveyor role), then job #, stage and scope.
+  const choice = new Map(jobChoices((jobs ?? []).map(j => ({ ...j, state: sites.get(j.id)?.state ?? null })), { showWo: !profile.surveyOnly }).map(c => [c.id, c]))
+  const jobOptions = (jobs ?? []).map(j => { const r = sites.get(j.id); const full = r ? fullAddress(r) : ''; return { ...choice.get(j.id)!, site_number: j.site_number ?? '', facility_name: r?.facility_name ?? '', address: full, city: '', zip: '', full_address: full } })
   const brands = [...new Set([...BRANDS, ...(jobs ?? []).map(j => j.gas_brand), ...(surveys ?? []).map(x => x.site_name)].filter((b): b is string => !!b && !!b.trim()))]
   const counts = new Map<string, number>()
   if (surveys?.length) {
