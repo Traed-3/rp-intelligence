@@ -42,7 +42,7 @@ export const guide: WrittenGuide = {
     { id: 'icon', title: 'ICON boot survey: start one', steps: [
       <>Press the <b>ICON Fittings Survey</b> tile. The page is called <b>ICON Fittings Survey</b>.</>,
       <>In the <b>New field survey</b> box, leave <b>Survey type</b> on <b>ICON Fittings Survey</b>. The other types say <b>(coming soon)</b>.</>,
-      <>Pick the job under <b>Job (fills site and address)</b>. No job yet? Leave it and type <b>Site #</b>, <b>Brand / name</b> and <b>Address</b> yourself.</>,
+      <>Tap the box under <b>Job (fills site, brand and address)</b> and pick the job. Each job shows its site and WO # on top, with the job #, stage and what the job is underneath; a site with two open jobs says so. Type a site, WO # or a word of the job in the search box to find it. No job yet? Leave it and type <b>Site #</b>, <b>Brand / name</b> and <b>Address</b> yourself.</>,
       <>Pick the <b>First sump type</b>: <b>UDC (dispenser)</b>, <b>STP (tank sump)</b> or <b>Other (vent / probe / transition)</b>. In <b>Number / product</b> put the dispenser numbers or the product, for example 1/2 or RUL.</>,
       <>Check <b>Date</b>, <b>Tech</b>, <b>Tech phone</b> and <b>Tech email</b>, then press <b>Start survey</b>.</>,
     ] },
@@ -60,7 +60,7 @@ export const guide: WrittenGuide = {
 
     { id: 'tests', title: 'Hydrostatic and spill bucket tests: start one', steps: [
       <>Press the <b>Hydrostatic Test Report</b> or the <b>Spill Bucket &amp; Overfill Tests</b> tile. Both open the same page, <b>Sump - UDC - Spill Bucket Hydro/Vacuum Test Reports</b>. You can also get there from Field Surveys with the green <b>Sump / UDC / Spill Bucket Tests</b> button.</>,
-      <>In the <b>New test</b> box, pick the job under <b>Job (fills site, address and state)</b>, or type <b>Site #</b>, <b>Facility name</b> and <b>Address (street, city, ST zip)</b>.</>,
+      <>In the <b>New test</b> box, tap the box under <b>Job (fills site, facility and address)</b> and pick the job: each one shows its site and WO #, then the job #, stage and what the job is, so two jobs at one site are easy to tell apart. Or type <b>Site #</b>, <b>Facility name</b> and <b>Address (street, city, ST zip)</b>.</>,
       <>Leave <b>Form</b> on <b>Auto from the site address</b>. A Maryland site prints on the MDE form. Every other state prints on the RPS hydro form.</>,
       <>Pick the <b>First item</b>, such as <b>Spill bucket</b>, <b>Stage I (vapor) bucket</b>, <b>Dispenser sump (UDC)</b> or <b>STP sump</b>, and its <b>Number / product</b>.</>,
       <>Check the <b>Test date</b> and press <b>Start test</b>.</>,

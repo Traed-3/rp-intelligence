@@ -6,6 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { requireFieldSurveys } from '@/lib/construction-guard'
 import { ContainmentJobFields } from '@/components/construction/containment-job-fields'
 import { resolveJobSites, fullAddress } from '@/lib/containment-test-sites'
+import { jobChoices } from '@/lib/job-choice'
 import { BRANDS } from '@/lib/service-tickets'
 import { surveyTitle, surveyTypeLabel, SUMP_TYPES, type SurveyRow, type SumpRow, type PhotoRow } from '@/lib/survey'
 import { SurveySumpCard } from '@/components/construction/survey-sump-card'
@@ -29,10 +30,12 @@ export default async function SurveyEditorPage({ params }: { params: Promise<{ i
   const [{ data: sumps }, { data: photos }, { data: jobs }] = await Promise.all([
     admin.from('con_survey_sumps').select('*').eq('survey_id', id).order('sort_order'),
     admin.from('con_survey_photos').select('*').eq('survey_id', id).order('sort_order'),
-    admin.from('con_jobs').select('id, site_id, site_number, gas_brand, facility_address, work_order_number').eq('company_id', profile.company_id).neq('stage', 'complete').order('site_number'),
+    admin.from('con_jobs').select('id, site_id, site_number, job_number, gas_brand, facility_address, work_order_number, stage, scope_of_work').eq('company_id', profile.company_id).neq('stage', 'complete').order('site_number').order('job_number'),
   ])
   const sites = await resolveJobSites(admin, profile.company_id, jobs ?? [])
-  const jobOptions = (jobs ?? []).map(j => { const r = sites.get(j.id); const full = r ? fullAddress(r) : ''; return { id: j.id, label: `${j.site_number}${j.gas_brand ? ` · ${j.gas_brand}` : ''}${profile.fullAccess && j.work_order_number ? ` · ${j.work_order_number}` : ''}`, site_number: j.site_number ?? '', facility_name: r?.facility_name ?? '', address: full, city: '', zip: '', full_address: full } })
+  // Two lines per job in the picker: site + WO# (everyone but the outside-surveyor role), then job #, stage and scope.
+  const choice = new Map(jobChoices((jobs ?? []).map(j => ({ ...j, state: sites.get(j.id)?.state ?? null })), { showWo: !profile.surveyOnly }).map(c => [c.id, c]))
+  const jobOptions = (jobs ?? []).map(j => { const r = sites.get(j.id); const full = r ? fullAddress(r) : ''; return { ...choice.get(j.id)!, site_number: j.site_number ?? '', facility_name: r?.facility_name ?? '', address: full, city: '', zip: '', full_address: full } })
   const brands = [...new Set([...BRANDS, ...(jobs ?? []).map(j => j.gas_brand), sv.site_name].filter((b): b is string => !!b && !!b.trim()))]
   const locked = sv.status !== 'draft'
   const photoList = (photos ?? []) as PhotoRow[]

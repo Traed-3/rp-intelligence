@@ -1,7 +1,9 @@
 'use client'
 import { useState, type ReactNode } from 'react'
+import { JobSelect, type JobSelectOption } from '@/components/construction/job-select'
 
-export type JobOption = { id: string; label: string; site_number: string; facility_name: string; address: string; city: string; zip: string; full_address: string }
+/** A job in the picker: the two lines it shows (`jobChoices` in lib/job-choice.ts) plus the site boxes it fills. */
+export type JobOption = JobSelectOption & { site_number: string; facility_name: string; address: string; city: string; zip: string; full_address: string }
 
 const lbl = 'block text-xs font-medium text-gray-600 mb-1'
 
@@ -33,12 +35,7 @@ export function ContainmentJobFields({ jobs, brands, split, wide, locked, inp, j
     if (split) { setAddr(j.address); setCity(j.city); setZip(j.zip) } else setAddr(j.full_address)
   }
   const span = split ? 'col-span-2 sm:col-span-3' : ''
-  const jobSelect = (
-    <select name="job_id" value={jobId} onChange={e => pick(e.target.value)} disabled={locked} className={inp}>
-      <option value="">{emptyLabel}</option>
-      {jobs.map(j => <option key={j.id} value={j.id}>{j.label}</option>)}
-    </select>
-  )
+  const jobSelect = <JobSelect jobs={jobs} value={jobId} onChange={pick} name="job_id" emptyLabel={emptyLabel} disabled={locked} inp={inp} />
   const siteBox = <div><label className={lbl}>Site #</label><input name="site_number" value={site} onChange={e => setSite(e.target.value)} placeholder={sitePlaceholder} disabled={locked} className={inp} /></div>
   const facBox = (
     <div>

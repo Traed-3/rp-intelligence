@@ -7,6 +7,7 @@ import { createTest } from './actions'
 import { PendingButton } from '@/components/expenses/pending-button'
 import { ContainmentJobFields } from '@/components/construction/containment-job-fields'
 import { resolveJobSites, fullAddress } from '@/lib/containment-test-sites'
+import { jobChoices } from '@/lib/job-choice'
 import { BRANDS } from '@/lib/service-tickets'
 import { Droplets } from '@/components/icons/solar'
 import { TitleIcon } from '@/components/ui/title-icon'
@@ -21,18 +22,19 @@ export default async function ContainmentTestsPage() {
   const admin = createAdminClient()
   const [{ data: tests }, { data: jobs }] = await Promise.all([
     (() => { const q = admin.from('con_containment_tests').select('id, site_number, facility_name, state, test_date, tester_name, status, updated_at').eq('company_id', profile.company_id); return (profile.ownOnly ? q.eq('created_by', profile.id) : q).order('updated_at', { ascending: false }).limit(80) })(),
-    admin.from('con_jobs').select('id, site_id, site_number, gas_brand, facility_address, work_order_number').eq('company_id', profile.company_id).neq('stage', 'complete').order('site_number'),
+    admin.from('con_jobs').select('id, site_id, site_number, job_number, gas_brand, facility_address, work_order_number, stage, scope_of_work').eq('company_id', profile.company_id).neq('stage', 'complete').order('site_number').order('job_number'),
   ])
   const sites = await resolveJobSites(admin, profile.company_id, jobs ?? [])
   // A site that was tested before keeps the facility name used then.
   const priorName = new Map<string, string>()
   for (const t of tests ?? []) if (t.site_number && t.facility_name && !priorName.has(t.site_number.toUpperCase())) priorName.set(t.site_number.toUpperCase(), t.facility_name)
+  // Two lines per job in the picker: site + WO# (everyone but the outside-surveyor role), then job #, stage and scope.
+  const choice = new Map(jobChoices((jobs ?? []).map(j => ({ ...j, state: sites.get(j.id)?.state ?? null })), { showWo: !profile.surveyOnly }).map(c => [c.id, c]))
   const jobOptions = (jobs ?? []).map(j => {
     const r = sites.get(j.id)
     const facility = priorName.get((j.site_number ?? '').toUpperCase()) ?? r?.facility_name ?? ''
     return {
-      id: j.id, site_number: j.site_number ?? '', facility_name: facility, address: r?.address ?? '', city: r?.city ?? '', zip: r?.zip ?? '', full_address: r ? fullAddress(r) : '',
-      label: `${j.site_number}${j.gas_brand ? ` · ${j.gas_brand}` : ''}${r?.state ? ` · ${r.state}` : ''}${profile.fullAccess && j.work_order_number ? ` · ${j.work_order_number}` : ''}`,
+      ...choice.get(j.id)!, site_number: j.site_number ?? '', facility_name: facility, address: r?.address ?? '', city: r?.city ?? '', zip: r?.zip ?? '', full_address: r ? fullAddress(r) : '',
     }
   })
   const brands = [...new Set([...BRANDS, ...(jobs ?? []).map(j => j.gas_brand), ...(tests ?? []).map(t => t.facility_name)].filter((b): b is string => !!b && !!b.trim()))]

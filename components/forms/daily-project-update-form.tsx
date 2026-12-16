@@ -7,8 +7,10 @@ import { RingCheck } from '@/components/ui/ring-loader'
 import { inp, lbl } from '@/components/forms/form-bits'
 import { MAX_UPDATE_PHOTOS, manHours, parseRecipients, updateSubject } from '@/lib/daily-project-update'
 import type { SaveResult, SendResult } from '@/app/(app)/forms/daily-update/actions'
+import { JobSelect } from '@/components/construction/job-select'
 
-export type UpdateJob = { id: string; site: string | null; number: string | null; scope: string | null }
+/** `title` / `sub` / `siblings` / `hay` = the picker's two lines (`jobChoices` in lib/job-choice.ts). */
+export type UpdateJob = { id: string; site: string | null; number: string | null; scope: string | null; title: string; sub: string; siblings: number; hay: string }
 type TechRow = { name: string; hours: string }
 type Done = { id: string; job: string; subject: string; sentTo: string[] | null; emailError: string | null; problems: string[]; to: string }
 
@@ -174,10 +176,7 @@ export function DailyProjectUpdateForm({ jobs, me, people, defaultTo, startJob, 
         <p className={section}>1. The job</p>
         <div>
           <label className={lbl} htmlFor="du-job">Job</label>
-          <select id="du-job" value={jobId} onChange={e => setJobId(e.target.value)} className={inp}>
-            <option value="" disabled>Pick a job…</option>
-            {jobs.map(j => <option key={j.id} value={j.id}>{[j.number || j.site || 'Job', j.scope?.slice(0, 48)].filter(Boolean).join(' - ')}</option>)}
-          </select>
+          <JobSelect id="du-job" jobs={jobs} value={jobId} onChange={setJobId} emptyLabel="Pick a job…" emptyPickable={false} inp={inp} />
           <p className={hint}>Jobs that are Scheduled, In Progress, Return Needed or On Hold. Not here? Ask the office to schedule it.</p>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

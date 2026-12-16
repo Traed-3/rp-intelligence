@@ -8,6 +8,7 @@ import { type TestRow, type ItemRow, testTitle, stateInfo, overallResult, missin
 import { ContainmentItemCard } from '@/components/construction/containment-item-card'
 import { ContainmentJobFields } from '@/components/construction/containment-job-fields'
 import { resolveJobSites, fullAddress } from '@/lib/containment-test-sites'
+import { jobChoices } from '@/lib/job-choice'
 import { BRANDS } from '@/lib/service-tickets'
 import { TestSignature, FinishBox } from '@/components/construction/containment-finish'
 import { saveTestHeader, addTestItem, saveTestItem, deleteTestItem, saveSignature, finishTest, reopenTest, deleteTest } from '../actions'
@@ -32,10 +33,12 @@ export default async function ContainmentTestPage({ params }: { params: Promise<
   if (profile.ownOnly && t.created_by !== profile.id) notFound()
   const [{ data: itemRows }, { data: jobs }] = await Promise.all([
     admin.from('con_containment_test_items').select('*').eq('test_id', id).order('sort_order'),
-    admin.from('con_jobs').select('id, site_id, site_number, gas_brand, facility_address').eq('company_id', profile.company_id).neq('stage', 'complete').order('site_number'),
+    admin.from('con_jobs').select('id, site_id, site_number, job_number, gas_brand, facility_address, work_order_number, stage, scope_of_work').eq('company_id', profile.company_id).neq('stage', 'complete').order('site_number').order('job_number'),
   ])
   const sites = await resolveJobSites(admin, profile.company_id, jobs ?? [])
-  const jobOptions = (jobs ?? []).map(j => { const r = sites.get(j.id); return { id: j.id, label: `${j.site_number}${j.gas_brand ? ` · ${j.gas_brand}` : ''}`, site_number: j.site_number ?? '', facility_name: r?.facility_name ?? '', address: r?.address ?? '', city: r?.city ?? '', zip: r?.zip ?? '', full_address: r ? fullAddress(r) : '' } })
+  // Two lines per job in the picker: site + WO# (everyone but the outside-surveyor role), then job #, stage and scope.
+  const choice = new Map(jobChoices((jobs ?? []).map(j => ({ ...j, state: sites.get(j.id)?.state ?? null })), { showWo: !profile.surveyOnly }).map(c => [c.id, c]))
+  const jobOptions = (jobs ?? []).map(j => { const r = sites.get(j.id); return { ...choice.get(j.id)!, site_number: j.site_number ?? '', facility_name: r?.facility_name ?? '', address: r?.address ?? '', city: r?.city ?? '', zip: r?.zip ?? '', full_address: r ? fullAddress(r) : '' } })
   const brands = [...new Set([...BRANDS, ...(jobs ?? []).map(j => j.gas_brand), t.facility_name].filter((b): b is string => !!b && !!b.trim()))]
   const items = (itemRows ?? []) as ItemRow[]
   const locked = t.status !== 'draft'

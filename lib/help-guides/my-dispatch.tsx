@@ -69,7 +69,7 @@ export const guide: WrittenGuide = {
       <>You got the email but My Dispatch is empty: the card may have you under a different email than the one you sign in with. Tell the office so they can pick you from their list of people.</>,
       <>No <b>Daily Update</b> square, or the page says <b>Daily project updates are for the construction crews. Ask the office to turn it on for you.</b> Your login is not set as a construction tech. Ask the office.</>,
       <><b>No active jobs right now.</b> or your job is not in the list: the job has not been moved to Scheduled or In-Progress yet. Ask the office to schedule it. The same goes for <b>That job is not active. Ask the office to schedule it.</b></>,
-      <><b>Pick the job.</b> Choose the job at the top. <b>Type what was done today.</b> Fill in What was done. <b>Answer &ldquo;Return trip needed?&rdquo;</b> Press No or Yes.</>,
+      <><b>Pick the job.</b> Tap the Job box at the top and choose the job by its site and WO #. <b>Type what was done today.</b> Fill in What was done. <b>Answer &ldquo;Return trip needed?&rdquo;</b> Press No or Yes.</>,
       <><b>Photo 2 did not upload</b> or <b>The ticket did not upload</b>: the written part of your update was already saved. Do not send the whole thing again. Get to better signal and tell the office which pictures are missing.</>,
       <><b>The email did not go.</b> The update is still saved on the job. Check the address in the box and press <b>Send the email again</b>.</>,
     ] },
