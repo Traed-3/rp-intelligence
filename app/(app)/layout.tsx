@@ -11,6 +11,7 @@ import { isSurveyOnly, DEFAULT_NEW_USER_ROLE } from '@/lib/field-surveys'
 import { hasRpmail } from '@/lib/rpmail/has'
 import { loadUiPrefs, textSizeCss, textSizeOf } from '@/lib/ui-prefs'
 import { CreditBanner } from '@/components/credit-banner'
+import { FileViewerHost } from '@/components/file-viewer'
 import { buildNav } from '@/lib/nav-items'
 import { shortcutTargets, shortcutsFor } from '@/lib/shortcuts'
 import { ShortcutBar } from '@/components/shortcuts/shortcut-tiles'
@@ -77,6 +78,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <ShortcutBar items={barShortcuts} />
         {children}
       </main>
+
+      {/* Every receipt, PDF and photo opens over the page with a Back button (components/file-viewer.tsx). */}
+      <FileViewerHost />
 
       {/* In-app AI assistant */}
       {!surveyOnly && <AskRps userId={user.id} mail={!!mailOn?.enabled}
