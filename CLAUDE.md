@@ -940,10 +940,18 @@ file in rpintel to hold everthing".
   the Chimney Hill file (route card + SafeFill delivery sheet), and 22 files with no chart in them (BIRs, ATG printouts, W-9, lease).
   Check results: 283 read charts fit a tank Titan lists at the store, 127 are at stores with no Titan tank list, 35 fit no tank Titan
   lists now (mostly removed tanks: 550-gal kerosene, 34068 "REMOVED 4-2008", seller/acquisition charts at 359xx / 36463 / 36467, 32331,
-  26860, 40056 Containment Solutions RUL). TANK NUMBERS: the E-File names often number tanks differently from Titan's tank list
-  (46000: file "T4 KER" = Titan Tank 5, a 4,011 gal 64 in tank, and Titan Tank 4 is the 20,080 gal diesel; also 45976, 45988,
-  46098). Grade and size agree there, so match a chart to a tank by grade + gallons, never by tank number alone. Link labels were
-  left as the file names give them (the droptube auto-pick also needs the gallons to match, so a label cannot pick a wrong chart).
+  26860, 40056 Containment Solutions RUL). TANK NUMBERS (Trae, 12/17/26: "tank 1 RUL is always larger"): the E-File names and
+  Titan's tank list often number tanks differently. Settle it in this order: the store's ATG setup, then Tank 1 RUL = the larger
+  tank (a regular split over two manifolded tanks is the exception), then grade + gallons; never the number alone. The ATG setup
+  is in Titan's "ATG Close Out" close-outs (about 81 stores, mostly the 2024 TLS-450 Plus upgrades): photos of Setup > Tank Chart >
+  Charts (tank, product, full volume, diameter) and the printed setup tape (`pdfimages`, enlarge, read). Checked 12/17/26: 45988,
+  46000 and 46098 ATGs agree with the FILE NAMES (Titan's numbers are off there); 45976 has no ATG file and the rule says Titan is
+  right, so its links were relabeled (Tank 1 RUL 12,032, Tank 3 KER 7,896), as was 40035 (Xerxes 20K = Tank 1 RUL, 12K = Tank 2A PUL).
+  45992 was NOT remodeled (tanks from 11/2001; ATG set up 6/5/24 with 126 in tanks of 20,150 / 12,180 / 10,513 gal = its "All
+  Tanks" charts): its "T3 DSL 10000" Containment Solutions chart is the wrong chart (chart notes say so; link not removed yet).
+  REMODELS: Titan keeps removed tanks (in_use false, removed date). 173 links at 92 stores fit ONLY a removed tank (e.g. 46108,
+  re-tanked 3/2025, all 8 links are the old tanks; 43 of the stores list no in-use tank yet). List with link ids:
+  ~/Documents/Claude/Tank Charts Found/Charts linked to removed tanks 2026-12-17.csv. Removing them waits for Trae's OK.
   Titan's own list has typos: 40056 Tank 5B DSL 11,094 is a Xerxes 12K DW 10 ft compartment (11,904; 5A + 5B = a 20K split).
   20966 = ZCL P100 sizes vs Titan's older Xerxes numbers. 45992's "T3 DSL 10000" (Containment Solutions 9,695 gal, 8 ft) fits no
   tank there; its "All Tanks" file matches Titan exactly. 12 read charts have a typo line (flagged, skipped).
