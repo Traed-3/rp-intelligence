@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Package, PackagePlus, Warehouse, ArrowLeftRight, ClipboardCheck, AlertTriangle } from '@/components/icons/solar'
+import { Package, PackagePlus, Warehouse, ArrowLeftRight, ClipboardCheck, AlertTriangle, Boxes } from '@/components/icons/solar'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { requireInventory } from '@/lib/inventory-guard'
 
@@ -7,13 +7,17 @@ export default async function InventoryHubPage() {
   const { company_id } = await requireInventory()
   const admin = createAdminClient()
 
-  const [{ count: partCount }, { count: needPrice }, { count: stockedCount }, { count: truckCount }, { count: txnCount }, { count: queued }] = await Promise.all([
+  const [{ count: partCount }, { count: needPrice }, { count: stockedCount }, { count: truckCount }, { count: txnCount }, { count: queued }, { count: csiHere }, { count: csiSite }, { count: csiComing }] = await Promise.all([
     admin.from('parts').select('id', { count: 'exact', head: true }).eq('company_id', company_id).eq('active', true),
     admin.from('parts').select('id', { count: 'exact', head: true }).eq('company_id', company_id).eq('active', true).neq('price_status', 'ok'),
     admin.from('parts').select('id', { count: 'exact', head: true }).eq('company_id', company_id).eq('is_stocked', true),
     admin.from('stock_locations').select('id', { count: 'exact', head: true }).eq('company_id', company_id).eq('kind', 'truck').eq('active', true),
     admin.from('inventory_transactions').select('id', { count: 'exact', head: true }).eq('company_id', company_id),
     admin.from('billing_inbox_documents').select('id', { count: 'exact', head: true }).eq('company_id', company_id).eq('status', 'new'),
+    // Customer-supplied equipment (dispensers etc.): kept apart from stock, so it never counts toward on-hand or cost.
+    admin.from('customer_supplied_items').select('id', { count: 'exact', head: true }).eq('company_id', company_id).eq('status', 'at_rps'),
+    admin.from('customer_supplied_items').select('id', { count: 'exact', head: true }).eq('company_id', company_id).eq('status', 'at_site'),
+    admin.from('customer_supplied_items').select('id', { count: 'exact', head: true }).eq('company_id', company_id).eq('status', 'expected'),
   ])
 
   const tiles = [
@@ -22,6 +26,7 @@ export default async function InventoryHubPage() {
     { href: '/inventory/stock', icon: ClipboardCheck, title: 'Stock on hand', body: `${stockedCount ?? 0} tracked parts · ${txnCount ?? 0} ledger entries · counts and min/max per truck`, live: true },
     { href: (queued ?? 0) > 0 ? '/inventory/receive/queue' : '/inventory/receive', icon: PackagePlus, title: 'Receive', body: (queued ?? 0) > 0 ? `${queued} email${queued === 1 ? '' : 's'} with paperwork waiting in the queue` : 'Packing slips, vendor invoices, counter pickups · email queue', live: true },
     { href: '/inventory/transfers', icon: ArrowLeftRight, title: 'Transfers', body: 'Office → truck, truck → truck', live: true },
+    { href: '/inventory/customer-supplied', icon: Boxes, title: 'Customer supplied', body: `Dispensers and equipment the customer sends · ${csiHere ?? 0} at RPS · ${csiSite ?? 0} at sites${(csiComing ?? 0) > 0 ? ` · ${csiComing} coming` : ''}`, live: true },
   ]
 
   return (

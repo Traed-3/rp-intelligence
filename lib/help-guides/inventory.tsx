@@ -1,7 +1,8 @@
 import type { WrittenGuide } from './types'
 
 // Technical Help > Inventory. Written from app/(app)/inventory (hub, parts, parts/[id], stock, stock/[locationId], locations,
-// transfers, receive, receive/queue, receive/queue/[id]), components/inventory/*, the three action files in that folder,
+// transfers, receive, receive/queue, receive/queue/[id], customer-supplied, customer-supplied/new, customer-supplied/[id]),
+// components/inventory/*, lib/customer-supplied.ts (canWriteCsi), the three action files in that folder,
 // lib/inventory.ts (INVENTORY_WRITE_ROLES), lib/inventory-guard.ts and lib/role-access.ts. Keep it in step with those screens.
 
 export const guide: WrittenGuide = {
@@ -15,9 +16,9 @@ export const guide: WrittenGuide = {
   parts: [
     { id: 'open', title: 'Get to Inventory', steps: [
       <>Press <b>Inventory</b> in the menu. On a phone it is one of the squares on the home screen.</>,
-      <>The page shows five tiles: <b>Parts catalog</b>, <b>Stock locations</b>, <b>Stock on hand</b>, <b>Receive</b> and <b>Transfers</b>. Press a tile to open it.</>,
+      <>The page shows six tiles: <b>Parts catalog</b>, <b>Stock locations</b>, <b>Stock on hand</b>, <b>Receive</b>, <b>Transfers</b> and <b>Customer supplied</b>. Press a tile to open it.</>,
       <>Every Inventory page has a <b>← Inventory</b> link at the top to come back here.</>,
-    ], note: <>Parts 1 to 6 of this guide are for everyone who has Inventory. Parts 7 to 11 are office only. Service Techs, Construction Techs and Mechanics cannot open <b>Receive</b>: pressing that tile sends you back to your home page.</> },
+    ], note: <>Parts 1 to 7 of this guide are for everyone who has Inventory. Parts 8 to 12 are office only. Service Techs, Construction Techs and Mechanics cannot open <b>Receive</b>: pressing that tile sends you back to your home page.</> },
 
     { id: 'find', title: 'Find a part', steps: [
       <>Press the <b>Parts catalog</b> tile.</>,
@@ -63,6 +64,17 @@ export const guide: WrittenGuide = {
       <>When the parts are pulled off the shelf, press <b>Picked</b>. When they are on the truck, press <b>Received on truck</b>.</>,
       <>Press <b>Cancel</b> to call a transfer off before it is received.</>,
     ], note: <>The stock only moves when someone presses <b>Received on truck</b>. Until then the parts still count at the place they came from. A received or cancelled transfer cannot be changed. The same roles as counting can make and finish transfers.</> },
+
+    { id: 'customer', title: "Log the customer's dispensers and equipment", steps: [
+      <>Dispensers, valances, card readers and anything else the customer owns and sends for a job go under <b>Customer Supplied</b> (in the menu under <b>Inventory</b>, or the <b>Customer supplied</b> tile). They are not our stock, so they never show in the parts catalog or on a shelf count, and nothing on them has a price.</>,
+      <>When it shows up, press <b>Log a delivery</b>. Pick <b>What is it?</b> (for example <b>Dispenser</b>), then fill in <b>Customer (owner)</b>, <b>Make</b>, <b>Model</b> and <b>Description</b> (3+0, blender ...).</>,
+      <>Type <b>How many</b>, and the serial numbers one per line if you have them. They can be added later. Each dispenser gets its own line so it keeps its own serial number; three valances with no serial numbers stay one line with quantity 3. The form says how many lines it will log.</>,
+      <>Under <b>Where is it now?</b> pick <b>Coming, not here yet</b>, <b>Here at RPS</b> or <b>Delivered straight to the site</b>. Fill in the date, who took it in, <b>Where it is kept</b>, <b>Brought by (freight / vendor)</b> and the <b>Packing slip / BOL / order #</b>.</>,
+      <>Pick the <b>Job</b> if you know it (it fills in the site), or type the <b>Site #</b>. A site is needed for <b>Delivered straight to the site</b>.</>,
+      <>If it came in damaged, press <b>Damaged</b> and say what is damaged. Press <b>Log N lines</b>. The first one opens. Press <b>Add photos</b> to take a picture of the serial plate, the packing slip and any damage.</>,
+      <>When it goes to the site or gets set, open it and use <b>Move it</b>: pick <b>At the site</b>, <b>Installed</b> or <b>Returned</b>, check the date and who, and press <b>Mark it ...</b>. To move several at once, tick them on the list and press <b>Move / mark them…</b>.</>,
+      <>The list starts on <b>Not installed yet</b>. Use the chips for one step, or search by site, serial number, model or slip number. A job&rsquo;s <b>Materials</b> tab shows what was logged for that job.</>,
+    ], note: <>Who can log and move them: everyone who can count stock (see part 5), plus Office Staff and Construction Admin. A serial number already logged is refused unless you tick <b>Log it again anyway</b>. Only the office side can delete a line; a tech marks it <b>Returned</b> instead.</> },
 
     { id: 'edit', title: 'Office only: add or change a part', steps: [
       <>To add a part, open <b>Parts catalog</b> and press <b>Add part</b> at the bottom of the page.</>,

@@ -2047,3 +2047,33 @@ construction's hands days or weeks before a job carries the number, and some nev
   shows a "Sent to construction" box (who emailed it, when, how many emails). A job on the WO # always wins over the email.
 - The stale-call sweep (`archiveStaleWorkOrders`) skips emailed hand-offs like job-linked calls.
 - NOT changed: the reconcile. Only a job on the WO # holds a call open against a "complete" ticket or completes it.
+
+---
+
+## CUSTOMER SUPPLIED (added 2026-12-17)
+
+Trae, 12/17/26: "I want a place in rpintel to log all materials supplied by customer - specifically dispensers" + "probably
+should be in inventory". Equipment the CUSTOMER owns and ships to us or to the site (7-Eleven / Sunoco dispensers, valances,
+hoses & nozzles, card readers, STPs, ATGs, canopy / signage). Kept OUT of parts / stock_on_hand / costing entirely: no cost
+fields, nothing on it has a price.
+- Menu: Inventory -> Customer Supplied (`/inventory/customer-supplied`, icon Boxes); tile on the Inventory hub (at RPS / at sites
+  / coming counts); "Customer supplied" card on a construction job's Materials tab (the job's items + the site's items no job
+  holds) with "Log one for this job" (`/new?job=<id>&site=<site>`). Field roles may open it (FIELD_PAGES in lib/role-access.ts).
+- Tables (migration supabase/migrations/customer_supplied_items.sql, APPLIED 2026-12-17 via Supabase MCP; RLS on, no policies,
+  service role only): `customer_supplied_items` (ONE ROW PER DISPENSER / serial; non-serial kinds one row with quantity;
+  `batch_id` ties one delivery's rows; status expected | at_rps | at_site | installed | returned with a date per step,
+  received_by / delivered_by, storage_location, shipped_by, reference = packing slip / BOL, condition good | damaged + damage_notes,
+  site_number + site_id -> con_sites, con_job_id -> con_jobs, photos jsonb in `construction-docs/<company>/customer-supplied/<id>/`)
+  and `customer_supplied_events` (history: logged / status / edited / photo).
+- Rules: lib/customer-supplied.ts (pure: types and statuses, `parseSerials`, `batchRows`, `canWriteCsi` = INVENTORY_WRITE_ROLES +
+  office_staff + construction_admin (Kelly Sorensen logs the shop deliveries and is office_staff), `canDeleteCsi` = office side
+  only). Server reads lib/customer-supplied-data.ts. Actions app/(app)/inventory/customer-supplied/actions.ts (`logDelivery`
+  refuses a serial already logged unless "Log it again anyway"; at_site needs a site; picking a job fills site + brand;
+  `moveItems` for one or many; photos shrunk in the browser and re-encoded with sharp, 3 per request; `findCsiSites` = con_sites
+  search for anyone who may open the page). Photo route `/inventory/customer-supplied/[id]/photo/[photoId]` (10-min signed link).
+- UI: list (stat tiles, Not installed yet / per status / All chips, type filter, search incl. "damaged", tick rows -> "Move / mark
+  them…"), `/new` (Log a delivery), `/[id]` (facts, where it has been, Move it, Photos, Logged together, Change the details,
+  History, Delete). Guide: Technical Help > Inventory part 7. RP Assist knows the page (lib/assistant/knowledge.ts) but has no tool for it.
+  Test: tests/customer-supplied.test.ts.
+- Not done: nothing reads econstruction mail into it (the 12/16 M&M drop of 20 dispensers, the Gilbarco 3+0s for SU 80013689 and
+  the 45966 delivery were not loaded); no site-file card yet.

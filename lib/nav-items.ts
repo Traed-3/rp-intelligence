@@ -1,4 +1,4 @@
-import { LayoutDashboard, Truck, Wrench, ClipboardList, Users, BarChart3, Settings, Receipt, FileText, Home, HardHat, CalendarDays, Fuel, Package, ListChecks, ClipboardCheck, ShieldCheck, Search, LifeBuoy, Mail, GraduationCap, ScrollText, Clock, CalendarClock, Contact, FileCheck2, CalendarCheck, ChartColumn, UserPlus, type AppIcon } from '@/components/icons/solar'
+import { LayoutDashboard, Truck, Wrench, ClipboardList, Users, BarChart3, Settings, Receipt, FileText, Home, HardHat, CalendarDays, Fuel, Package, ListChecks, ClipboardCheck, ShieldCheck, Search, LifeBuoy, Mail, GraduationCap, ScrollText, Clock, CalendarClock, Contact, FileCheck2, CalendarCheck, ChartColumn, UserPlus, Boxes, type AppIcon } from '@/components/icons/solar'
 import { canReadConstruction } from '@/lib/construction'
 import { canUseFieldSurveys, isSurveyOnly } from '@/lib/field-surveys'
 import { BILLING_READ_ROLES } from '@/lib/billing'
@@ -86,6 +86,8 @@ const navItems: NavItem[] = [
   // Forms only shows for people who fill out field forms (see buildNav).
   formsLink,
   item({ href: '/inventory', label: 'Inventory', short: 'Stock', icon: Package, module: 'inventory', children: [
+    // Dispensers and other equipment the customer owns and ships to us or to the site (Trae, 12/17/26). Not stock: no cost, no on-hand.
+    item({ href: '/inventory/customer-supplied', label: 'Customer Supplied', short: 'Supplied', icon: Boxes, module: 'inventory' }),
     // Parts written on the tickets, by tech and truck, and the tickets to fix (Trae, 12/11/26: under Inventory, not the main list).
     item({ href: '/reports/truck-parts', label: 'Truck Parts', short: 'Parts', icon: Package, roles: TRUCK_PARTS_ROLES, module: 'service_dispatch' }),
     // Tools bought for each truck, read off the receipts emailed to Construction Receipts (Trae, 12/14/26).

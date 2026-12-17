@@ -27,6 +27,9 @@ import { TicketDocsCard, TICKET_DOC_COLUMNS, type TicketDocRow } from '@/compone
 import { loadJobCosts, type JobCosts } from '@/lib/job-costs'
 import { JobMaterialOrders, JobCostBreakdown, InvoicePreviewCard, type SiblingPurchases } from '@/components/construction/job-costs-view'
 import { Pencil, Plus, FileText, Image as ImageIcon } from 'lucide-react'
+import { loadCsiItems } from '@/lib/customer-supplied-data'
+import { CSI_PATH, canWriteCsi, fmtDay, itemTitle, statusDate, statusMeta, type CsiItem } from '@/lib/customer-supplied'
+import { StatusPill } from '@/components/ui/status-pill'
 import {
   changeJobStage, saveMaterial, setMaterialStatus, deleteMaterial,
   saveScheduleEntry, deleteScheduleEntry,
@@ -142,6 +145,18 @@ export default async function JobDetailPage({
         id, site_number: job.site_number, po_number: job.po_number, gas_brand: job.gas_brand, customer: customerName ?? null,
       }, (labor ?? []) as any)
     : null
+  // Customer-supplied equipment (dispensers etc.) for this job, plus anything logged for the site that no job holds yet.
+  let csiItems: CsiItem[] = []
+  if (tab === 'materials') {
+    const [forJob, forSite] = await Promise.all([
+      loadCsiItems(admin, company_id, { jobId: id }),
+      job.site_number ? loadCsiItems(admin, company_id, { siteNumber: job.site_number }) : Promise.resolve([] as CsiItem[]),
+    ])
+    const seen = new Set(forJob.map(i => i.id))
+    csiItems = [...forJob, ...forSite.filter(i => !i.con_job_id && !seen.has(i.id))]
+  }
+  const csiWrite = canWriteCsi(role)
+
   // Purchases filed on this site's other projects, so nothing looks missing when a site runs two jobs.
   let siblingPurchases: SiblingPurchases = []
   if (needsCosts && siteJobIds.length) {
@@ -339,6 +354,42 @@ export default async function JobDetailPage({
       {tab === 'materials' && (
         <div className="space-y-5">
           {costs && <JobMaterialOrders costs={costs} siblings={siblingPurchases} />}
+          <div className="rp-card overflow-hidden">
+            <div className="px-4 py-3 border-b border-gray-100 flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="font-semibold text-gray-900">Customer supplied ({csiItems.length})</h2>
+                <p className="text-xs text-gray-400 mt-0.5">Dispensers and equipment the customer sends for this job. Not ours, so no cost.</p>
+              </div>
+              {csiWrite && (
+                <Link href={`${CSI_PATH}/new?job=${id}${job.site_number ? `&site=${encodeURIComponent(job.site_number)}` : ''}`}
+                  className="text-sm font-medium text-brand hover:underline">Log one for this job</Link>
+              )}
+            </div>
+            {!csiItems.length ? (
+              <p className="px-4 py-6 text-sm text-gray-400">Nothing logged for this job{job.site_number ? ` or site ${job.site_number}` : ''}.</p>
+            ) : (
+              <table className="rp-table w-full text-sm">
+                <tbody className="divide-y divide-gray-50">
+                  {csiItems.map(c => {
+                    const meta = statusMeta(c.status)
+                    const when = statusDate(c)
+                    return (
+                      <tr key={c.id}>
+                        <td className="px-4 py-3">
+                          <Link href={`${CSI_PATH}/${c.id}`} className="font-medium text-gray-900 hover:underline">{itemTitle(c)}</Link>
+                          <div className="text-xs text-gray-400">
+                            {[c.serial_number && `S/N ${c.serial_number}`, c.quantity > 1 && `Qty ${c.quantity}`, c.customer, !c.con_job_id && 'logged to the site, not a job', c.condition === 'damaged' && 'DAMAGED'].filter(Boolean).join(' · ')}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap"><StatusPill tone={meta.tone} dot>{meta.label}</StatusPill></td>
+                        <td className="px-4 py-3 text-right text-xs text-gray-400 whitespace-nowrap">{when ? fmtDay(when) : ''}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            )}
+          </div>
           <div className="rp-card overflow-hidden">
             <div className="px-4 py-3 border-b border-gray-100">
               <h2 className="font-semibold text-gray-900">Materials typed in ({materials?.length ?? 0})</h2>
