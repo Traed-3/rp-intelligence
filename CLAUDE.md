@@ -921,8 +921,29 @@ file in rpintel to hold everthing".
   dates), permits, site notes, CP readings, alarms, tank levels. Trae 12/17/26: "we dont need to widen".
 - 12/17/26 load: 734 facilities (1,766 tanks in use, 696 ATGs); 70 con_sites rows got a blank facility ID (38), store phone (31)
   or county (55). Facility IDs that differ from ours (left as ours): 33714, 34517, 41146, 45975. Charts: 497 new tank_charts rows
-  (notes "Added 12/17/26 from 7-Eleven Titan"), 1,006 tank_chart_sites links (source import, note "Titan E-Files: ..."), all unread
-  (the read-pending job stays paused). Files: 565 as-builts, 3,627 close-out files, 62,555 photos listed; copied by titan_sitefiles.py.
+  (notes "Added 12/17/26 from 7-Eleven Titan"), 1,006 tank_chart_sites links (source import, note "Titan E-Files: ..."). Files: 565
+  as-builts, 3,627 close-out files, 62,555 photos listed; copied by titan_sitefiles.py.
+- TITAN CHARTS READ (Trae, 12/17/26: "read them so they work - but I believe you already have some of them - verify the total
+  diameter vs the total gallons first"; "ZCL is xerxes"). 628 Titan rows now: 602 read, 26 failed, none unread. Order of work:
+  (1) COPIED, NOT READ (157): the file's size (from its name, else Titan's tank list for the store) matched charts already in the
+  library on exact gallons + diameter (±0.5", ±1" when the size came from Titan) and the same maker family (Xerxes incl. ZCL /
+  Containment Solutions / Owens Corning; steel by size only), and every such library chart agreed within max(10 gal, 0.2%) at each
+  6"; the note says "Table copied 12/17/26 from the chart ... Not read from this file." (2) The rest read by Opus through the temporary
+  pg_cron job `tank-chart-read-titan` (UNSCHEDULED 12/17/26; helper function public.tank_chart_read_call() left in place, unused).
+  346 reads, about $77 (ai_usage tank_chart). (3) "34747_21 Tank Charts.pdf" held 4 Modern Welding charts at 1/8" and timed out
+  in one read (stuck `reading`): split into one PDF per tank (UL 6A / Sup 6B / Diesel 7A / K-1 7B, notes name the original), all 4
+  read and match Titan exactly. (4) PARTIAL FILES: 30 Titan files hold only the first page of a chart (e.g. Speedway "page 1 of 6",
+  0 to 53 7/8 in), which the reader turned into a small "tank" (capacity = last line). Each was completed from a library chart whose
+  lines match the file's line for line over the part it has (and whose total matches Titan's tank list where the store has one);
+  note "Table completed 12/17/26: this file holds only the first part ...". One with no match (TANK CHART_169649, Speedway 3,000 gal
+  chart 750) is `failed` with a note. Also failed: two acquisition charts the file itself calls DUMMY (35929 Tank 01, 35904 Tank 03),
+  the Chimney Hill file (route card + SafeFill delivery sheet), and 22 files with no chart in them (BIRs, ATG printouts, W-9, lease).
+  Check results: 283 read charts fit a tank Titan lists at the store, 127 are at stores with no Titan tank list, 35 fit no tank Titan
+  lists now (mostly removed tanks: 550-gal kerosene, 34068 "REMOVED 4-2008", seller/acquisition charts at 359xx / 36463 / 36467, 32331,
+  26860, 40056 CS RUL). Tank numbers that disagree with Titan (not changed): 46098 T1 / T3 and 45976 T1 / T3 swapped, 45988 T4,
+  46000 T4, 45992 T3; 20966 = ZCL P100 sizes vs Titan's older Xerxes numbers. 12 read charts have a typo line (flagged, skipped).
+  A partial chart reads as a small tank and `chartProblems` cannot see it (its diameter is its last line): if a future load has
+  "page 1 of", "partial" or a last line far under the store's tank, complete it the same way or mark it failed.
 - Not done: the 7-Eleven contacts are not in Trae's phone contacts; no upload button on the site file yet (source 'upload' is ready);
   techs cannot open the site file (Construction readers only).
 
