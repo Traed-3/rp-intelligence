@@ -17,6 +17,8 @@ export type PretripSection = { lead?: string; tail?: string; items: PretripItem[
 export type PretripRow = {
   id: string; company_id: string; kind: PretripKind; asset_id: string | null
   unit_number: string | null; equipment: string | null; inspection_date: string; checked_by: string | null
+  /** Job / store # it is going to, and (trailers) out or back in: logged in the Trailer Log on finish (12/17/26). */
+  site?: string | null; direction?: 'out' | 'in' | null
   results: Record<string, Mark> | null; remarks: string | null
   signature: string | null; signed_at: string | null
   status: 'draft' | 'complete'; completed_at: string | null; emailed_to: string | null; emailed_at: string | null

@@ -8,6 +8,7 @@ import { buttonVariants } from '@/components/ui/button'
 import { AutoRefresh } from '@/components/time/auto-refresh'
 import { ClockSyncNow } from '@/components/time/clock-sync-now'
 import { addDaysTo, hoursSince, hoursText, canSeeClockBoard, isTimeManager, nyDateLabel, nyDay, nyRange, nyTime } from '@/lib/time-clock'
+import { equipmentOutOn, outFor, outLine } from '@/lib/equipment-log-data'
 import { baseOf, buildBoard, deptOf, deskOf, doingOf, homeOf, isMoving, placeOf, DEPT_LABEL, NO_SITE, type BoardEntry, type Dept } from '@/lib/clock-board'
 
 export const dynamic = 'force-dynamic'
@@ -45,6 +46,9 @@ export default async function ClockBoardPage() {
       .eq('company_id', profile.company_id).gte('clock_in', lately.from).lt('clock_in', lately.before).limit(3000),
     admin.from('hr_employees').select('profile_id, department').eq('company_id', profile.company_id).not('profile_id', 'is', null).limit(1000),
   ])
+  // Trailers and machines each person signed out today (Trailer Log emails + Check out; lib/equipment-log-data.ts).
+  const equipment = await equipmentOutOn(admin, profile.company_id, today)
+  const gear = (e: { profile_id: string; name: string }) => outFor(equipment, { profileId: e.profile_id, name: e.name })
   // Sections by department (Trae, 12/11/26): the employee file (DQF & Certs) decides; see deptOf.
   const deptOfProfile = new Map<string, string | null>(((hr ?? []) as { profile_id: string; department: string | null }[]).map(h => [h.profile_id, h.department]))
   const dept = (id: string, role: string | null | undefined, own?: string | null) => deptOf(deptOfProfile.get(id), role, own)
@@ -81,6 +85,12 @@ export default async function ClockBoardPage() {
             {d.at && <span className="ml-2 whitespace-nowrap text-xs text-muted-foreground">{d.at}</span>}
           </p>
         ) : <p className="mt-2 text-sm text-muted-foreground">Nothing logged since clocking in.</p>}
+        {gear(e).length > 0 && (
+          <p className="mt-2 text-sm text-foreground">
+            <StatusPill tone="info" className="mr-2">Trailer</StatusPill>
+            <Link href="/assets/trailers" className="hover:underline">{outLine(gear(e))}</Link>
+          </p>
+        )}
         {e.job_id && <Link href={`/construction/jobs/${e.job_id}`} className="mt-2 inline-block text-xs font-semibold text-brand hover:underline">Open the job</Link>}
       </div>
     )
@@ -134,7 +144,8 @@ export default async function ClockBoardPage() {
                 {list.map(e => (
                   <div key={e.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline px-5 py-3">
                     <p className="text-sm"><span className="font-semibold text-foreground">{e.name}</span>
-                      <span className="ml-2 text-muted-foreground">{nyTime(e.clock_in)} to {nyTime(e.clock_out!)}{(e.job_site ?? e.store_number) ? `, ${e.job_site ?? e.store_number}` : ''}</span></p>
+                      <span className="ml-2 text-muted-foreground">{nyTime(e.clock_in)} to {nyTime(e.clock_out!)}{(e.job_site ?? e.store_number) ? `, ${e.job_site ?? e.store_number}` : ''}</span>
+                      {gear(e).length > 0 && <span className="ml-2 text-foreground">· has {outLine(gear(e))}</span>}</p>
                     <StatusPill tone={e.needs_review ? 'warning' : 'neutral'}>{hoursText(e.total_minutes)} h{e.needs_review ? ', needs a look' : ''}</StatusPill>
                   </div>
                 ))}

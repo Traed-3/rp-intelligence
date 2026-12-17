@@ -37,7 +37,17 @@ export function PretripForm({ row, sections, units, locked, action }: {
           <datalist id="pretrip-units">{units.map(u => <option key={u} value={u} />)}</datalist>
         </div>
         {row.kind === 'trailer' && (
-          <div><label className={lbl}>Equipment</label><input name="equipment" defaultValue={row.equipment ?? ''} disabled={locked} placeholder="What is on the trailer" className={inp} /></div>
+          <div><label className={lbl}>Equipment</label><input name="equipment" defaultValue={row.equipment ?? ''} disabled={locked} placeholder="What is on the trailer (e.g. BC3)" className={inp} /></div>
+        )}
+        <div><label className={lbl}>Job / store #</label><input name="site" defaultValue={row.site ?? ''} disabled={locked} autoComplete="off" placeholder="e.g. 34516 or SU-8001" className={inp} /></div>
+        {row.kind === 'trailer' && (
+          <div>
+            <label className={lbl}>Taking it out or bringing it back?</label>
+            <select name="direction" defaultValue={row.direction ?? 'out'} disabled={locked} className={inp}>
+              <option value="out">Taking it out</option>
+              <option value="in">Bringing it back</option>
+            </select>
+          </div>
         )}
       </div>
 

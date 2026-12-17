@@ -249,7 +249,7 @@ Existing RPS email inboxes and formats (the parser targets these):
 - Fuel emails — truck/equipment number, mileage, total gallons, oil level 1-9 → feeds mileage + maintenance-due.
 - maintenancereceipt@gmail.com / Constructionreceipts@gmail.com — receipts. Subject:
   total - payment type/acct - site or asset number - description (e.g. "3.37 TEC 32367 soap for line testing").
-- rptrailerlog@gmail.com — trailer in/out. Subject: initials, pulling asset #, date out, trailer #; body "out"/"in".
+- rptrailerlog@gmail.com — trailer in/out. Subject: initials, pulling asset #, date out, trailer #; body "out"/"in". (Replaced by etrailerlog@gmail.com, built 2026-12-17: see TRAILER & EQUIPMENT LOG.)
 
 Recommended approach (MVP): Vercel Cron → an API route that uses Gmail API (read-only scope) to fetch
 new messages, parse the structured subject/body, and insert into gmail_imports + create
@@ -2085,3 +2085,48 @@ fields, nothing on it has a price.
   number), refuses at_site while any line has no store, and writes one history line per store.
 - Not done: nothing reads econstruction mail into it (the 12/16 M&M drop of 20 dispensers, the Gilbarco 3+0s for SU 80013689 and
   the 45966 delivery were not loaded); no site-file card yet.
+
+---
+
+## TRAILER & EQUIPMENT LOG (added 2026-12-17)
+
+Trae, 12/17/26: "etrailerlog@gmail.com - this is where the PTI inspections should be sent when they are filled out ... so we
+know where these are and who took them", then "I would like the trailers to show up in on the clock with the person who signed
+it out - same with crew board" and "there should also be a manual way to check out trailers ... we are going to eventually stop
+the emails and use the system".
+- Mailbox: etrailerlog@gmail.com is an RPMail mailbox (Trae signed it in 12/17/26; id 0d466d77-faad-417f-a759-33c95ad30f43).
+  The reader works from RPMail's index (`rpmail_messages`), never Gmail directly.
+- Table `equipment_moves` (migration equipment_log.sql, APPLIED 2026-12-17; service role only): one row per unit per email or
+  check-out. kind out|in|pti|note, asset_id (or unit_text when the number is not in Assets), with_asset_id = the truck pulling it,
+  site, person_id / name / email, happened_at, source email|app|office, source_key (unique; `gmail:<box>:<gmail id>:<unit>`,
+  `pretrip:<id>:<asset>`), mailbox_id / gmail_id / thread_id / subject / snippet / has_att, pretrip_id, review (why the office
+  must look), dismissed_at ("Set aside"). pretrip_inspections gained `site` and `direction`.
+- Reader: lib/equipment-log.ts (pure; tests/equipment-log.test.ts with the crews' real subjects). The crews' subjects are truck
+  centred: "PTI-N14-105187-9/Trl.642/BC3" = truck N14, mileage, trailer 642, skid steer BC3; "PTI-Q17-T280-SU-8001-O" =
+  trailer 280 to job SU-8001. `unitsIn`: units from Assets (unit number + email_aliases; retired skipped), a bare 3-digit number
+  = trailer T###, decimals (mileage 12.489) dropped, "U 21" joined to U21 only when U21 exists. `siteOf`: RPMail's site, else a
+  5-digit store in con_sites / con_directory_sites that does NOT come right after a truck (that is the mileage). `readLogEmail`:
+  a trailer or machine named in a crew member's own email = signed OUT to the sender that day, pulled by the truck named
+  (IN only with an I / IN in the subject); a truck alone = a PTI; "Re:" / forwards / sentences / mail from the mailbox itself =
+  notes; TEST / TESTING = set aside; a trailer number not in Assets or no unit at all = "Need a look" for the office.
+- Sync: lib/equipment-log-sync.ts `syncEquipmentLog`, GET /api/billing/inbox-sync?pass=trailers&limit=600, pg_cron
+  `equipment-log-sync` at 2-59/5 (migration equipment_log_cron.sql). Skips mail from rpintelligence.app (the app's own copies),
+  no-reply / mailer-daemon / Google. Each email is read once (marker row `...:skip` for skipped ones). Sender -> person with
+  `resolveSubmitter` (all 20 crew addresses on the mailbox match a login, checked 12/17/26).
+- Pages (lib/equipment-log-data.ts = loaders; everyone who can open /assets): `/assets/trailers` ("Trailers & Equipment", menu
+  Inventory, tile on Maintenance): Check out / Check in buttons, tiles, Out today, every trailer and machine (status, last taken
+  by, truck, job, last PTI), Need a look (office: pick the unit + Fix, or Set aside), Truck PTIs today. `/assets/trailers/check`
+  = the phone screen that replaces the email: Check out / Check in, tick units (what the person has out is ticked for a check
+  in), truck (defaults to their PTI truck today, else their assigned truck), job #, note; the office (LOG_EDIT_ROLES /
+  `canEditLog`) can log it for someone else ("For"). `/assets/trailers/<asset id>` = one unit's history (office: Set aside /
+  Put back, Mark back in). Actions app/(app)/assets/trailers/actions.ts.
+- Boards: `equipmentOutOn(admin, company, day)` = units whose latest move that Eastern day is OUT; `outFor` matches a person by
+  login id, email or name; `outLine` prints "T642 + BC3 with N14 to 40103". Shown on each On the Clock card and on the Crew
+  Board (group cards + Everyone rows).
+- Pre-Trip form: the sheet gained "Job / store #" and (trailers) "Taking it out or bringing it back?". Finishing it logs the
+  move (trailer + any machine named under Equipment, pulled by that person's vehicle PTI truck that day; a vehicle sheet = that
+  truck's PTI) and emails the PDF to etrailerlog@gmail.com with `trailerLogSubject` (the sync skips the app's own mail). Never
+  blocks finishing.
+- Not done: a unit typed by hand into the check-out is not possible (only units in Assets); no alert for a trailer out 14+ days
+  (the tile shows it).
+

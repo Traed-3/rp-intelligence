@@ -7,6 +7,7 @@ import { backfillFieldTicketsForJob } from '@/lib/field-ticket-gmail-match'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { importReceiptExpenses } from '@/lib/receipt-expense-import'
 import { scanReceiptsForTools } from '@/lib/truck-tools'
+import { syncEquipmentLog } from '@/lib/equipment-log-sync'
 
 /** Supabase pg_cron (migration billing_sync_pg_cron.sql) sends the Vault token `rps_sync_token`; sync_token_ok() checks it in the DB. */
 async function syncTokenOk(token: string | null): Promise<boolean> {
@@ -84,6 +85,12 @@ export async function GET(request: NextRequest) {
       const toolLimit = Math.min(parseInt(q.get('limit') ?? '12', 10) || 12, 60)
       const concurrency = Math.min(parseInt(q.get('concurrency') ?? '4', 10) || 4, 8)
       out.tools = await scanReceiptsForTools({ limit: toolLimit, concurrency, budgetMs: 45_000 })
+    }
+    // Trailer Log emails (etrailerlog@gmail.com, indexed by RPMail) -> who has each trailer and where (lib/equipment-log-sync.ts).
+    // pass=trailers[&limit=600]; pg_cron equipment-log-sync runs it every 5 minutes.
+    if (pass === 'trailers') {
+      const logLimit = Math.min(parseInt(q.get('limit') ?? '600', 10) || 600, 2000)
+      out.trailers = await syncEquipmentLog({ limit: logLimit, budgetMs: 45_000 })
     }
     if (pass === 'backfill-permits') {
       const offset = Math.max(parseInt(q.get('offset') ?? '0', 10) || 0, 0)
