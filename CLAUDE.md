@@ -859,6 +859,23 @@ Instructions / Step 1 page three times; the copy kept has it once).
   drops lines that print 0 past the full mark (`dropTopZeros`). Charts made from spreadsheet cells hold the exact cell
   values (note "Table taken straight from the workbook cells"); the 12/3 load is listed in ~/Documents/Claude/Tank Charts Found.
   Not done: the chart is not printed on the droptube PDF; no bulk delete; a read file over 12 charts has to be split.
+  SHOW THE REAL CHART (Trae, 12/17/26: "when I look at this tank chart it looks like an email with typed info. I would like to
+  include the actual pdf's or an excel spreadsheet or something that looks like a tank chart for these guys to use"). The chart
+  page now leads with "The tank chart": the file itself in a frame on a computer (`/forms/tank-charts/[id]/chart`) and buttons
+  Open the tank chart / Printable chart sheet / Download. The old typed table moved into a folded "The numbers behind the chart"
+  box at the bottom (opens by itself when there is no table, a failed read or `chartProblems`).
+  - `/chart` cuts a PDF down to THIS chart's pages with pdf-lib (`chartPages` in lib/tank-charts.ts: from `page` to the page before
+    the next chart that starts later in the same file, at most 6), so a chart book or an email with the chart on page 9 opens on
+    the chart. A picture goes to its signed URL; a PDF pdf-lib cannot open goes to the signed URL with #page=.
+  - `/sheet` = lib/tank-chart-sheet-pdf.tsx: a manufacturer-style chart from `points` (six INCHES | GALLONS column pairs, inches in
+    sixteenths via `inchFraction`, 93% line yellow, 95% red, out-of-order lines gray, source file in the footer). ?download=1 saves.
+  - `tank_charts.file_is_chart` (migration tank_chart_file_is_chart.sql, APPLIED 2026-12-17): false = the file is a printed email
+    whose chart was flattened into typed text; the page and `/chart` then show the sheet instead. Checkbox "The file is not a
+    picture of the chart" in the numbers box (`saveChart`). Set false 12/17/26 on the 6 rows from RE_ 32311 tank charts.pdf (3),
+    RUL Tank Chart for Bealton.pdf, 27004 tank charts.pdf and 32909 TANK CHART PUL 10K.pdf. 41812 Tank 2 PUL was moved from the
+    32311 email row to Trae's 12/17 upload "20k Xerxes 8k compartment PUL.pdf".
+  - The droptube form's "Open chart" goes to `/chart`. Route auth: app/(app)/forms/tank-charts/chart-access.ts. Tests: tests/tank-chart-view.test.ts.
+  - Not done: the library has many copies of the same chart (11 rows for the Xerxes 8,000 #335 / 7,901 gal); no merge yet.
 - Tables `twistlok_surveys`, `droptube_installs` (migration supabase/migrations/twistlok_droptube_forms.sql, APPLIED
   2026-11-30 via Supabase MCP), service-role only like the other Forms tables. Measurements are text so "36 1/2" stays as typed.
 - Same access as the rest of Forms (`requireFieldSurveys`; techs see their own, construction office roles see all).
