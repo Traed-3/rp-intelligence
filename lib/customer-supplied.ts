@@ -68,17 +68,60 @@ export type CsiItem = {
 }
 export const CSI_COLS = 'id, company_id, batch_id, item_type, description, manufacturer, model, serial_number, quantity, customer, site_number, site_id, con_job_id, status, shipped_by, reference, expected_date, received_date, received_by, storage_location, condition, damage_notes, delivered_date, delivered_by, installed_date, returned_date, notes, photos, created_by, created_by_name, created_at, updated_at'
 
-/** Serial numbers typed one per line (or split by commas / semicolons). Blank lines dropped, case kept, doubles dropped. */
-export function parseSerials(text: string | null | undefined): string[] {
-  const out: string[] = []
+/**
+ * One line of the serial box. A line copied out of a spreadsheet (serial in one column, store in the next) carries its
+ * store after a tab: "EN00369724<tab>SU-700".
+ */
+export type SerialLine = { serial: string; site: string | null }
+
+const cleanSerial = (raw: string) =>
+  raw.replace(/\s+/g, ' ').trim().replace(/^(s\/?n|serial(\s*#|\s*no\.?)?)\s*[:#-]?\s*/i, '').slice(0, 60)
+
+/** A site number as these forms keep it: upper case, single spaces, at most 30 letters. Blank = null. */
+export function cleanSiteNumber(raw: string | null | undefined): string | null {
+  const s = (raw ?? '').replace(/\s+/g, ' ').trim().toUpperCase().slice(0, 30)
+  return s || null
+}
+
+/**
+ * Serial numbers typed one per line (or split by commas / semicolons), each with the store pasted beside it when there is
+ * one. Blank lines dropped, case kept, doubles dropped (the first one wins).
+ */
+export function parseSerialLines(text: string | null | undefined): SerialLine[] {
+  const out: SerialLine[] = []
   const seen = new Set<string>()
-  for (const raw of (text ?? '').split(/[\n,;]+/)) {
-    const s = raw.replace(/\s+/g, ' ').trim().replace(/^(s\/?n|serial(\s*#|\s*no\.?)?)\s*[:#-]?\s*/i, '').slice(0, 60)
-    if (!s || seen.has(s.toUpperCase())) continue
+  const add = (raw: string, site: string | null) => {
+    const s = cleanSerial(raw)
+    if (!s || seen.has(s.toUpperCase())) return
     seen.add(s.toUpperCase())
-    out.push(s)
+    out.push({ serial: s, site })
+  }
+  for (const line of (text ?? '').split(/[\n;]+/)) {
+    if (line.includes('\t')) {
+      const cells = line.split('\t').map(c => c.trim()).filter(Boolean)
+      if (cells.length) add(cells[0], cleanSiteNumber(cells[1]))
+    } else for (const part of line.split(',')) add(part, null)
   }
   return out
+}
+
+/** Just the serial numbers (see parseSerialLines). */
+export function parseSerials(text: string | null | undefined): string[] {
+  return parseSerialLines(text).map(l => l.serial)
+}
+
+/**
+ * The store each logged line is for (Trae, 12/17/26: "I want the serial numbers to be tied to the stores they are for").
+ * In order: the line's own Store box, the store pasted beside its serial, the delivery's Site #. Rows come out of
+ * `batchRows` with the serial rows first, so row i is serial line i.
+ */
+export function rowSites(rowCount: number, lines: SerialLine[], boxes: readonly (string | null | undefined)[], delivery: string | null | undefined): (string | null)[] {
+  return Array.from({ length: Math.max(0, rowCount) }, (_, i) => cleanSiteNumber(boxes[i]) ?? lines[i]?.site ?? cleanSiteNumber(delivery))
+}
+
+/** The key that keeps a line's Store box with its serial when lines are added or moved in the serial box. */
+export function rowKey(serial: string | null, index: number): string {
+  return serial ? `s:${serial.toUpperCase()}` : `n:${index}`
 }
 
 /**

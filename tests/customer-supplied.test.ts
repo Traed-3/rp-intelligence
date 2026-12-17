@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  batchRows, canDeleteCsi, canWriteCsi, itemTitle, matchesSearch, parseSerials, statusDate, type CsiItem,
+  batchRows, canDeleteCsi, canWriteCsi, cleanSiteNumber, itemTitle, matchesSearch, parseSerialLines, parseSerials, rowKey, rowSites, statusDate, type CsiItem,
 } from '@/lib/customer-supplied'
 import { roleMayVisit } from '@/lib/role-access'
 
@@ -23,6 +23,39 @@ describe('parseSerials', () => {
   it('handles nothing typed', () => {
     expect(parseSerials('')).toEqual([])
     expect(parseSerials(null)).toEqual([])
+  })
+})
+
+describe('parseSerialLines (serial + its store)', () => {
+  it('takes the store pasted beside a serial from a spreadsheet (tab between them)', () => {
+    expect(parseSerialLines('EN00369724\tSU-700\nEN00369725\tsu-700 \nEN00369726')).toEqual([
+      { serial: 'EN00369724', site: 'SU-700' }, { serial: 'EN00369725', site: 'SU-700' }, { serial: 'EN00369726', site: null },
+    ])
+  })
+  it('skips empty cells and keeps the first copy of a serial', () => {
+    expect(parseSerialLines('\tEN1\t\t45966\nEN1\t32311\r\nEN2')).toEqual([{ serial: 'EN1', site: '45966' }, { serial: 'EN2', site: null }])
+  })
+  it('a line with no tab still splits on commas, with no store', () => {
+    expect(parseSerialLines('A, B; C')).toEqual([{ serial: 'A', site: null }, { serial: 'B', site: null }, { serial: 'C', site: null }])
+  })
+})
+
+describe('rowSites', () => {
+  const lines = parseSerialLines('EN1\tSU-700\nEN2\nEN3')
+  it('box first, then the pasted store, then the delivery Site #', () => {
+    expect(rowSites(4, lines, ['45966', '', null], 'su-8001')).toEqual(['45966', 'SU-8001', 'SU-8001', 'SU-8001'])
+    expect(rowSites(3, lines, [], null)).toEqual(['SU-700', null, null])
+  })
+  it('a line with no serial yet only has its box and the delivery', () => {
+    expect(rowSites(2, [], ['', ' 32311 '], 'SU-700')).toEqual(['SU-700', '32311'])
+  })
+  it('cleans site numbers the same way the forms keep them', () => {
+    expect(cleanSiteNumber('  su  700 ')).toBe('SU 700')
+    expect(cleanSiteNumber('   ')).toBeNull()
+  })
+  it('row keys follow the serial, not the position', () => {
+    expect(rowKey('en1', 0)).toBe(rowKey('EN1', 5))
+    expect(rowKey(null, 2)).not.toBe(rowKey(null, 3))
   })
 })
 
