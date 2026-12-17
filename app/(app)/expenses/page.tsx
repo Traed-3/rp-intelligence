@@ -12,11 +12,15 @@ import { StatTile } from '@/components/ui/stat-tile'
 import { StatusPill } from '@/components/ui/status-pill'
 import { canAuditCards } from '@/lib/card-audit'
 import { chargedTo, EXPENSE_TYPE_LABEL, DISPOSABLES_STOCK, DISPOSABLES_CATEGORY } from '@/lib/expense-display'
-import { dollars, money, monthBounds, recentMonths, shortDate } from '@/lib/receipt-report'
+import { dollars, money, monthBounds, shortDate } from '@/lib/receipt-report'
 import { safeReceiptUrl } from '@/lib/receipt-url'
 import { submitterLabel } from '@/lib/receipt-submitter'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
+import { SectionCard } from '@/components/ui/section-card'
+import { SpendDonut, YearBars } from '@/components/expenses/expense-charts'
+import { groupSpend, niceMax, pctChange, topCharged, yearCompare, type MonthTotal, type SpendRow } from '@/lib/expense-dashboard'
+import { nyDay } from '@/lib/time-clock'
 
 const PAGE = 100
 // 'disposables' is not an expense_type: it is the Shop Stock (general) receipts filed under Disposables.
@@ -26,7 +30,7 @@ const TYPE_LABEL: Record<string, string> = { ...EXPENSE_TYPE_LABEL, disposables:
 export default async function ExpensesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string; q?: string }>
+  searchParams: Promise<{ type?: string; q?: string; month?: string }>
 }) {
   const sp = await searchParams
   const type = TYPES.includes(sp.type as (typeof TYPES)[number]) ? sp.type! : ''
@@ -51,21 +55,44 @@ export default async function ExpensesPage({
   if (q) query = query.or(`vendor.ilike.%${q}%,description.ilike.%${q}%,store_number.ilike.%${q}%,project_number.ilike.%${q}%,submitter_name.ilike.%${q}%`)
   const { data: expenses, count } = await query
 
-  // This month and last month, for the tiles.
-  const [thisMonth, lastMonth] = recentMonths(2)
-  const { data: recent } = await admin
-    .from('expenses')
-    .select('amount, expense_date, statement_checked_at')
-    .eq('company_id', companyId)
-    .gte('expense_date', lastMonth.from)
-    .limit(5000)
-  const inMonth = (m: { from: string; to: string }) => (recent ?? []).filter(e => e.expense_date >= m.from && e.expense_date <= m.to)
-  const sum = (rows: { amount: number | string }[]) => rows.reduce((s, e) => s + Number(e.amount), 0)
-  const nowRows = inMonth(thisMonth), lastRows = inMonth(lastMonth)
-  const lastOpen = lastRows.filter(e => !e.statement_checked_at).length
-  const lastLabel = monthBounds(lastMonth.ym).label.split(' ')[0]
+  // ── Dashboard (Trae, 12/16/26): one month at a time (?month=YYYY-MM, this month by default, Eastern time). ──
+  const todayYm = nyDay(new Date()).slice(0, 7)
+  const ym = /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.month ?? '') && sp.month! <= todayYm ? sp.month! : todayYm
+  const shift = (k: string, n: number) => { const [y, m] = k.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + n, 1)); return d.toISOString().slice(0, 7) }
+  const month = monthBounds(ym), prevYm = shift(ym, -1), lastYearYm = shift(ym, -12)
+  const monthHref = (k: string) => `/expenses${k === todayYm && !type && !q ? '' : '?'}${new URLSearchParams({ ...(k === todayYm ? {} : { month: k }), ...(type ? { type } : {}), ...(q ? { q } : {}) })}`
 
-  const shownTotal = sum(expenses ?? [])
+  // The month's receipts, for the donut and the biggest charges.
+  const monthRows: SpendRow[] = []
+  for (let page = 0; page < 5; page++) {
+    const { data } = await admin.from('expenses')
+      .select('amount, expense_type, is_fuel, store_number, project_number, category_custom, assets(unit_number), con_jobs(site_number), expense_categories(name)')
+      .eq('company_id', companyId).gte('expense_date', month.from).lte('expense_date', month.to)
+      .order('id').range(page * 1000, page * 1000 + 999)
+    monthRows.push(...((data ?? []) as unknown as SpendRow[]))
+    if ((data ?? []).length < 1000) break
+  }
+  const groups = groupSpend(monthRows)
+  const top = topCharged(monthRows, 8)
+
+  // Every month back to three years before the one shown, summed in the database (expense_month_totals).
+  const thisYear = Number(ym.slice(0, 4))
+  const { data: totals } = await admin.rpc('expense_month_totals', { p_company: companyId, p_since: `${thisYear - 2}-01-01` })
+  const monthTotals = (totals ?? []) as MonthTotal[]
+  const totalOf = (k: string) => { const t = monthTotals.find(m => m.ym === k); return t ? { total: Number(t.total), receipts: Number(t.receipts) } : null }
+  const cur = totalOf(ym) ?? { total: 0, receipts: 0 }
+  const prev = totalOf(prevYm), lastYear = totalOf(lastYearYm)
+  const compare = yearCompare(monthTotals.filter(m => m.ym <= `${thisYear}-12`), thisYear, 3)
+  const axis = niceMax(compare.max)
+  const vsPrev = pctChange(cur.total, prev?.total), vsLastYear = pctChange(cur.total, lastYear?.total)
+  const monthName = (k: string) => monthBounds(k).label
+
+  // Receipts not checked off against a bill: the month before the one shown.
+  const { count: lastOpen } = await admin.from('expenses').select('id', { count: 'exact', head: true })
+    .eq('company_id', companyId).gte('expense_date', monthBounds(prevYm).from).lte('expense_date', monthBounds(prevYm).to).is('statement_checked_at', null)
+  const topMax = Math.max(1, ...top.map(t => t.total))
+
+  const shownTotal = (expenses ?? []).reduce((s, e) => s + Number(e.amount), 0)
   const href = (t: string) => `/expenses${t || q ? '?' : ''}${new URLSearchParams({ ...(t ? { type: t } : {}), ...(q ? { q } : {}) })}`
   const filtered = !!(type || q)
 
@@ -79,12 +106,49 @@ export default async function ExpensesPage({
         </>}
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
-        <StatTile className="[&_.rp-stat-value]:text-[1.75rem] max-sm:[&_.rp-stat-value]:text-2xl" value={dollars(sum(nowRows))} label={`Spent in ${thisMonth.label.split(' ')[0]} · ${nowRows.length} receipts`} href={`/expenses/receipts?month=${thisMonth.ym}`} />
-        <StatTile className="[&_.rp-stat-value]:text-[1.75rem] max-sm:[&_.rp-stat-value]:text-2xl" value={dollars(sum(lastRows))} label={`Spent in ${lastLabel} · ${lastRows.length} receipts`} href={`/expenses/receipts?month=${lastMonth.ym}`} />
-        <StatTile className="[&_.rp-stat-value]:text-[1.75rem] max-sm:[&_.rp-stat-value]:text-2xl" value={lastOpen} tone={lastOpen ? 'warning' : 'success'} label={`${lastLabel} receipts not checked off against a bill`} href={`/expenses/receipts?month=${lastMonth.ym}&show=open`} />
-        <StatTile className="[&_.rp-stat-value]:text-[1.75rem] max-sm:[&_.rp-stat-value]:text-2xl" value={count ?? 0} label={filtered ? 'Receipts match this filter' : 'Receipts on file'} />
+      {/* Month picker */}
+      <div className="mb-4 flex items-center gap-2">
+        <Link href={monthHref(prevYm)} className={buttonVariants({ variant: 'outline', size: 'sm' })} aria-label={`Show ${monthName(prevYm)}`}>‹ {monthName(prevYm).split(' ')[0].slice(0, 3)}</Link>
+        <h2 className="min-w-40 text-center text-lg font-semibold text-foreground">{month.label}</h2>
+        {ym < todayYm
+          ? <Link href={monthHref(shift(ym, 1))} className={buttonVariants({ variant: 'outline', size: 'sm' })} aria-label={`Show ${monthName(shift(ym, 1))}`}>{monthName(shift(ym, 1)).split(' ')[0].slice(0, 3)} ›</Link>
+          : <span className="w-14" />}
+        {ym !== todayYm && <Link href={monthHref(todayYm)} className="ml-1 text-xs font-medium text-primary hover:underline">Back to this month</Link>}
       </div>
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+        <StatTile className="[&_.rp-stat-value]:text-[1.75rem] max-sm:[&_.rp-stat-value]:text-2xl" value={dollars(cur.total)} label={`Spent in ${month.label.split(' ')[0]} · ${cur.receipts} receipts`} href={`/expenses/receipts?month=${ym}`} />
+        <StatTile className="[&_.rp-stat-value]:text-[1.75rem] max-sm:[&_.rp-stat-value]:text-2xl"
+          value={vsPrev == null ? '—' : `${vsPrev > 0 ? '+' : ''}${vsPrev}%`}
+          label={prev ? `vs ${monthName(prevYm).split(' ')[0]} (${dollars(prev.total)})` : `No receipts on file for ${monthName(prevYm)}`} href={`/expenses/receipts?month=${prevYm}`} />
+        <StatTile className="[&_.rp-stat-value]:text-[1.75rem] max-sm:[&_.rp-stat-value]:text-2xl"
+          value={vsLastYear == null ? '—' : `${vsLastYear > 0 ? '+' : ''}${vsLastYear}%`}
+          label={lastYear ? `vs ${monthName(lastYearYm)} (${dollars(lastYear.total)})` : `No receipts on file for ${monthName(lastYearYm)} yet`} href={lastYear ? `/expenses/receipts?month=${lastYearYm}` : undefined} />
+        <StatTile className="[&_.rp-stat-value]:text-[1.75rem] max-sm:[&_.rp-stat-value]:text-2xl" value={lastOpen ?? 0} tone={lastOpen ? 'warning' : 'success'} label={`${monthName(prevYm).split(' ')[0]} receipts not checked off against a bill`} href={`/expenses/receipts?month=${prevYm}&show=open`} />
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
+        <SectionCard title={`Where it went · ${month.label}`} hint="Hover a slice or a line for its total">
+          {groups.length ? <SpendDonut groups={groups} monthLabel={month.label} /> : <p className="py-8 text-center text-sm text-muted-foreground">No receipts on file for {month.label}.</p>}
+        </SectionCard>
+        <SectionCard title={`Biggest charges · ${month.label}`} hint="Job sites, trucks and overhead, largest first" action={<Link href={`/expenses/report`} className="font-medium text-primary hover:underline">Spending report</Link>}>
+          {top.length ? (
+            <ul className="rp-viz space-y-2">
+              {top.map(t => (
+                <li key={`${t.kind}|${t.label}`} className="grid grid-cols-[7rem_1fr_6rem] items-center gap-3 text-sm">
+                  <span className="truncate">{t.kind === 'site' ? <SiteTag site={t.label} /> : t.kind === 'asset' ? <StatusPill tone="info">{t.label}</StatusPill> : <span className="text-foreground">{t.label}</span>}</span>
+                  <span className="h-2.5 rounded-r-[4px] rounded-l-none" style={{ width: `${Math.max(2, (t.total / topMax) * 100)}%`, background: 'var(--viz-1)' }} aria-hidden />
+                  <span className="text-right font-semibold tabular-nums text-foreground">{money(t.total)}<span className="ml-1 text-xs font-normal text-muted-foreground">·{t.count}</span></span>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="py-8 text-center text-sm text-muted-foreground">Nothing charged yet.</p>}
+        </SectionCard>
+      </div>
+
+      <SectionCard className="mb-6" title="Month by month" hint={compare.years.length > 1 ? `Each month next to the same month in ${compare.years.slice(0, -1).join(' and ')}` : 'Each month of the year; earlier years appear beside it as their receipts come in'}>
+        <YearBars rows={compare.rows} years={compare.years} top={axis.top} step={axis.step} thisYear={thisYear} thisMonth={Number(ym.slice(5))} />
+      </SectionCard>
 
       {/* Where to go from here */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
