@@ -15,7 +15,7 @@ import { Truck } from '@/components/icons/solar'
 import { roleMayVisit } from '@/lib/role-access'
 import { canEditLog, LONG_OUT_DAYS, unitState, type MoveRow, type UnitState } from '@/lib/equipment-log'
 import { loadBoardAssets, loadMoves, splitAssets, type BoardAsset } from '@/lib/equipment-log-data'
-import { nyDay, nyTime } from '@/lib/time-clock'
+import { nyDay, nyTime24 } from '@/lib/time-clock'
 import { dismissMove, fixMove, markIn } from './actions'
 
 export const dynamic = 'force-dynamic'
@@ -26,7 +26,7 @@ export const dynamic = 'force-dynamic'
  */
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric', year: '2-digit' })
-const when = (iso: string, today: string) => (nyDay(iso) === today ? `Today ${nyTime(iso)}` : day(iso))
+const when = (iso: string, today: string) => (nyDay(iso) === today ? `Today ${nyTime24(iso)}` : day(iso))
 const first = (name: string | null | undefined) => name?.trim() || 'Unknown'
 const what = (a: BoardAsset) => a.name?.trim() || (a.email_aliases ?? []).find(x => /[a-z]{3}/i.test(x) && !/^\d+$/.test(x)) || null
 
@@ -113,8 +113,8 @@ export default async function TrailersPage({ searchParams }: { searchParams: Pro
                     <td>{first(s.last!.person_name)}</td>
                     <td>{unitOf(s.last!.with_asset_id) ?? '—'}</td>
                     <td>{s.last!.site ?? '—'}</td>
-                    <td className="whitespace-nowrap">{nyTime(s.last!.happened_at)}</td>
-                    <td>{howLogged(s.last!)} {emailLink(s.last!)}</td>
+                    <td className="whitespace-nowrap">{nyTime24(s.last!.happened_at)}</td>
+                    <td>{emailLink(s.last!) ?? howLogged(s.last!)}</td>
                     {office && <td className="text-right"><form action={markIn.bind(null, a.id)}><button type="submit" className={buttonVariants({ variant: 'outline', size: 'sm' })}>Back in</button></form></td>}
                   </ClickableRow>
                 ))}
@@ -193,10 +193,10 @@ export default async function TrailersPage({ searchParams }: { searchParams: Pro
                   <ClickableRow key={m.id} href={`/assets/trailers/${m.asset_id}`}>
                     <td className="font-semibold text-foreground">{unitOf(m.asset_id)}</td>
                     <td>{first(m.person_name)}</td>
-                    <td className="whitespace-nowrap">{nyTime(m.happened_at)}</td>
+                    <td className="whitespace-nowrap">{nyTime24(m.happened_at)}</td>
                     <td>{pulling.join(', ') || '—'}</td>
                     <td>{m.site ?? '—'}</td>
-                    <td>{m.has_att ? 'Yes' : '—'} {emailLink(m)}</td>
+                    <td>{m.has_att ? 'Yes' : '—'}{emailLink(m) && <> · {emailLink(m)}</>}</td>
                   </ClickableRow>
                 )
               })}
