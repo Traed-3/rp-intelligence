@@ -125,3 +125,11 @@ describe('trailerLogSubject', () => {
     expect(trailerLogSubject({ unit: 'T642', site: '34516', direction: 'out', checkedBy: 'Tristin J Dondero', flagged: false })).toBe('T642-34516-O PTI TJD')
   })
 })
+
+describe('the line on the boards', () => {
+  it('lists the trailer before the machine', async () => {
+    const { outLine } = await import('@/lib/equipment-log-data')
+    const o = (unit: string) => ({ unit, assetId: unit, truck: 'RR18', site: null, at: '', personId: null, personName: null, personEmail: null })
+    expect(outLine([o('BC1'), o('T745')])).toBe('T745 + BC1 with RR18')
+  })
+})

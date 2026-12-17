@@ -85,5 +85,7 @@ export function outFor(list: readonly OutToday[], who: { profileId?: string | nu
 export function outLine(list: readonly OutToday[]): string {
   const trucks = [...new Set(list.map(o => o.truck).filter(Boolean))]
   const sites = [...new Set(list.map(o => o.site).filter(Boolean))]
-  return `${list.map(o => o.unit).join(' + ')}${trucks.length ? ` with ${trucks.join(', ')}` : ''}${sites.length ? ` to ${sites.join(', ')}` : ''}`
+  // Trailers first ("T745 + BC1"), then machines, as the crews write it.
+  const units = [...list].sort((a, b) => Number(!/^T\d/i.test(a.unit)) - Number(!/^T\d/i.test(b.unit)) || a.unit.localeCompare(b.unit))
+  return `${units.map(o => o.unit).join(' + ')}${trucks.length ? ` with ${trucks.join(', ')}` : ''}${sites.length ? ` to ${sites.join(', ')}` : ''}`
 }

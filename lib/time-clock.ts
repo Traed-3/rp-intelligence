@@ -64,6 +64,11 @@ export function nyTime(v: string | Date): string {
   return asDate(v).toLocaleTimeString('en-US', { timeZone: TIME_ZONE, hour: 'numeric', minute: '2-digit' })
 }
 
+/** "07:15", "13:05": 24-hour Eastern time (RP uses military time, Trae 12/10/26). */
+export function nyTime24(v: string | Date): string {
+  return asDate(v).toLocaleTimeString('en-US', { timeZone: TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+}
+
 /** "Mon, Nov 23" in Eastern time. */
 export function nyDateLabel(v: string | Date, opts: { year?: boolean } = {}): string {
   return asDate(v).toLocaleDateString('en-US', { timeZone: TIME_ZONE, weekday: 'short', month: 'short', day: 'numeric', ...(opts.year ? { year: 'numeric' } : {}) })

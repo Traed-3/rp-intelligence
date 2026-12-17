@@ -12,7 +12,7 @@ import { Truck } from '@/components/icons/solar'
 import { roleMayVisit } from '@/lib/role-access'
 import { canEditLog, isTracked, kindLabel, unitState, type MoveKind } from '@/lib/equipment-log'
 import { loadBoardAssets, loadMoves } from '@/lib/equipment-log-data'
-import { nyDateLabel, nyTime } from '@/lib/time-clock'
+import { nyDateLabel, nyTime24 } from '@/lib/time-clock'
 import { dismissMove, markIn, restoreMove } from '../actions'
 
 export const dynamic = 'force-dynamic'
@@ -68,7 +68,7 @@ export default async function TrailerHistoryPage({ params }: { params: Promise<{
                 const other = mine ? (m.with_asset_id ? unitOf.get(m.with_asset_id) : null) : (m.asset_id ? unitOf.get(m.asset_id) : m.unit_text)
                 return (
                   <tr key={m.id} className={m.dismissed_at ? 'line-through opacity-60' : undefined}>
-                    <td className="whitespace-nowrap">{nyDateLabel(m.happened_at, { year: true })} {nyTime(m.happened_at)}</td>
+                    <td className="whitespace-nowrap">{nyDateLabel(m.happened_at, { year: true })} {nyTime24(m.happened_at)}</td>
                     <td><StatusPill tone={KIND_TONE[kind]}>{mine ? kindLabel(kind) : `Pulled (${kindLabel(kind).toLowerCase()})`}</StatusPill></td>
                     <td>{m.person_name ?? '—'}</td>
                     <td>{other ?? '—'}</td>
