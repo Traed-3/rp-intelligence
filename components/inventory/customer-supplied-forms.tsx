@@ -8,7 +8,7 @@ import { SitePicker } from '@/components/forms/site-picker'
 import type { JobChoice } from '@/lib/job-choice'
 import type { SiteHit } from '@/lib/site-survey'
 import {
-  CSI_MAX_BATCH, CSI_PATH, CSI_STATUSES, CSI_TYPES, CUSTOMERS, MANUFACTURERS, batchRows, isCsiType, parseSerials, todayET,
+  CSI_MAX_BATCH, CSI_PATH, CSI_STATUSES, CSI_TYPES, CUSTOMERS, MANUFACTURERS, batchRows, isCsiType, parseSerialLines, rowKey, rowSites, todayET,
   type CsiItem, type CsiStatus, type CsiType,
 } from '@/lib/customer-supplied'
 import type { CsiResult } from '@/app/(app)/inventory/customer-supplied/actions'
@@ -40,9 +40,9 @@ function Message({ state }: { state: CsiResult }) {
 }
 
 /** Job (optional) + Site #. Picking a job fills the site; the site stays typeable for a site with no job in the app. */
-function PlaceFields({ jobs, jobId, setJobId, site, setSite, findSites, required }: {
+function PlaceFields({ jobs, jobId, setJobId, site, setSite, findSites, required, siteLabel }: {
   jobs: JobChoice[]; jobId: string; setJobId: (v: string) => void; site: string; setSite: (v: string) => void
-  findSites: (q: string) => Promise<SiteHit[]>; required?: boolean
+  findSites: (q: string) => Promise<SiteHit[]>; required?: boolean; siteLabel?: string
 }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
@@ -57,7 +57,7 @@ function PlaceFields({ jobs, jobId, setJobId, site, setSite, findSites, required
           }} />
       </div>
       <div>
-        <label className={lbl}>Site #{required ? <span className="text-red-500"> *</span> : ' (optional)'}</label>
+        <label className={lbl}>{siteLabel ?? 'Site #'}{required ? <span className="text-red-500"> *</span> : siteLabel ? '' : ' (optional)'}</label>
         <SitePicker name="site_number" value={site} onChange={setSite} onPick={h => setSite(h.site_number)} search={findSites}
           placeholder="40017, SU-8001 … or leave blank" className={inp} />
       </div>
@@ -86,9 +86,16 @@ export function LogDeliveryForm({ action, findSites, jobs, suggestions, me, pres
   const [damaged, setDamaged] = useState(false)
   const [dupOk, setDupOk] = useState(false)
 
-  const list = useMemo(() => parseSerials(serials), [serials])
+  const [rowSite, setRowSite] = useState<Record<string, string>>({})
+
+  const lines = useMemo(() => parseSerialLines(serials), [serials])
+  const list = lines.map(l => l.serial)
   const count = Math.max(list.length, Math.max(1, Math.floor(Number(qty) || 1)))
   const rows = batchRows(type, count, list)
+  // Each line's own store: what was typed in its box, else the store pasted beside its serial (blank = the Site # above).
+  const boxValue = (i: number) => rowSite[rowKey(rows[i].serial, i)] ?? lines[i]?.site ?? ''
+  const perRow = rows.length > 1
+  const stores = new Set(rowSites(rows.length, lines, perRow ? rows.map((_, i) => boxValue(i)) : [], site).filter(Boolean)).size
 
   useEffect(() => {
     if (!state?.ids?.length) return
@@ -122,10 +129,11 @@ export function LogDeliveryForm({ action, findSites, jobs, suggestions, me, pres
           <div>
             <label className={lbl}>Serial numbers, one per line (optional; they can be added later)</label>
             <textarea name="serials" rows={Math.min(8, Math.max(2, list.length + 1))} value={serials} onChange={e => setSerials(e.target.value)} className={`${inp} font-mono`} placeholder={'GJ123456\nGJ123457'} />
+            <p className="mt-1 text-xs text-muted-foreground">Copying two columns from a spreadsheet (serial, then store) fills in each one&rsquo;s store below.</p>
           </div>
         </div>
         <p className="text-xs text-muted-foreground">
-          This logs <b className="text-foreground">{rows.length} {rows.length === 1 ? 'line' : 'lines'}</b>
+          This logs <b className="text-foreground">{rows.length} {rows.length === 1 ? 'line' : 'lines'}</b>{stores > 1 && <> for <b className="text-foreground">{stores} stores</b></>}
           {type === 'dispenser' ? ' (one per dispenser, so each keeps its own serial number and island).' : rows.length === 1 && count > 1 ? `, quantity ${count}.` : '.'}
           {list.length > 0 && list.length !== count && Number(qty) > list.length && <> {Number(qty) - list.length} without a serial number yet.</>}
         </p>
@@ -152,7 +160,30 @@ export function LogDeliveryForm({ action, findSites, jobs, suggestions, me, pres
           <div><label className={lbl}>Brought by (freight / vendor)</label><input name="shipped_by" list="csi-shippers" className={inp} placeholder="M&M, Gilbarco …" /></div>
           <div><label className={lbl}>Packing slip / BOL / order #</label><input name="reference" className={inp} /></div>
         </div>
-        <PlaceFields jobs={jobs} jobId={jobId} setJobId={setJobId} site={site} setSite={setSite} findSites={findSites} required={status === 'at_site'} />
+        <PlaceFields jobs={jobs} jobId={jobId} setJobId={setJobId} site={site} setSite={setSite} findSites={findSites} required={status === 'at_site' && !perRow}
+          siteLabel={perRow ? 'Site # for all of them (or give each its own below)' : undefined} />
+        {perRow && (
+          <div>
+            <span className={lbl}>Which store is each one for?</span>
+            <p className="mb-2 text-xs text-muted-foreground">A blank box takes the Site # above. The job picked stays with that store&rsquo;s lines.</p>
+            <ol className="grid gap-2 sm:grid-cols-2">
+              {rows.map((r, i) => {
+                const key = rowKey(r.serial, i)
+                return (
+                  <li key={key} className="grid grid-cols-[minmax(0,9rem)_1fr] items-center gap-2">
+                    <span className="truncate text-sm">
+                      <span className="text-muted-foreground">{i + 1}.</span>{' '}
+                      {r.serial ? <span className="font-mono">{r.serial}</span> : <span className="text-muted-foreground">No serial yet{r.quantity > 1 ? ` ×${r.quantity}` : ''}</span>}
+                    </span>
+                    <SitePicker name="row_site" value={boxValue(i)} search={findSites} className={inp}
+                      placeholder={site.trim() ? `${site.trim().toUpperCase()} (same as above)` : 'Store #'}
+                      onChange={v => setRowSite(p => ({ ...p, [key]: v }))} onPick={h => setRowSite(p => ({ ...p, [key]: h.site_number }))} />
+                  </li>
+                )
+              })}
+            </ol>
+          </div>
+        )}
       </section>
 
       <section className="rp-card p-4 space-y-3">

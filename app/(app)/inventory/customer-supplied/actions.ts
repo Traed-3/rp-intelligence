@@ -7,7 +7,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { roleMayVisit } from '@/lib/role-access'
 import {
   CSI_COLS, CSI_MAX_BATCH, canDeleteCsi, canWriteCsi, CSI_MAX_PHOTOS, CSI_PATH, CSI_PHOTO_BUCKET, STATUS_DATE_COL, batchRows, isCsiStatus, isCsiType, isDay,
-  parseSerials, statusMeta, todayET, type CsiItem, type CsiPhoto,
+  parseSerialLines, rowSites, statusMeta, todayET, type CsiItem, type CsiPhoto,
 } from '@/lib/customer-supplied'
 import { SITE_COLS } from '@/lib/form-sites'
 import { siteHits, type SiteHit } from '@/lib/site-survey'
@@ -98,7 +98,11 @@ export async function findCsiSites(q: string): Promise<SiteHit[]> {
   } catch { return [] }
 }
 
-/** "Log a delivery": one row per dispenser / serial number (lib/customer-supplied.ts `batchRows`). */
+/**
+ * "Log a delivery": one row per dispenser / serial number (lib/customer-supplied.ts `batchRows`), each tied to its own store
+ * (`rowSites`: the line's Store box, the store pasted beside its serial, else the delivery's Site #). The job picked goes
+ * only on the lines for the job's own store; a store's other lines still show on its jobs through the site number.
+ */
 export async function logDelivery(_prev: CsiResult, fd: FormData): Promise<CsiResult> {
   try {
     const m = await me()
@@ -106,14 +110,24 @@ export async function logDelivery(_prev: CsiResult, fd: FormData): Promise<CsiRe
     if (!isCsiType(type)) return { error: 'Pick what it is.' }
     const status = fd.get('status')
     if (!isCsiStatus(status) || status === 'installed' || status === 'returned') return { error: 'Pick where it is now.' }
-    const serials = parseSerials(typeof fd.get('serials') === 'string' ? (fd.get('serials') as string) : '')
+    const lines = parseSerialLines(typeof fd.get('serials') === 'string' ? (fd.get('serials') as string) : '')
+    const serials = lines.map(l => l.serial)
     const qtyRaw = Number(fd.get('quantity') || 0)
     const quantity = Math.max(serials.length, Number.isFinite(qtyRaw) && qtyRaw > 0 ? Math.floor(qtyRaw) : 1)
     if (quantity > CSI_MAX_BATCH) return { error: `Log at most ${CSI_MAX_BATCH} at a time.` }
     const rows = batchRows(type, quantity, serials)
 
     const place = await placeFor(m, fd.get('con_job_id'), str(fd.get('site_number'), 30))
-    if (status === 'at_site' && !place.site) return { error: 'Which site was it delivered to? Type the site number or pick the job.' }
+    const boxes = fd.getAll('row_site').map(v => (typeof v === 'string' ? v : null))
+    const sites = rowSites(rows.length, lines, boxes, place.site)
+    if (status === 'at_site' && sites.some(s => !s)) {
+      return { error: rows.length > 1 ? 'Which store was each one delivered to? Give every line a store, or type one Site # for all.' : 'Which site was it delivered to? Type the site number or pick the job.' }
+    }
+    // Each other store is looked up once (con_sites id + brand); the job stays with its own store's lines.
+    const places = new Map<string, Awaited<ReturnType<typeof placeFor>>>()
+    if (place.site) places.set(place.site, place)
+    for (const s of new Set(sites.filter((x): x is string => !!x))) if (!places.has(s)) places.set(s, await placeFor(m, null, s))
+
     const date = day(fd.get('date')) ?? (status === 'expected' ? null : todayET())
     const by = str(fd.get('by'), 80) ?? (status === 'expected' ? null : m.name)
     const condition = fd.get('condition') === 'damaged' ? 'damaged' : 'good'
@@ -130,10 +144,10 @@ export async function logDelivery(_prev: CsiResult, fd: FormData): Promise<CsiRe
     }
 
     const batch = rows.length > 1 ? randomUUID() : null
+    const customer = str(fd.get('customer'), 60)
     const base = {
       company_id: m.company_id, batch_id: batch, item_type: type,
       description: str(fd.get('description'), 120), manufacturer: str(fd.get('manufacturer'), 60), model: str(fd.get('model'), 80),
-      customer: str(fd.get('customer'), 60) ?? place.brand, site_number: place.site, site_id: place.siteId, con_job_id: place.jobId,
       status, shipped_by: str(fd.get('shipped_by'), 80), reference: str(fd.get('reference'), 80),
       storage_location: status === 'at_rps' ? str(fd.get('storage_location'), 80) : null,
       condition, damage_notes: damage, notes: text(fd.get('notes')),
@@ -143,13 +157,26 @@ export async function logDelivery(_prev: CsiResult, fd: FormData): Promise<CsiRe
       // Delivered straight to the site = it was received that day too.
       ...(status === 'at_site' ? { received_date: date, received_by: by } : {}),
     }
-    const { data, error } = await m.admin.from('customer_supplied_items')
-      .insert(rows.map(r => ({ ...base, serial_number: r.serial, quantity: r.quantity }))).select('id')
+    const insert = rows.map((r, i) => {
+      const site = sites[i]
+      const at = site ? places.get(site) : undefined
+      return {
+        ...base, serial_number: r.serial, quantity: r.quantity,
+        customer: customer ?? at?.brand ?? place.brand,
+        site_number: site, site_id: at?.siteId ?? null,
+        con_job_id: site === place.site ? place.jobId : null,
+      }
+    })
+    const { data, error } = await m.admin.from('customer_supplied_items').insert(insert).select('id, site_number')
     if (error) return { error: error.message }
     const ids = (data ?? []).map(d => d.id as string)
-    await log(m, ids, 'logged', `${statusMeta(status).label}${place.site ? ` · ${place.site}` : ''}${base.reference ? ` · ${base.reference}` : ''}`)
+    // History line per store, so each item says which store it was logged for.
+    const bySite = new Map<string, string[]>()
+    for (const d of data ?? []) { const k = (d.site_number as string | null) ?? ''; bySite.set(k, [...(bySite.get(k) ?? []), d.id as string]) }
+    for (const [site, group] of bySite) await log(m, group, 'logged', `${statusMeta(status).label}${site ? ` · ${site}` : ''}${base.reference ? ` · ${base.reference}` : ''}`)
     refresh([place.jobId], ids)
-    return { ok: `Logged ${ids.length} ${ids.length === 1 ? 'item' : 'items'}.`, ids }
+    const stores = [...bySite.keys()].filter(Boolean).length
+    return { ok: `Logged ${ids.length} ${ids.length === 1 ? 'item' : 'items'}${stores > 1 ? ` for ${stores} stores` : ''}.`, ids }
   } catch (e) { return { error: msg(e) } }
 }
 

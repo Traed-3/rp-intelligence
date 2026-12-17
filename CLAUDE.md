@@ -2075,5 +2075,13 @@ fields, nothing on it has a price.
   them…"), `/new` (Log a delivery), `/[id]` (facts, where it has been, Move it, Photos, Logged together, Change the details,
   History, Delete). Guide: Technical Help > Inventory part 7. RP Assist knows the page (lib/assistant/knowledge.ts) but has no tool for it.
   Test: tests/customer-supplied.test.ts.
+- SERIAL NUMBERS TIED TO STORES (Trae, 12/17/26: "I want the serial numbers to be tied to the stores they are for"). One
+  delivery (M&M bringing 20-30 dispensers for many Sunoco stores) gives every line its own site_number. On Log a delivery, more
+  than one line shows "Which store is each one for?": a store box per line (SitePicker, posted as `row_site` in row order); a
+  blank box takes the delivery's Site #. A line pasted from a spreadsheet with a TAB between serial and store fills its box
+  (`parseSerialLines` -> {serial, site}). `rowSites` (box -> pasted store -> delivery Site #) is the one rule, used by the form
+  and `logDelivery`; `rowKey` keeps a box with its serial when lines move. `logDelivery` looks each store up in con_sites once,
+  puts the picked job ONLY on lines for the job's own store (a store's other lines still show on its jobs through the site
+  number), refuses at_site while any line has no store, and writes one history line per store.
 - Not done: nothing reads econstruction mail into it (the 12/16 M&M drop of 20 dispensers, the Gilbarco 3+0s for SU 80013689 and
   the 45966 delivery were not loaded); no site-file card yet.
