@@ -103,8 +103,8 @@ export async function api<T>(op: string, body?: Record<string, unknown>, query?:
 const when = (ms: number | null | undefined) => {
   if (!ms) return ''
   const d = new Date(ms), n = new Date()
-  if (d.toDateString() === n.toDateString()) return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
-  if (n.getTime() - ms < 6 * 86_400_000) return d.toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+  if (d.toDateString() === n.toDateString()) return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  if (n.getTime() - ms < 6 * 86_400_000) return d.toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
   return d.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: d.getFullYear() === n.getFullYear() ? undefined : '2-digit' })
 }
 const ago = (iso: string | null) => {
@@ -451,7 +451,7 @@ export function RpmailApp({ localUrl, connected, connectError, windowed = false 
     if (kind === 'snooze') drop([it.id])
     else patchFull(byId(it.id), m => ({ ...m, snooze: { kind, until, woke: false } }))
     await refresh()
-    const at = new Date(until).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+    const at = new Date(until).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
     say(kind === 'remind' ? `You will be reminded ${at} if nobody has replied.` : `Snoozed until ${at}. It is off your lists until then.`, () => void act(async () => { await cancel(); say('Cancelled.') }))
   }), [act, refresh, say, drop, patchFull])
 
@@ -1264,7 +1264,7 @@ function Tile({ title, sub, mono, pill, dot, nums, foot, footTone, bold, tone = 
 /** The blocks on the dashboard that are not mailboxes, and their names for the "closed" list. */
 const TILE_NAMES: Record<string, string> = { plate: 'My Plate', jobs: 'Your jobs', needs: 'Needs you', summary: 'Daily summary' }
 const TILE_DRAG = 'text/x-rpmail-tile'
-const clock = (ms: number | null) => ms ? new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : ''
+const clock = (ms: number | null) => ms ? new Date(ms).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : ''
 
 function Dash({ ov, boxes, hidden, order, reorder, close, onBoxMenu, putBack, boxName, rowProps, goBox, markDone, plateDone, undo }: { ov: Overview; boxes: BoxInfo[]; hidden: Set<string>
   /** The person's own order of the blocks (mailbox ids and the names in TILE_NAMES); dragging a block saves a new one. */
@@ -1373,7 +1373,7 @@ function Dash({ ov, boxes, hidden, order, reorder, close, onBoxMenu, putBack, bo
         {ov.needs.map(m => <Row key={m.mailbox_id + m.id} m={m} boxLabel={many ? boxName(m.mailbox_id) : undefined} onDone={() => markDone(m)} {...rowProps} />)}
       </Section>
 
-      <Section id="rp-sum" title="Daily summary" tone="info" right={ov.summary && <span className="text-xs text-muted-foreground">Since {new Date(ov.summary.data.since).toLocaleString('en-US', { weekday: 'short', hour: 'numeric' })}</span>}>
+      <Section id="rp-sum" title="Daily summary" tone="info" right={ov.summary && <span className="text-xs text-muted-foreground">Since {new Date(ov.summary.data.since).toLocaleString('en-US', { weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}</span>}>
         {!s && <Empty>Your first summary is made the first time you open RPMail after 6 in the morning, once your mail has loaded.</Empty>}
         {s && (
           <div className="p-4 grid gap-4 md:grid-cols-2">
@@ -1842,7 +1842,7 @@ function MessageCard({ f, many, fold, canSend, actions }: { f: Full; many: boole
   const frame = frameHeight(sizing.text, { narrow: screen.narrow, pictures: imgs && hasRemote, ownPictures: sizing.pics, max: Math.round(screen.h * (tall ? 0.85 : 0.6)) })
   const att = (i: number, dl = false) => `/api/rpmail/attachment?mailbox=${f.mailbox_id}&id=${f.id}&i=${i}${dl ? '&download=1' : ''}`
   const head = <>
-    <p className="text-sm text-muted-foreground"><span className={cn('text-foreground', f.unread ? 'font-bold' : 'font-medium')}>{f.from_name}</span> &lt;{f.from_addr}&gt; · {new Date(f.date).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</p>
+    <p className="text-sm text-muted-foreground"><span className={cn('text-foreground', f.unread ? 'font-bold' : 'font-medium')}>{f.from_name}</span> &lt;{f.from_addr}&gt; · {new Date(f.date).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}</p>
     <p className="text-xs text-muted-foreground truncate">To: {f.to_full || f.to_addrs}{f.cc_full ? ' · Cc: ' + f.cc_full : ''}</p>
   </>
   return (
@@ -2097,7 +2097,7 @@ const esc = (t: string) => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;
 
 /** Print one message: sender, date, who it went to, attachment names, then the message. Uses a locked frame that cannot run scripts or load anything. */
 function printMessage(m: Full) {
-  const date = new Date(m.date).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+  const date = new Date(m.date).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
   const files = m.attachments.filter(a => !a.inline).map(a => esc(a.name)).join(', ')
   const head = `<h2 style="font:600 17px/1.3 Arial,sans-serif;margin:0 0 6px">${esc(m.subject || '(no subject)')}</h2>`
     + `<p style="font:12px/1.5 Arial,sans-serif;color:#333;margin:0 0 10px;padding-bottom:8px;border-bottom:1px solid #999">`
@@ -2308,7 +2308,7 @@ export function NotifySheet({ start, boxes, close, save, zone = 'Eastern' }: { s
               <button type="button" className={btn('ghost', 'sm')} onClick={runLater}>Send one in 15 seconds</button>
             </div>
             {test && <p className="text-xs text-muted-foreground" role="status">{test}</p>}
-            {last && <p className="text-xs text-muted-foreground">Last notification this device received: {new Date(last.at).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', second: '2-digit' })}{last.shown ? '.' : ' (the device would not show it).'}</p>}
+            {last && <p className="text-xs text-muted-foreground">Last notification this device received: {new Date(last.at).toLocaleString('en-US', { weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })}{last.shown ? '.' : ' (the device would not show it).'}</p>}
             {test && test !== 'Sending…' && (
               <details className="text-xs text-muted-foreground">
                 <summary className="cursor-pointer font-semibold text-foreground">Nothing appeared?</summary>

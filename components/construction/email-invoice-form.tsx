@@ -33,7 +33,7 @@ export function EmailInvoiceForm({ invoiceId, defaultTo, defaultSubject, default
         </form>
         {history.length > 0 && (
           <ul className="mt-4 text-xs text-gray-500 space-y-1">
-            {history.map(h => <li key={h.id}>{new Date(h.sent_at).toLocaleString()} → {h.to_emails.join(', ')} {h.status === 'failed' ? <span className="text-red-600">failed: {h.error}</span> : <span className="text-green-700">sent</span>}</li>)}
+            {history.map(h => <li key={h.id}>{new Date(h.sent_at).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric', year: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })} → {h.to_emails.join(', ')} {h.status === 'failed' ? <span className="text-red-600">failed: {h.error}</span> : <span className="text-green-700">sent</span>}</li>)}
           </ul>
         )}
       </div>

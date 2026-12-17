@@ -24,7 +24,7 @@ const HOUR = 3_600_000
 const READ_MAX = 12_000          // letters of one message handed to the model
 const MAIL_CARDS = 3             // "Open in RPMail" buttons under one answer
 
-const when = (ms: number) => new Date(ms).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+const when = (ms: number) => new Date(ms).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 
 /** One line of a list, as the model sees it. `mailbox_id` + `id` are what read_email and write_reply take. */
 export function mailLine(i: Item, names: Map<string, string>) {

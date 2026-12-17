@@ -50,7 +50,7 @@ export function TicketForm({ ticket, labor, parts, photos, trucks, techs, canWri
         {ticket.site_address && <div className="text-sm text-gray-500">{ticket.site_address}{ticket.city_state_zip ? `, ${ticket.city_state_zip}` : ''}</div>}
         {turnedIn && (
           <div className={`mt-2 rounded-lg border px-3 py-2 text-sm ${ticket.completion === 'rtn' ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-green-50 border-green-200 text-green-800'}`}>
-            <b>Turned in: {completionLabel(ticket.completion) ?? 'done'}</b> · {new Date(ticket.finished_at!).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+            <b>Turned in: {completionLabel(ticket.completion) ?? 'done'}</b> · {new Date(ticket.finished_at!).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}
             {ticket.completion === 'rtn' && ticket.rtn_reason && <div className="mt-0.5">{ticket.rtn_reason}</div>}
           </div>
         )}
@@ -141,10 +141,10 @@ export function TicketForm({ ticket, labor, parts, photos, trucks, techs, canWri
 
       {/* Signatures */}
       <div className={compact ? 'space-y-3' : 'grid grid-cols-1 md:grid-cols-2 gap-3'}>
-        <SignaturePad title="Technician signature" existingUrl={ticket.tech_signature_url} signedLabel={ticket.tech_signed_at ? `Signed ${new Date(ticket.tech_signed_at).toLocaleString()}` : null}
+        <SignaturePad title="Technician signature" existingUrl={ticket.tech_signature_url} signedLabel={ticket.tech_signed_at ? `Signed ${new Date(ticket.tech_signed_at).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric', year: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}` : null}
           onSave={(d) => signTicket(ticket.id, 'tech', d)} disabled={!canWrite} />
         <SignaturePad title="Site signature" askName existingUrl={ticket.site_signature_url}
-          signedLabel={ticket.site_signed_at ? `${ticket.site_signer_name ?? ''}${ticket.site_signer_title ? `, ${ticket.site_signer_title}` : ''} · ${new Date(ticket.site_signed_at).toLocaleString()}` : null}
+          signedLabel={ticket.site_signed_at ? `${ticket.site_signer_name ?? ''}${ticket.site_signer_title ? `, ${ticket.site_signer_title}` : ''} · ${new Date(ticket.site_signed_at).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric', year: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}` : null}
           onSave={(d, n, t) => signTicket(ticket.id, 'site', d, n, t)} disabled={!canWrite} />
       </div>
 

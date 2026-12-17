@@ -43,7 +43,7 @@ describe('hours', () => {
     expect(s.overtime_hours).toBe('5.00')
     expect(s.pay_weeks).toEqual([{ thursday: '2026-11-19', wednesday: '2026-11-25', hours: '45.00', overtime: '5.00' }])
     expect(s.not_final).toBe(2)
-    expect(s.days[0]).toMatchObject({ day: '2026-11-19', in: '7:00 AM', out: '5:00 PM', hours: '9.00', site: '34006' })
+    expect(s.days[0]).toMatchObject({ day: '2026-11-19', in: '07:00', out: '17:00', hours: '9.00', site: '34006' })
     expect(s.days.find(d => d.day === '2026-11-22')).toMatchObject({ still_open: true, hours: null })
   })
 })

@@ -152,12 +152,11 @@ export function missingForFinish(row: Record<string, unknown>): string[] {
 
 export const fmtDate = (d: string | null | undefined) => { if (!d) return ''; const [y, m, dd] = d.slice(0, 10).split('-'); return y && m && dd ? `${Number(m)}/${Number(dd)}/${y}` : d }
 
-/** "14:05" -> "2:05 PM". Anything that isn't HH:MM prints as typed. */
+/** "9:05" -> "09:05", "14:05" stays. RP uses military time (Trae, 12/17/26). Anything that isn't HH:MM prints as typed. */
 export const fmtTime = (t: string | null | undefined) => {
   const m = /^(\d{1,2}):(\d{2})/.exec(t ?? '')
   if (!m) return t ?? ''
-  const h = Number(m[1])
-  return `${h % 12 || 12}:${m[2]} ${h < 12 ? 'AM' : 'PM'}`
+  return `${m[1].padStart(2, '0')}:${m[2]}`
 }
 
 /** How a saved value reads on the finished screen and the PDF. */

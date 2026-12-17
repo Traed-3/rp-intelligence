@@ -49,7 +49,7 @@ export default async function AccidentPage({ params }: { params: Promise<{ id: s
             {profile.fullAccess && <form action={reopenReport.bind(null, id)}><button className="px-4 py-2 rounded-lg border border-gray-300 bg-card text-gray-600 hover:bg-gray-50">Reopen to change</button></form>}
           </div>
           {row.emailed_at
-            ? <p className="text-sm text-emerald-800">Emailed to {row.emailed_to} on {new Date(row.emailed_at).toLocaleString('en-US', { timeZone: 'America/New_York', dateStyle: 'short', timeStyle: 'short' })}.</p>
+            ? <p className="text-sm text-emerald-800">Emailed to {row.emailed_to} on {new Date(row.emailed_at).toLocaleString('en-US', { timeZone: 'America/New_York', dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23' })}.</p>
             : <p className="text-sm font-semibold text-red-700">The automatic email to {ACCIDENT_NOTIFY.join(' and ')} did not go out. Press Email PDF below to send it, and call the office.</p>}
           <AccidentEmail action={emailReport.bind(null, id)} defaultTo={row.emailed_at ? '' : ACCIDENT_NOTIFY.join(', ')} />
         </div>
@@ -64,7 +64,7 @@ export default async function AccidentPage({ params }: { params: Promise<{ id: s
       </div>
 
       <div className="rp-card p-4">
-        <AccidentSignature existing={row.signature} signedLabel={row.signed_at ? `Signed ${new Date(row.signed_at).toLocaleString('en-US', { timeZone: 'America/New_York', dateStyle: 'short', timeStyle: 'short' })}` : null} locked={locked} save={saveSignature.bind(null, id)} />
+        <AccidentSignature existing={row.signature} signedLabel={row.signed_at ? `Signed ${new Date(row.signed_at).toLocaleString('en-US', { timeZone: 'America/New_York', dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23' })}` : null} locked={locked} save={saveSignature.bind(null, id)} />
         {!locked && <p className="text-xs text-gray-500 mt-2">After signing, press <b>Submit report</b> above.</p>}
       </div>
 

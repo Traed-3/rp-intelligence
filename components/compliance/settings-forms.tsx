@@ -25,7 +25,7 @@ export function NoticeSettingsForm({ settings, canWrite }: { settings: Complianc
         <input type="checkbox" name="emails_enabled" defaultChecked={s.emails_enabled} disabled={!canWrite} className="w-5 h-5 mt-0.5" />
         <span>
           <span className="block text-sm font-semibold text-gray-900">Send automatic expiry emails</span>
-          <span className="block text-xs text-gray-600">The check runs every morning at 7am ET. While this is off nothing is emailed — use “Preview” below to see what would go out.</span>
+          <span className="block text-xs text-gray-600">The check runs every morning at 07:00 ET. While this is off nothing is emailed — use “Preview” below to see what would go out.</span>
         </span>
       </label>
 

@@ -244,7 +244,7 @@ export default async function TicketDetailPage({
                     <div className="flex items-center gap-2">
                       {c.is_internal && <span className="text-xs text-yellow-700 bg-yellow-100 px-1.5 rounded">Internal</span>}
                       <span className="text-xs text-gray-400">
-                        {new Date(c.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+                        {new Date(c.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}
                       </span>
                     </div>
                   </div>

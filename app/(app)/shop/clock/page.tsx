@@ -98,7 +98,7 @@ export default async function ClockPage({ searchParams }: { searchParams: Promis
         {/* My own clock-out reminder */}
         <details className="rp-card mt-4" open={!!reminderMsg}>
           <summary className="cursor-pointer select-none px-5 py-3 text-sm font-semibold text-gray-700">
-            Clock-out reminder: {reminder ? `on, ${new Date(`2000-01-01T${reminder.time}:00Z`).toLocaleTimeString('en-US', { timeZone: 'UTC', hour: 'numeric', minute: '2-digit' })} ${reminder.days.join('') === '12345' ? 'Mon to Fri' : 'on your days'}` : 'off'}
+            Clock-out reminder: {reminder ? `on, ${new Date(`2000-01-01T${reminder.time}:00Z`).toLocaleTimeString('en-US', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })} ${reminder.days.join('') === '12345' ? 'Mon to Fri' : 'on your days'}` : 'off'}
           </summary>
           <form action={saveClockReminder} className="border-t border-gray-100 p-5 text-sm">
             {reminderMsg === 'saved' && <p className="mb-3 font-medium text-green-700">Saved.</p>}

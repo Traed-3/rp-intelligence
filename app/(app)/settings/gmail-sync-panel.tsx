@@ -69,7 +69,7 @@ export function GmailSyncPanel() {
             <p>🔄 {result.updated} tickets updated</p>
             {result.review > 0 && <p>📥 {result.review} parked in Email Review (unmatched)</p>}
             <p>⏭️ {result.skipped} already up to date</p>
-            <p className="text-green-500 mt-1">{result.timestamp ? new Date(result.timestamp).toLocaleString() : ''}</p>
+            <p className="text-green-500 mt-1">{result.timestamp ? new Date(result.timestamp).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric', year: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : ''}</p>
             {result.errors?.length > 0 && (
               <p className="text-amber-700 mt-1">⚠️ {result.errors.length} error(s): {result.errors[0]}</p>
             )}

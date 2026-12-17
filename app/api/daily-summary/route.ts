@@ -244,8 +244,8 @@ function uniq<T>(arr: T[]): T[] { return [...new Set(arr)] }
 function fmtET(input: string | Date, withTime = false): string {
   const d = typeof input === 'string' ? new Date(input) : input
   const opts: Intl.DateTimeFormatOptions = withTime
-    ? { timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }
-    : { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }
+    ? { timeZone: TZ, month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }
+    : { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }
   return new Intl.DateTimeFormat('en-US', opts).format(d)
 }
 

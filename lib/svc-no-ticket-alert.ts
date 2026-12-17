@@ -34,7 +34,7 @@ export function isTicketlessCandidate(sender: string | null, subject: string | n
 
 function when(iso: string | null): string {
   if (!iso) return ''
-  return new Date(iso).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: '2-digit' })
+  return new Date(iso).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 }
 
 export async function alertTicketlessEmails(): Promise<{ found: number; alerted: number; recipients: number }> {

@@ -25,7 +25,7 @@ describe('Claude credit outage: what is stored', () => {
     expect(cleanOutage({ out_since: '2026-12-03T18:02:00Z' })?.last_seen).toBe('2026-12-03T18:02:00Z')
   })
   it('prints the time in Eastern', () => {
-    expect(outageWhen('2026-12-03T18:02:00Z')).toBe('Thu, 12/3, 1:02 PM')
+    expect(outageWhen('2026-12-03T18:02:00Z')).toBe('Thu, 12/3, 13:02')
   })
 })
 

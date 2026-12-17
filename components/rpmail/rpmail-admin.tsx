@@ -222,7 +222,7 @@ function Activity({ people }: { people: Person[] }) {
     .then(r => { setRows(old => before && old ? [...old, ...r.rows] : r.rows); setMore(r.more); setErr('') })
     .catch(e => setErr((e as Error).message)), [kind, person])
   useEffect(() => { void load() }, [load])
-  const when = (ms: number) => new Date(ms).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+  const when = (ms: number) => new Date(ms).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
   return (
     <section className="rp-card overflow-hidden">
       <div className="rp-card-head flex-wrap gap-2">

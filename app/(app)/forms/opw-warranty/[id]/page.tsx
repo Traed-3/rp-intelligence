@@ -57,7 +57,7 @@ export default async function OpwWarrantyPage({ params }: { params: Promise<{ id
 
       <div className="rp-card p-4 space-y-2">
         <p className="text-xs italic text-gray-500">I hereby certify that the above information is correct, and that I have read the OPW Fueling Containment Systems Warranty enclosed. I have reviewed the respective OPW-FCS Product Manuals and have received training by an OPW-FCS representative on the proper installation procedures for components of the FlexWorks Piping System.</p>
-        <FormSignature title="Contractor's signature" existing={row.signature} signedLabel={row.signed_at ? `Signed ${new Date(row.signed_at).toLocaleString('en-US', { timeZone: 'America/New_York', dateStyle: 'short', timeStyle: 'short' })}` : null} locked={locked} save={saveSignature.bind(null, id)} />
+        <FormSignature title="Contractor's signature" existing={row.signature} signedLabel={row.signed_at ? `Signed ${new Date(row.signed_at).toLocaleString('en-US', { timeZone: 'America/New_York', dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23' })}` : null} locked={locked} save={saveSignature.bind(null, id)} />
       </div>
 
       {!locked && (

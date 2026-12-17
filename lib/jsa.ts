@@ -88,7 +88,7 @@ export function missingForFinish(r: Pick<JsaRow, 'site_number' | 'store_name' | 
 }
 
 export const fmtDate = (d: string | null | undefined) => { if (!d) return ''; const [y, m, dd] = d.slice(0, 10).split('-'); return y && m && dd ? `${Number(m)}/${Number(dd)}/${y}` : d }
-export const fmtStamp = (t: string | null | undefined) => t ? new Date(t).toLocaleString('en-US', { timeZone: 'America/New_York', dateStyle: 'short', timeStyle: 'short' }) : ''
+export const fmtStamp = (t: string | null | undefined) => t ? new Date(t).toLocaleString('en-US', { timeZone: 'America/New_York', dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23' }) : ''
 /** "7-Eleven 34006" for headings and the PDF's site line. */
 export const storeLine = (r: Pick<JsaRow, 'site_number' | 'store_name'>) => [r.store_name?.trim(), r.site_number?.trim()].filter(Boolean).join(' ')
 /** The day's work in one line: the sheet titles. */

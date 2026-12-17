@@ -44,9 +44,9 @@ export function cleanOutage(v: unknown): CreditOutage | null {
   return { out_since: since, last_seen: last, sources, alerted_at: alerted }
 }
 
-/** "Thu 12/3, 1:02 PM" in Eastern time. */
+/** "Thu, 12/3, 13:02" in Eastern time (24-hour). */
 export function outageWhen(iso: string): string {
-  return new Date(iso).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+  return new Date(iso).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 }
 
 /** Whether an alert is due: the first time, then once a day while the outage lasts. */

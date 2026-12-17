@@ -71,8 +71,8 @@ async function fitPicture(file: File): Promise<File> {
   return blob && blob.size < file.size ? named(blob, 'image/jpeg') : named(file, file.type)
 }
 
-/** When a scheduled message goes out, the way people say it: "Wed, Nov 25, 8:00 AM". */
-export const whenText = (t: number) => new Date(t).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+/** When a scheduled message goes out: "Wed, Nov 25, 08:00" (24-hour, RP uses military time). */
+export const whenText = (t: number) => new Date(t).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 
 /** The quick choices for Schedule, from now: this afternoon (in the morning only), tomorrow morning and afternoon, Monday morning. */
 export function laterChoices(now = new Date()): { label: string; at: number }[] {

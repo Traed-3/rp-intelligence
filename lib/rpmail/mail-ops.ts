@@ -385,7 +385,7 @@ export async function setSignature(who: Me, p: { mailbox?: unknown; text?: unkno
   return { ok: true, text: sig.text, html: sig.html }
 }
 
-const whenText = (ms: number, tz = DEFAULT_TZ) => new Date(ms).toLocaleString('en-US', { timeZone: tz, weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+const whenText = (ms: number, tz = DEFAULT_TZ) => new Date(ms).toLocaleString('en-US', { timeZone: tz, weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 
 type Prep = { from: string; to: string; cc: string; subject: string; quoted: string; quotedHtml: string; forward: boolean; attachments: string[]; signature: string; signature_html: string | null
   msgid: string; refs: string; threadId: string; files: ReturnType<typeof walkParts>['files'] }

@@ -59,7 +59,7 @@ export default async function TwistlokPage({ params }: { params: Promise<{ id: s
       <TwistlokForm key={row.status} row={row} locked={locked} action={submitSurvey.bind(null, id)} search={findFormSites} />
 
       <div className="rp-card p-4">
-        <FormSignature title="Signature" existing={row.signature} signedLabel={row.signed_at ? `Signed ${new Date(row.signed_at).toLocaleString('en-US', { timeZone: 'America/New_York', dateStyle: 'short', timeStyle: 'short' })}` : null} locked={locked} save={saveSignature.bind(null, id)} />
+        <FormSignature title="Signature" existing={row.signature} signedLabel={row.signed_at ? `Signed ${new Date(row.signed_at).toLocaleString('en-US', { timeZone: 'America/New_York', dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23' })}` : null} locked={locked} save={saveSignature.bind(null, id)} />
       </div>
 
       {!locked && (
