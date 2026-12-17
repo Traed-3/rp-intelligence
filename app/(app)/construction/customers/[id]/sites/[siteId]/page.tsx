@@ -25,6 +25,7 @@ export default async function EditSitePage({ params }: { params: Promise<{ id: s
       <div className="mb-6">
         <Link href={`/construction/customers/${id}`} className="text-sm text-gray-500 hover:text-gray-700">← Back to Customer</Link>
         <h1 className="rp-title mt-2"><TitleIcon icon={MapPin} tone="info" />Edit Site</h1>
+        {site.site_number && <Link href={`/construction/sites/${encodeURIComponent(site.site_number)}`} className="text-sm text-blue-600 hover:text-blue-800">Open the site file (tanks, ATG, drawings, photos) →</Link>}
       </div>
       <div className="rp-card p-6">
         <SiteForm

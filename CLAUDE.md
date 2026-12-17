@@ -884,6 +884,42 @@ Instructions / Step 1 page three times; the copy kept has it once).
 
 ---
 
+## SITE FILE + 7-ELEVEN TITAN (added 2026-12-17)
+
+Trae, 12/17/26: scrape 7-Eleven's site system (Titan / S.E.E.D.S., 7-eleven.mytitan.net) into RP Intel; "starting with facility
+info, ATG details, and as built drawings and close out packages and facility photos" + "add a section or add fields in the site
+file in rpintel to hold everthing".
+- SITE FILE page `/construction/sites/<site number>` (requireConstruction): facility (Titan + con_sites), tanks (in use first,
+  removed folded; "Find chart" -> /forms/tank-charts?gallons&diameter), ATG, release detection, 7-Eleven contacts, as-built
+  drawings, close-out packages, facility photos (newest 60, `?photos=all`), and "Everything Titan has" (`titanFields` over `raw`).
+  Files open through GET /construction/sites/<site>/file/<id> (10-min signed link, `?thumb=1`, `?download=1`). Reached from Site
+  Lookup (site number / "Site file →"; "· Titan" when con_site_titan has the store) and the Edit Site page.
+- Tables (migration site_titan.sql, APPLIED 2026-12-17 via Supabase MCP; service role only): `con_site_titan` (one row per Titan
+  facility: facility / tanks / atg / release_detection / contacts cleaned by `cleanTitanRecord` in lib/site-titan.ts, plus `raw` =
+  Titan's whole answer) and `con_site_files` (kind as_built|closeout|photo|other, source titan|upload, external_id = Titan E-File
+  id, ":n" for an attachment taken out of an .msg email; files in construction-docs under <company>/site-files/<SITE>/, pictures
+  shrunk to 2000 px with a 480 px `thumb_path`). Both key on `site_key` = con_site_key(site_number).
+- NOTHING REFRESHES BY ITSELF: Titan has no key for the app. Everything is pulled with Trae's own Titan sign-in (cookie copied from
+  Safari into a mode-600 file, never printed). Tools in ~/rps-titan (outside git): titan_charts.py (Tank Charts E-Files),
+  unpack_msg.py + prep.py (charts out of emails, TIF -> PDF), titan_profiles.py (facility profile per store -> profiles.json),
+  titan_efiles.py (E-File lists for the three folders), titan_sitefiles.py (copy one file at a time: download, open .msg,
+  shrink, upload, add the row; restart-safe; the Mac Studio had only 10 GB free). Load the profiles with
+  `npx tsx --env-file=.env.local scripts/import-titan-sites.mts <profiles.json> [--apply]` (fills only BLANK con_sites
+  facility ID / store phone / county; a facility ID that differs is only reported).
+- Titan API notes: EdgeApi (cookie): POST EFiles?FacilityId=N body [] = the file list; GET Common/Facilities = store -> facility id;
+  a file = GET /<RenderEFileUrl> -> signed S3 link (some come gzip'd). Gateway api-gateway.titan-cloud-prod-01.mytitan.net
+  /facility/facilityProfile/{tankInfo,facilityinfo,atg,rd,vr}?FacilityId&ClientId=386 with header "Authorization: TitanUser <token
+  from cookie AUTH_TOKEN_TITAN-CLOUD-PROD-01>". Closed to Trae's login (403): company-wide E-Files, Important Dates (test due
+  dates), permits, site notes, CP readings, alarms, tank levels. Trae 12/17/26: "we dont need to widen".
+- 12/17/26 load: 734 facilities (1,766 tanks in use, 696 ATGs); 70 con_sites rows got a blank facility ID (38), store phone (31)
+  or county (55). Facility IDs that differ from ours (left as ours): 33714, 34517, 41146, 45975. Charts: 497 new tank_charts rows
+  (notes "Added 12/17/26 from 7-Eleven Titan"), 1,006 tank_chart_sites links (source import, note "Titan E-Files: ..."), all unread
+  (the read-pending job stays paused). Files: 565 as-builts, 3,627 close-out files, 62,555 photos listed; copied by titan_sitefiles.py.
+- Not done: the 7-Eleven contacts are not in Trae's phone contacts; no upload button on the site file yet (source 'upload' is ready);
+  techs cannot open the site file (Construction readers only).
+
+---
+
 ## OPW WARRANTY REGISTRATION FORM (added 2026-12-08)
 
 Trae sent a filled-in scan of OPW's FlexWorks "Warranty Registration" (WRF-0001, issued 01-31-11; Global 11012): "I need this

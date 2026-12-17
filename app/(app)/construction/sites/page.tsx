@@ -139,6 +139,11 @@ export default async function SiteLookupPage() {
   for (const l of chartLinks ?? []) if (l.site_key) chartsOf.set(l.site_key, (chartsOf.get(l.site_key) ?? new Set()).add(l.tank_chart_id))
   for (const r of byKey.values()) r.charts = chartsOf.get(siteKey(r.site_number) ?? '')?.size ?? 0
 
+  // Sites 7-Eleven's Titan has a record for (the site file shows it).
+  const { data: titanSites } = await admin.from('con_site_titan').select('site_key').eq('company_id', company_id).limit(5000)
+  const inTitan = new Set((titanSites ?? []).map(t => t.site_key as string))
+  for (const r of byKey.values()) r.titan = inTitan.has(siteKey(r.site_number) ?? '')
+
   const rows = [...byKey.values()].sort((a, b) => a.site_number.localeCompare(b.site_number, undefined, { numeric: true }))
 
   return (
