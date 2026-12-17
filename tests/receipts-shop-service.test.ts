@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { classifyKind, EXPENSE_ONLY_INBOXES, isReceiptSubject } from '@/lib/billing-inbox-sync'
-import { BILLING_INBOXES, inboxStatus } from '@/lib/billing-gmail-client'
+
+afterEach(() => { vi.unstubAllEnvs(); vi.resetModules() })
 import { RECEIPT_INBOXES } from '@/lib/receipt-expense-import'
 
 // Shop and service receipts in receipts.rp go to Expenses & Receipts (Trae, 12/14/26: "Yes, pull them in").
@@ -15,7 +16,12 @@ describe('shop and service receipts', () => {
     }
   })
 
-  it('reads receipts.rp, files them as receipts, and keeps them out of the Receive queue', () => {
+  it('reads receipts.rp, files them as receipts, and keeps them out of the Receive queue', async () => {
+    // The demo build runs the tests with NEXT_PUBLIC_DEMO_MODE=1 (placeholder addresses): check the real list.
+    vi.stubEnv('NEXT_PUBLIC_DEMO_MODE', '')
+    vi.stubEnv('GMAIL_TOKEN_RECEIPTS_RP', '')
+    vi.resetModules()
+    const { BILLING_INBOXES, inboxStatus } = await import('@/lib/billing-gmail-client')
     const box = BILLING_INBOXES.find(i => i.key === 'rpreceipts')
     expect(box?.email).toBe('receipts.rp@gmail.com')
     expect(box?.rpmail).toBe(true)
