@@ -245,6 +245,7 @@ export default async function MaintenancePage({
   const tiles = [
     { href: '/assets',                    label: 'Assets',        icon: Truck,         sub: 'Fleet & equipment' },
     { href: '/assets/tools',              label: 'Truck Tools',   icon: Wrench,        sub: 'Tools bought per truck' },
+    { href: '/assets/trailers',           label: 'Trailers & Equipment', icon: Truck, sub: 'Who has each trailer' },
     { href: '/tickets',                   label: 'Tickets',       icon: ClipboardList, sub: 'Repairs & work orders' },
     { href: '/shop',                      label: 'Shop',          icon: Users,         sub: 'Clock, tasks & time' },
     // Trae, 11/25/26: one "Service Due" (the shop's OCD, oil change due) instead of Oil Changes / Brakes / Tires.

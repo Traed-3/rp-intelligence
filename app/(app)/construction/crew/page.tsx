@@ -13,6 +13,7 @@ import { fmtDispatchDay } from '@/lib/crew-dispatch'
 import { stageMeta } from '@/lib/construction'
 import { addDays, iso, mondayOnOrBefore, parseISO } from '@/lib/date'
 import { nyDay } from '@/lib/time-clock'
+import { equipmentOutOn, outFor, outLine } from '@/lib/equipment-log-data'
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -25,7 +26,15 @@ export default async function CrewBoardPage({ searchParams }: { searchParams: Pr
   const today = nyDay(new Date())
   const date = sp.date && DATE_RE.test(sp.date) ? sp.date : today
   const roster = await loadRoster(admin, company_id)
-  const day = await loadCrewDay(admin, company_id, date, roster)
+  const [day, equipment] = await Promise.all([
+    loadCrewDay(admin, company_id, date, roster),
+    // Trailers and machines signed out that day, beside the person who took them (Trailer Log; lib/equipment-log-data.ts).
+    date <= today ? equipmentOutOn(admin, company_id, date) : Promise.resolve([]),
+  ])
+  const gearOf = (initials: string) => {
+    const p = roster.byInitials.get(initials)
+    return p ? outFor(equipment, { email: p.email, name: p.name }) : []
+  }
   // Who can be ticked: the construction crew first, then anyone else with initials on file.
   const field = new Set(roster.fieldCrew.map(p => p.initials))
   const pickPeople: PickPerson[] = [
@@ -121,6 +130,13 @@ export default async function CrewBoardPage({ searchParams }: { searchParams: Pr
                   <p className="border-t border-hairline pt-2 text-xs text-muted-foreground">
                     {g.members.map(m => `${crewName(roster, m)}${m === g.lead ? ' (lead)' : ''}`).join(', ')}
                   </p>
+                  {g.members.some(m => gearOf(m).length > 0) && (
+                    <ul className="space-y-0.5 text-xs">
+                      {g.members.filter(m => gearOf(m).length > 0).map(m => (
+                        <li key={m}><Link href="/assets/trailers" className="text-foreground hover:underline"><span className="font-semibold">{outLine(gearOf(m))}</span></Link> <span className="text-muted-foreground">signed out by {crewName(roster, m).split(' ')[0]}</span></li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               </section>
             ))}
@@ -151,6 +167,9 @@ export default async function CrewBoardPage({ searchParams }: { searchParams: Pr
                       <p className="font-semibold text-foreground">{p.name === p.initials ? 'Initials not on file' : p.name}</p>
                       {p.status === 'working' && p.with.length > 0 && (
                         <p className="mt-0.5 text-xs text-muted-foreground">with {p.with.map(w => crewName(roster, w).split(' ')[0]).join(', ')}</p>
+                      )}
+                      {gearOf(p.initials).length > 0 && (
+                        <p className="mt-0.5 text-xs text-foreground">Has {outLine(gearOf(p.initials))}</p>
                       )}
                     </td>
                     <td className="py-2.5 pl-2 pr-4 text-right align-top">
