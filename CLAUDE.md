@@ -921,8 +921,47 @@ file in rpintel to hold everthing".
   dates), permits, site notes, CP readings, alarms, tank levels. Trae 12/17/26: "we dont need to widen".
 - 12/17/26 load: 734 facilities (1,766 tanks in use, 696 ATGs); 70 con_sites rows got a blank facility ID (38), store phone (31)
   or county (55). Facility IDs that differ from ours (left as ours): 33714, 34517, 41146, 45975. Charts: 497 new tank_charts rows
-  (notes "Added 12/17/26 from 7-Eleven Titan"), 1,006 tank_chart_sites links (source import, note "Titan E-Files: ..."), all unread
-  (the read-pending job stays paused). Files: 565 as-builts, 3,627 close-out files, 62,555 photos listed; copied by titan_sitefiles.py.
+  (notes "Added 12/17/26 from 7-Eleven Titan"), 1,006 tank_chart_sites links (source import, note "Titan E-Files: ..."). Files: 565
+  as-builts, 3,627 close-out files, 62,555 photos listed; copied by titan_sitefiles.py (finished 12/17/26: 68,160 rows, 52.9 GB: 618 as-built, 5,230 close-out, 62,312 photo;
+  an .msg email becomes one row per attachment). 50 of the 51 first-run failures were re-run after a fix (null bytes in attachment
+  names, emails whose text would not decode); left out: 35956 "RE 35956 Spill Bucket Project close out_120114.msg" (empty email).
+- TITAN CHARTS READ (Trae, 12/17/26: "read them so they work - but I believe you already have some of them - verify the total
+  diameter vs the total gallons first"; "ZCL is xerxes"). 628 Titan rows now: 602 read, 26 failed, none unread. Order of work:
+  (1) COPIED, NOT READ (157): the file's size (from its name, else Titan's tank list for the store) matched charts already in the
+  library on exact gallons + diameter (±0.5", ±1" when the size came from Titan) and the same maker family (Xerxes incl. ZCL /
+  Containment Solutions / Owens Corning; steel by size only), and every such library chart agreed within max(10 gal, 0.2%) at each
+  6"; the note says "Table copied 12/17/26 from the chart ... Not read from this file." (2) The rest read by Opus through the temporary
+  pg_cron job `tank-chart-read-titan` (UNSCHEDULED 12/17/26; helper function public.tank_chart_read_call() left in place, unused).
+  346 reads, about $77 (ai_usage tank_chart). (3) "34747_21 Tank Charts.pdf" held 4 Modern Welding charts at 1/8" and timed out
+  in one read (stuck `reading`): split into one PDF per tank (UL 6A / Sup 6B / Diesel 7A / K-1 7B, notes name the original), all 4
+  read and match Titan exactly. (4) PARTIAL FILES: 30 Titan files hold only the first page of a chart (e.g. Speedway "page 1 of 6",
+  0 to 53 7/8 in), which the reader turned into a small "tank" (capacity = last line). Each was completed from a library chart whose
+  lines match the file's line for line over the part it has (and whose total matches Titan's tank list where the store has one);
+  note "Table completed 12/17/26: this file holds only the first part ...". One with no match (TANK CHART_169649, Speedway 3,000 gal
+  chart 750) is `failed` with a note. Also failed: two acquisition charts the file itself calls DUMMY (35929 Tank 01, 35904 Tank 03),
+  the Chimney Hill file (route card + SafeFill delivery sheet), and 22 files with no chart in them (BIRs, ATG printouts, W-9, lease).
+  Check results: 283 read charts fit a tank Titan lists at the store, 127 are at stores with no Titan tank list, 35 fit no tank Titan
+  lists now (mostly removed tanks: 550-gal kerosene, 34068 "REMOVED 4-2008", seller/acquisition charts at 359xx / 36463 / 36467, 32331,
+  26860, 40056 Containment Solutions RUL). TANK NUMBERS (Trae, 12/17/26: "tank 1 RUL is always larger"): the E-File names and
+  Titan's tank list often number tanks differently. Settle it in this order: the store's ATG setup, then Tank 1 RUL = the larger
+  tank (a regular split over two manifolded tanks is the exception), then grade + gallons; never the number alone. The ATG setup
+  is in Titan's "ATG Close Out" close-outs (about 81 stores, mostly the 2024 TLS-450 Plus upgrades): photos of Setup > Tank Chart >
+  Charts (tank, product, full volume, diameter) and the printed setup tape (`pdfimages`, enlarge, read). Checked 12/17/26: 45988,
+  46000 and 46098 ATGs agree with the FILE NAMES (Titan's numbers are off there); 45976 has no ATG file and the rule says Titan is
+  right, so its links were relabeled (Tank 1 RUL 12,032, Tank 3 KER 7,896), as was 40035 (Xerxes 20K = Tank 1 RUL, 12K = Tank 2A PUL).
+  45992 was NOT remodeled (tanks from 11/2001; ATG set up 6/5/24 with 126 in tanks of 20,150 / 12,180 / 10,513 gal = its "All
+  Tanks" charts): its "T3 DSL 10000" Containment Solutions chart is the wrong chart (chart notes say so; link not removed yet).
+  REMODELS: Titan keeps removed tanks (in_use false, removed date). 173 links at 92 stores fit ONLY a removed tank (e.g. 46108,
+  re-tanked 3/2025, all 8 links are the old tanks; 43 of the stores list no in-use tank yet). List with link ids:
+  ~/Documents/Claude/Tank Charts Found/Charts linked to removed tanks 2026-12-17.csv. Removing them waits for Trae's OK.
+  Titan's own list has typos: 40056 Tank 5B DSL 11,094 is a Xerxes 12K DW 10 ft compartment (11,904; 5A + 5B = a 20K split).
+  20966 = ZCL P100 sizes vs Titan's older Xerxes numbers. 45992's "T3 DSL 10000" (Containment Solutions 9,695 gal, 8 ft) fits no
+  tank there; its "All Tanks" file matches Titan exactly. 12 read charts have a typo line (flagged, skipped).
+  MULTI-CHART FILES: the read adds a row per extra chart but the site link stays on the first row only. 12/17/26: 72 links added
+  (54 charts) where the extra chart's gallons equal an in-use tank on that store's Titan list, labeled "Tank <n> <grade>" from Titan,
+  note "... (linked 12/17/26)". 73 extra charts were left unlinked (their size is not on the store's list: chart books, old tanks).
+  A partial chart reads as a small tank and `chartProblems` cannot see it (its diameter is its last line): if a future load has
+  "page 1 of", "partial" or a last line far under the store's tank, complete it the same way or mark it failed.
 - Not done: the 7-Eleven contacts are not in Trae's phone contacts; no upload button on the site file yet (source 'upload' is ready);
   techs cannot open the site file (Construction readers only).
 
