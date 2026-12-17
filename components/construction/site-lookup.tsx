@@ -19,6 +19,8 @@ export type LookupSite = {
   last_job: string | null
   /** Tank charts tied to this site (Forms -> Tank Charts). */
   charts?: number
+  /** In 7-Eleven Titan (con_site_titan): the site file has facility info, tanks, ATG and files. */
+  titan?: boolean
   /** Another number the store goes by, e.g. "Speedway 2868". */
   alt?: string | null
 }
@@ -91,7 +93,7 @@ export function SiteLookup({ sites }: { sites: LookupSite[] }) {
             <li key={s.site_number} className="rp-card px-4 py-3">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <div className="flex flex-wrap items-baseline gap-x-2.5 min-w-0">
-                  <span className="text-xl font-bold text-gray-900 tabular-nums">{s.site_number}</span>
+                  <Link href={`/construction/sites/${encodeURIComponent(s.site_number)}`} className="text-xl font-bold text-gray-900 tabular-nums hover:text-blue-700 hover:underline">{s.site_number}</Link>
                   {s.brand && <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-gold-soft text-gold border border-gold/30">{s.brand}</span>}
                   {s.alt && <span className="text-xs font-medium text-gray-600">{s.alt}</span>}
                   {s.customer && s.customer !== s.brand && <span className="text-xs text-gray-400">{s.customer}</span>}
@@ -107,6 +109,9 @@ export function SiteLookup({ sites }: { sites: LookupSite[] }) {
                       {s.charts} tank chart{s.charts === 1 ? '' : 's'} →
                     </Link>
                   )}
+                  <Link href={`/construction/sites/${encodeURIComponent(s.site_number)}`} className="text-sm text-blue-600 hover:text-blue-800">
+                    Site file{s.titan ? ' · Titan' : ''} →
+                  </Link>
                   {s.edit_href && <Link href={s.edit_href} className="text-sm text-gray-500 hover:text-gray-700">Edit</Link>}
                 </div>
               </div>

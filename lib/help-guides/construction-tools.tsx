@@ -27,6 +27,8 @@ export const guide: WrittenGuide = {
       <>Each site shows its number, brand, address and store phone. Press the address to open it in Maps. On a phone, press the phone number to call.</>,
       <>Press <b>jobs →</b> on a site (for example <b>3 jobs · 1 open →</b>) to see every job at that site.</>,
       <>Press <b>tank charts →</b> to see the tank charts tied to that site.</>,
+      <>Press the site number or <b>Site file →</b> to open the site's own page: the store's facility details, its tanks (grade, gallons, diameter, tank and piping, leak detection), the ATG (model, serial, where it is), 7-Eleven's contacts for the store, as-built drawings, close-out packages and facility photos. <b>Site file · Titan</b> means 7-Eleven's Titan has a record for that store.</>,
+      <>On the site file, press a drawing or close-out to open it in a new tab, or <b>Download</b> to save it. Photos are grouped by day; press one to see it full size. <b>Find chart</b> on a tank looks for tank charts with that tank's gallons and diameter.</>,
       <>Press <b>Edit</b> to fix the address or the equipment on file. <b>Edit</b> only shows on a site that belongs to a customer.</>,
     ], note: <>The list stops at 100 sites. If you see <b>Showing the first 100 of</b>, keep typing to narrow it down. <b>No address on file</b> means nobody has entered one yet.</> },
     { id: 'board', title: 'Permit Board: see where every permit stands', steps: [
