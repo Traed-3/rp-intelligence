@@ -256,7 +256,7 @@ export function DroptubeForm({ row, locked, action, search, charts, siteCharts, 
                         <span className="block text-xs text-gray-500">{[h.title, h.manufacturer].filter(Boolean).join(' · ')}</span>
                         <span className="block text-xs text-gray-700">{h.b ? <>Reads <b>{h.b}&quot;</b> at {h.bGallons} gallons</> : !h.hasTable ? 'Chart not read yet: open it and read B off the page' : shownUllage.trim() ? 'The 93% gallons are not on this chart’s table' : 'Fill in the total gallons to read B off this chart'}</span>
                       </span>
-                      <a href={`/forms/tank-charts/${h.id}${h.hasFile ? '/file' : ''}`} target="_blank" rel="noopener" className="text-xs text-blue-600 underline">Open chart</a>
+                      <a href={`/forms/tank-charts/${h.id}${h.hasFile || h.hasTable ? '/chart' : ''}`} target="_blank" rel="noopener" className="text-xs text-blue-600 underline">Open chart</a>
                       {!locked && (allCharts.length > 1 || !on) && (
                         <button type="button" aria-pressed={on} onClick={() => on ? setPickedId(null) : chooseChart(h)} className={`px-3 py-1.5 rounded-lg border text-xs font-semibold ${on ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-card border-gray-300 text-gray-700 hover:bg-gray-50'}`}>{on ? 'Using this chart' : 'Use this chart'}</button>
                       )}

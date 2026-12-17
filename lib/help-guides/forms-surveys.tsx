@@ -107,11 +107,13 @@ export const guide: WrittenGuide = {
     { id: 'charts', title: 'Tank charts', steps: [
       <>Press the <b>Tank Charts</b> tile. Type a <b>Site number</b>, the <b>Gallons of tank</b>, the <b>Diameter, inches</b>, or any of them together, and press <b>Find charts</b>. <b>Show all</b> clears the search.</>,
       <>The gallons must be exact. If nothing matches, a second list called <b>Closest sizes on file</b> shows the charts nearest to what you typed.</>,
-      <>Press a chart to open it. It shows what the chart reads at 93% and at the 95% limit. <b>Open the chart file</b> shows the original page.</>,
+      <>Press a chart to open it. The tank chart itself is at the top: on a computer it shows right on the page, and <b>Open the tank chart</b> opens it full size to look at or print (on a phone, use that button). Only the chart&rsquo;s own pages are shown, even when the file holds several charts.</>,
+      <><b>Printable chart sheet</b> prints a clean chart made from the chart&rsquo;s numbers, with the 93% line in yellow and the 95% limit in red. When the file on record is a printed email instead of a picture of the chart, the page shows this sheet in its place.</>,
+      <>Under the chart it shows what the chart reads at 93% and at the 95% limit.</>,
       <>To add charts, go to <b>Add tank charts</b> at the bottom of the list and press <b>Choose files</b>. Pick PDFs or pictures, as many as you like. Each one is saved, then read, which can take a few minutes.</>,
       <>Only have it on paper and no picture? Press <b>Type a chart in by hand</b>.</>,
       <>To tie a chart to a store, open the chart, find the site under <b>Sites that use this chart</b>, pick the tank if you know it, and press <b>Add site</b>. The droptube form then offers that chart first at that store.</>,
-    ], note: <>A chart read by the computer can be wrong. Check a few lines against the page before you rely on it. If a line is wrong, fix it in the table on the chart&rsquo;s page and press <b>Save</b>.</> },
+    ], note: <>A chart read by the computer can be wrong. Check a few lines against the chart before you rely on it. If a line is wrong, open <b>The numbers behind the chart</b> at the bottom of the chart&rsquo;s page, fix it and press <b>Save</b>. If the file is a printed email, tick <b>The file is not a picture of the chart</b> there and save.</> },
 
     { id: 'drafts', title: 'Come back to a draft, print, email or change', steps: [
       <>Nothing is lost when you leave a form you saved. Go back to <b>Forms</b>, press the same tile, and press the line tagged <b>draft</b>.</>,

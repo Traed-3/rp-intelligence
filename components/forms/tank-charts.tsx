@@ -115,6 +115,12 @@ export function ChartEditForm({ row, action }: { row: TankChartRow; action: (pre
         <div><label className={lbl}>Diameter (inches)</label><input name="diameter_in" defaultValue={n(row.diameter_in)} inputMode="decimal" className={inp} placeholder="120" /></div>
         <div><label className={lbl}>Length (inches, optional)</label><input name="length_in" defaultValue={n(row.length_in)} inputMode="decimal" className={inp} /></div>
         <div className="sm:col-span-3"><label className={lbl}>Notes (optional)</label><input name="notes" defaultValue={row.notes ?? ''} className={inp} placeholder="Single wall, where it came from, which sites have this tank" /></div>
+        {row.file_path && (
+          <label className="sm:col-span-3 flex items-start gap-2 text-sm text-gray-700">
+            <input type="checkbox" name="file_not_chart" defaultChecked={row.file_is_chart === false} className="mt-0.5" />
+            <span>The file is not a picture of the chart (a printed email or typed-out numbers). Show the chart sheet made from these numbers instead.</span>
+          </label>
+        )}
         <div className="sm:col-span-3">
           <label className={lbl}>Chart: one mark per line, inches then gallons ({(row.points ?? []).length} lines on file)</label>
           <textarea name="table" rows={12} defaultValue={chartTableText(row.points)} spellCheck={false} placeholder={'104  11100\n105  11200\n106  11305'} className={`${inp} font-mono`} />
