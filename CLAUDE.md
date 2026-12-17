@@ -922,7 +922,9 @@ file in rpintel to hold everthing".
 - 12/17/26 load: 734 facilities (1,766 tanks in use, 696 ATGs); 70 con_sites rows got a blank facility ID (38), store phone (31)
   or county (55). Facility IDs that differ from ours (left as ours): 33714, 34517, 41146, 45975. Charts: 497 new tank_charts rows
   (notes "Added 12/17/26 from 7-Eleven Titan"), 1,006 tank_chart_sites links (source import, note "Titan E-Files: ..."). Files: 565
-  as-builts, 3,627 close-out files, 62,555 photos listed; copied by titan_sitefiles.py.
+  as-builts, 3,627 close-out files, 62,555 photos listed; copied by titan_sitefiles.py (finished 12/17/26: 68,160 rows, 52.9 GB: 618 as-built, 5,230 close-out, 62,312 photo;
+  an .msg email becomes one row per attachment). 50 of the 51 first-run failures were re-run after a fix (null bytes in attachment
+  names, emails whose text would not decode); left out: 35956 "RE 35956 Spill Bucket Project close out_120114.msg" (empty email).
 - TITAN CHARTS READ (Trae, 12/17/26: "read them so they work - but I believe you already have some of them - verify the total
   diameter vs the total gallons first"; "ZCL is xerxes"). 628 Titan rows now: 602 read, 26 failed, none unread. Order of work:
   (1) COPIED, NOT READ (157): the file's size (from its name, else Titan's tank list for the store) matched charts already in the
