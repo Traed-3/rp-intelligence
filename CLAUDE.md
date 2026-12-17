@@ -940,8 +940,16 @@ file in rpintel to hold everthing".
   the Chimney Hill file (route card + SafeFill delivery sheet), and 22 files with no chart in them (BIRs, ATG printouts, W-9, lease).
   Check results: 283 read charts fit a tank Titan lists at the store, 127 are at stores with no Titan tank list, 35 fit no tank Titan
   lists now (mostly removed tanks: 550-gal kerosene, 34068 "REMOVED 4-2008", seller/acquisition charts at 359xx / 36463 / 36467, 32331,
-  26860, 40056 CS RUL). Tank numbers that disagree with Titan (not changed): 46098 T1 / T3 and 45976 T1 / T3 swapped, 45988 T4,
-  46000 T4, 45992 T3; 20966 = ZCL P100 sizes vs Titan's older Xerxes numbers. 12 read charts have a typo line (flagged, skipped).
+  26860, 40056 Containment Solutions RUL). TANK NUMBERS: the E-File names often number tanks differently from Titan's tank list
+  (46000: file "T4 KER" = Titan Tank 5, a 4,011 gal 64 in tank, and Titan Tank 4 is the 20,080 gal diesel; also 45976, 45988,
+  46098). Grade and size agree there, so match a chart to a tank by grade + gallons, never by tank number alone. Link labels were
+  left as the file names give them (the droptube auto-pick also needs the gallons to match, so a label cannot pick a wrong chart).
+  Titan's own list has typos: 40056 Tank 5B DSL 11,094 is a Xerxes 12K DW 10 ft compartment (11,904; 5A + 5B = a 20K split).
+  20966 = ZCL P100 sizes vs Titan's older Xerxes numbers. 45992's "T3 DSL 10000" (Containment Solutions 9,695 gal, 8 ft) fits no
+  tank there; its "All Tanks" file matches Titan exactly. 12 read charts have a typo line (flagged, skipped).
+  MULTI-CHART FILES: the read adds a row per extra chart but the site link stays on the first row only. 12/17/26: 72 links added
+  (54 charts) where the extra chart's gallons equal an in-use tank on that store's Titan list, labeled "Tank <n> <grade>" from Titan,
+  note "... (linked 12/17/26)". 73 extra charts were left unlinked (their size is not on the store's list: chart books, old tanks).
   A partial chart reads as a small tank and `chartProblems` cannot see it (its diameter is its last line): if a future load has
   "page 1 of", "partial" or a last line far under the store's tank, complete it the same way or mark it failed.
 - Not done: the 7-Eleven contacts are not in Trae's phone contacts; no upload button on the site file yet (source 'upload' is ready);
