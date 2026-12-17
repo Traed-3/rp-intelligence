@@ -7,7 +7,7 @@ export function ShortcutList({ lists }: { lists: Record<ShortcutPlace, ShortcutT
     <section className="rp-card mt-5 overflow-hidden">
       <div className="rp-card-head"><h2 className="rp-card-title">Shortcuts</h2></div>
       <div className="space-y-3 px-5 py-4 text-sm">
-        <p className="text-muted-foreground">Right-click any page in the main menu and pick <b className="text-foreground">Create shortcut on</b>: Menu bar (buttons across the top of every page), My Plate (the squares beside Clock In / Clock Out) or Dashboard (a square you can move around like the others).</p>
+        <p className="text-muted-foreground">Right-click any page in the main menu and pick <b className="text-foreground">Create shortcut on</b>: Menu bar (the page becomes an entry of the left menu; drag it to any section there), My Plate (the squares beside Clock In / Clock Out) or Dashboard (a square you can move around like the others).</p>
         {SHORTCUT_PLACES.map(p => (
           <div key={p.key}>
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{p.label}</p>

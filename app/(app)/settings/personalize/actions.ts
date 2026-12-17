@@ -23,13 +23,16 @@ export async function savePrefs(formData: FormData) {
   const { data: now } = await admin.from('profiles').select('ui_prefs').eq('id', user.id).maybeSingle()
   // The phone text size is set on the phone home screen, and the menu fold time in its own box on Personalize: both kept the same way.
   // So are the shortcuts (made by right-clicking the menu) and the auto-hide switch: a layout save or reset keeps them too.
-  const { clock_reminder: keep, textSize, navFold, shortcuts, navAutoHide } = parsePrefs(now?.ui_prefs)
-  const fresh = formData.get('reset') ? {} : parsePrefs({ ...(raw as object), clock_reminder: undefined, textSize: undefined, navFold: undefined, shortcuts: undefined, navAutoHide: undefined })
+  const { clock_reminder: keep, textSize, navFold, shortcuts, navAutoHide, navLayout } = parsePrefs(now?.ui_prefs)
+  const fresh = formData.get('reset') ? {} : parsePrefs({ ...(raw as object), clock_reminder: undefined, textSize: undefined, navFold: undefined, shortcuts: undefined, navAutoHide: undefined, navLayout: undefined })
   // The Dashboard order the editor sends has only the department squares; the shortcut squares keep their places after them.
   const dashKeep = (now?.ui_prefs as { dashboard?: { order?: unknown } } | null)?.dashboard?.order
   const scOrder = Array.isArray(dashKeep) ? dashKeep.filter((k): k is string => typeof k === 'string' && k.startsWith(DASH_SHORTCUT)) : []
   if (scOrder.length && fresh.dashboard) fresh.dashboard = { ...fresh.dashboard, order: [...(fresh.dashboard.order ?? []), ...scOrder.filter(k => !fresh.dashboard?.order?.includes(k))] }
-  const prefs = { ...fresh, ...(keep ? { clock_reminder: keep } : {}), ...(textSize ? { textSize } : {}), ...(navFold ? { navFold } : {}), ...(shortcuts ? { shortcuts } : {}), ...(navAutoHide ? { navAutoHide } : {}) }
+  const prefs = { ...fresh, ...(keep ? { clock_reminder: keep } : {}), ...(textSize ? { textSize } : {}), ...(navFold ? { navFold } : {}), ...(shortcuts ? { shortcuts } : {}), ...(navAutoHide ? { navAutoHide } : {}),
+    // The drag-and-drop menu arrangement stays on a save; Back to standard puts the menu back as it was. When the arrows
+    // here changed the menu order, that order wins: the dragged order is dropped and the sections the person chose stay.
+    ...(navLayout && !formData.get('reset') ? { navLayout: !(raw as { navMoved?: unknown }).navMoved ? navLayout : { groups: navLayout.groups } } : {}) }
 
   await admin.from('profiles').update({ ui_prefs: prefs }).eq('id', user.id)
   revalidatePath('/', 'layout')
@@ -109,4 +112,23 @@ export async function saveShortcut(place: string, href: string, on: boolean): Pr
   if (error) return { ok: false, message: 'That shortcut could not be saved. Try again.' }
   revalidatePath('/', 'layout')
   return { ok: true, message: on ? `${label} is on ${placeLabel(place) === 'My Plate' ? 'My Plate' : `the ${placeLabel(place)}`}.` : `Taken off ${placeLabel(place) === 'My Plate' ? 'My Plate' : `the ${placeLabel(place)}`}.` }
+}
+
+/**
+ * Saves the left menu as the person dragged it (Trae, 12/16/26): the order of every entry, the section each one sits in,
+ * and what they hid. It only changes what they see; the menu itself still comes from buildNav. Only their own row.
+ */
+export async function saveNavLayout(layout: unknown, hidden: unknown): Promise<ShortcutResult> {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { ok: false, message: 'The menu could not be saved.' }
+  const admin = createAdminClient()
+  const { data: now } = await admin.from('profiles').select('ui_prefs').eq('id', user.id).maybeSingle()
+  const prefs = parsePrefs(now?.ui_prefs)
+  const hide = Array.isArray(hidden) ? hidden.filter((k): k is string => typeof k === 'string' && k !== '/settings') : prefs.nav?.hidden ?? []
+  const next = parsePrefs({ ...prefs, navLayout: layout, nav: { order: prefs.nav?.order ?? [], hidden: hide } })
+  const { error } = await admin.from('profiles').update({ ui_prefs: next }).eq('id', user.id)
+  if (error) return { ok: false, message: 'The menu could not be saved. Try again.' }
+  revalidatePath('/', 'layout')
+  return { ok: true, message: 'Menu saved.' }
 }

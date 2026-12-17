@@ -111,6 +111,8 @@ export function PersonalizeEditor({ cards: cards0, menu: menu0, tabChoices, tabs
     nav: { order: menu.map(m => m.key), hidden: menu.filter(m => m.hidden).map(m => m.key) },
     tabs,
     cardStyle,
+    // The arrows below changed the menu order: that order then replaces the one dragged in the menu itself.
+    navMoved: menu.map(m => m.key).join('|') !== menu0.map(m => m.key).join('|'),
   }
   const custom = tabs.length > 0
   const label = (k: string) => tabChoices.find(c => c.key === k)?.label ?? k
@@ -139,7 +141,7 @@ export function PersonalizeEditor({ cards: cards0, menu: menu0, tabChoices, tabs
       <section className="space-y-3">
         <div>
           <h2>Side menu</h2>
-          <p className="rp-subtitle">Hide the sections you never use and reorder the rest. A hidden section is not locked: you can still open it from a link, and you can bring it back here any time.</p>
+          <p className="rp-subtitle">Hide the sections you never use and reorder the rest. A hidden section is not locked: you can still open it from a link, and you can bring it back here any time. On a computer you can also do this in the menu itself: drag an entry to any place or section, and right-click it to hide it.</p>
         </div>
         <OrderList rows={menu} onChange={touch(setMenu)} noun="menu" />
       </section>

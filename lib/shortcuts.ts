@@ -4,7 +4,9 @@ import type { NavItem } from '@/lib/nav-items'
 /**
  * Shortcuts (Trae, 12/11/26: "right click on anyone of the menu options and select create shortcut on menu bar, my plate
  * ... or dashboard"). Right-click a page in the main menu and pick where it goes:
- *  - bar:       the Menu bar, a strip of buttons across the top of every page (computer screen only)
+ *  - bar:       the Menu bar = the left (navy) menu itself: the page becomes an entry there, in section 1 until it is
+ *               dragged elsewhere (Trae, 12/16/26: "the select for the menu bar should put it on the menu bar - the dark
+ *               blue to the left"; it used to be a strip of buttons across the top of the page). lib/nav-layout.ts.
  *  - plate:     the squares on My Plate, left of Clock In / Clock Out, square 1 first (right above "My plate")
  *  - dashboard: a square on the Dashboard that moves around like the department squares
  * Stored as page addresses in profiles.ui_prefs.shortcuts, in the order they were made. A shortcut never lets anyone

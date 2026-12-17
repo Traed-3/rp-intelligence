@@ -5,32 +5,87 @@ import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import { Fragment, useEffect, useRef, useState, useTransition } from 'react'
 import { useAutoFold } from '@/components/use-auto-fold'
-import { Check, ChevronDown, LogOut, Menu, X } from 'lucide-react'
+import { Check, ChevronDown, Eye, EyeOff, LogOut, Menu, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
 import { ColorPicker } from '@/components/ui/color-picker'
-import { buildNav, byNavGroup, flatNav, navGroup, type NavItem } from '@/lib/nav-items'
-import { visible, MAX_TABS, type UiPrefs } from '@/lib/ui-prefs'
+import { buildNav, flatNav, type NavItem } from '@/lib/nav-items'
+import { MAX_TABS, type UiPrefs } from '@/lib/ui-prefs'
 import { openMailWindow } from '@/lib/rpmail/window'
-import { SHORTCUT_PLACES, type ShortcutPlace } from '@/lib/shortcuts'
-import { saveShortcut } from '@/app/(app)/settings/personalize/actions'
+import { SHORTCUT_PLACES, shortcutTargets, shortcutsFor, type ShortcutPlace } from '@/lib/shortcuts'
+import { saveNavLayout, saveShortcut } from '@/app/(app)/settings/personalize/actions'
+import { arrangeNav, dropNav, isPin, NAV_SECTIONS, pinnedEntries, sectionOf, type NavLayout, type NavSection } from '@/lib/nav-layout'
 
 export default function AppNav({ email, role, userId, blockedModules, complianceGranted, prefs, hasRpmail }: { email: string; role?: string; userId?: string; blockedModules?: string[]; complianceGranted?: boolean; prefs?: UiPrefs; hasRpmail?: boolean }) {
   const pathname = usePathname()
   const router = useRouter()
   const { sidebar, defaultTabs, tabChoices, surveyOnly } = buildNav({ role, userId, blockedModules, complianceGranted, hasRpmail })
 
-  // The person's own order and hidden entries (Settings → Personalize). Settings itself can never be hidden.
-  // Then kept in its three groups (Dashboard / RPMail / My Plate, then Maintenance / Service Dispatch / Construction, then the rest).
-  const visibleNavItems = surveyOnly ? sidebar : byNavGroup(visible(sidebar, prefs?.nav, ['/settings']))
+  // ARRANGING THE MENU (Trae, 12/16/26: "grab each item and move it around ... hide them ... move them into any of the 3
+  // sections"). Every entry can be dragged to any place in any of the three sections; right-click hides it. The pages put on
+  // the Menu bar (right-click -> Create shortcut on -> Menu bar) are entries here too, in section 1 until moved.
+  // Settings can be moved but never hidden. What was dropped shows at once and is saved (lib/nav-layout.ts).
+  const [navOpt, setNavOpt] = useState<{ base: unknown; layout?: NavLayout; hidden: string[] } | null>(null)
+  const live = navOpt && navOpt.base === prefs ? navOpt : null
+  const layout = live ? live.layout : prefs?.navLayout
+  const hiddenKeys = (live ? live.hidden : prefs?.nav?.hidden ?? []).filter(k => k !== '/settings')
+  const hiddenSet = new Set(hiddenKeys)
+  const [showHidden, setShowHidden] = useState(false)
+  const pins = surveyOnly ? [] : pinnedEntries(shortcutsFor(prefs?.shortcuts, 'bar', shortcutTargets(sidebar)), sidebar)
+  const allTop = surveyOnly ? sidebar : arrangeNav([...sidebar, ...pins], layout, prefs?.nav?.order)
+    .map(i => (i.children?.length && !showHidden ? { ...i, children: i.children.filter(c => !hiddenSet.has(c.key)) } : i))
+  const visibleNavItems = surveyOnly ? sidebar : allTop.filter(i => showHidden || !hiddenSet.has(i.key))
+  const hiddenCount = surveyOnly ? 0 : [...allTop, ...allTop.flatMap(i => i.children ?? [])].filter(i => hiddenSet.has(i.key)).length
+  const canArrange = !surveyOnly
+  const [navNote, setNavNote] = useState<string | null>(null)
+  function saveNav(nextLayout: NavLayout | undefined, nextHidden: string[]) {
+    setNavOpt({ base: prefs, layout: nextLayout, hidden: nextHidden })
+    saveNavLayout(nextLayout ?? null, nextHidden)
+      .then(r => { if (!r.ok) setNavNote(r.message); router.refresh() })
+      .catch(() => setNavNote('The menu could not be saved. Try again.'))
+  }
+  const setHidden = (key: string, hide: boolean) =>
+    saveNav(layout, hide ? [...new Set([...hiddenKeys, key])] : hiddenKeys.filter(k => k !== key))
+  // Dragging: where the entry would land (before which entry, in which section) is shown with a gold line.
+  const [dragKey, setDragKey] = useState<string | null>(null)
+  const [dropAt, setDropAt] = useState<{ section: NavSection; before?: string } | null>(null)
+  const bySection = (sec: NavSection) => visibleNavItems.filter(i => sectionOf(i, layout) === sec)
+  type DropAt = { section: NavSection; before?: string }
+  // Where an entry dropped on `item` lands: above it on its upper half, below it on its lower half.
+  function spotOn(e: React.DragEvent, item: NavItem): DropAt {
+    const sec = sectionOf(item, layout)
+    const r = e.currentTarget.getBoundingClientRect()
+    const list = bySection(sec)
+    const after = e.clientY > r.top + Math.min(r.height, 34) / 2
+    return { section: sec, before: after ? list[list.findIndex(i => i.key === item.key) + 1]?.key : item.key }
+  }
+  const showAt = (at: DropAt) => { if (dropAt?.section !== at.section || dropAt.before !== at.before) setDropAt(at) }
+  function overRow(e: React.DragEvent, item: NavItem) {
+    if (!dragKey) return
+    e.preventDefault(); e.stopPropagation()
+    e.dataTransfer.dropEffect = 'move'
+    showAt(spotOn(e, item))
+  }
+  function overEnd(e: React.DragEvent, sec: NavSection) {
+    if (!dragKey) return
+    e.preventDefault(); e.stopPropagation()
+    showAt({ section: sec })
+  }
+  // The spot is worked out again from the drop itself, so a gold line that has not caught up never misplaces it.
+  function drop(e: React.DragEvent, at: DropAt | null = dropAt) {
+    e.preventDefault(); e.stopPropagation()
+    if (dragKey && at && at.before !== dragKey) saveNav(dropNav(allTop, layout, dragKey, at.section, at.before), hiddenKeys)
+    setDragKey(null); setDropAt(null)
+  }
+  const endDrag = () => { setDragKey(null); setDropAt(null) }
 
   // Phone bottom bar: the tabs they picked, or the standard set.
   const picked = (prefs?.tabs ?? []).map(href => tabChoices.find(t => t.href === href)).filter((t): t is NavItem => !!t).slice(0, MAX_TABS)
   const mobileItems = surveyOnly || picked.length === 0 ? defaultTabs : picked
   // Everything else lives behind "More": the rest of the sidebar, plus any standard tab they took off the bar.
-  const flatItems = flatNav(visibleNavItems)
+  const flatItems = flatNav(visibleNavItems.filter(i => !isPin(i.key) && !hiddenSet.has(i.key)))
   const moreItems = surveyOnly ? [] : [
     ...flatItems,
     ...(picked.length ? defaultTabs.filter(t => !flatItems.some(v => v.href === t.href)) : []),
@@ -53,7 +108,7 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
   const { touch, hover } = useAutoFold(prefs?.navFold ?? 0, visibleNavItems.filter(isOpen).map(i => i.key), key => setOpenLists(o => ({ ...o, [key]: false })))
   // RIGHT-CLICK -> CREATE SHORTCUT ON (Trae, 12/11/26): Menu bar, My Plate or Dashboard (lib/shortcuts.ts). A tick shows where
   // the page already is; pressing a ticked place takes it off. The menu stays open until a click elsewhere, Esc or a scroll.
-  type ScMenu = { x: number; y: number; href: string; label: string }
+  type ScMenu = { x: number; y: number; href: string; label: string; key: string; top: boolean }
   const [scMenu, setScMenu] = useState<ScMenu | null>(null)
   const [scNote, setScNote] = useState<{ text: string; bad?: boolean } | null>(null)
   const [scPending, startSc] = useTransition()
@@ -64,11 +119,14 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
     return scOpt.base === prefs?.shortcuts && k in scOpt.on ? scOpt.on[k] : (prefs?.shortcuts?.[place] ?? []).includes(href)
   }
   const scMenuRef = useRef<HTMLDivElement>(null)
-  const openScMenu = (href: string, label: string) => (e: React.MouseEvent) => {
+  // `key` is the entry to hide; `top` = the page already is an entry of the menu itself (so Menu bar has nothing to add).
+  const topHrefs = new Set(sidebar.filter(i => !i.toggle).map(i => i.href))
+  const openScMenu = (href: string, label: string, key = href) => (e: React.MouseEvent) => {
     if (surveyOnly) return
     e.preventDefault()
+    e.stopPropagation()
     setScNote(null)
-    setScMenu({ x: Math.max(8, Math.min(e.clientX, window.innerWidth - 248)), y: Math.max(8, Math.min(e.clientY, window.innerHeight - 200)), href, label })
+    setScMenu({ x: Math.max(8, Math.min(e.clientX, window.innerWidth - 248)), y: Math.max(8, Math.min(e.clientY, window.innerHeight - 290)), href, label, key, top: topHrefs.has(href) && !isPin(key) })
   }
   function toggleShortcut(place: ShortcutPlace) {
     if (!scMenu) return
@@ -178,22 +236,28 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
           </Link>
         </div>
 
-        {/* Nav links */}
-        <nav aria-label="Main" className="flex-1 space-y-px overflow-y-auto px-3 py-2">
-          {visibleNavItems.map((item, idx) => {
+        {/* Nav links: three sections with a short amber line between them (Trae, 11/28/26). Every entry can be dragged
+            into any section (Trae, 12/16/26); while dragging, an empty section shows a place to drop. */}
+        <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 py-2" onDragOver={dragKey ? e => e.preventDefault() : undefined} onDrop={dragKey ? e => drop(e) : undefined}>
+          {(surveyOnly ? [1 as NavSection] : [...NAV_SECTIONS]).map((sec, n) => (
+            <div key={sec} className="space-y-px" onDragOver={e => overEnd(e, sec)} onDrop={e => drop(e, { section: sec })}>
+              {n > 0 && <div aria-hidden className="mx-2.5 my-2 h-px bg-amber-brand/70" />}
+              {(surveyOnly ? visibleNavItems : bySection(sec)).map(item => {
             const isActive = !item.toggle && lit(item)
-            // A short amber line where one group ends and the next begins (Trae, 11/28/26).
-            const newGroup = !surveyOnly && idx > 0 && navGroup(item) !== navGroup(visibleNavItems[idx - 1])
             const kids = item.children ?? []
             const open = isOpen(item)
             const within = !isActive && kidOn(item)   // one of its pages is the open page
             const arrowClass = cn('size-4 shrink-0 text-gray-400 transition-transform', open && 'rotate-180')
             const setOpen = (to: boolean) => { touch(item.key); setOpenLists(o => ({ ...o, [item.key]: to })) }
             return (
-              <div key={item.key}>
-              {newGroup && <div aria-hidden className="mx-2.5 my-2 h-px bg-amber-brand/70" />}
+              <div key={item.key} draggable={canArrange}
+                onDragStart={canArrange ? e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', item.label); setDragKey(item.key); setScMenu(null) } : undefined}
+                onDragOver={canArrange ? e => overRow(e, item) : undefined} onDrop={canArrange ? e => drop(e, dragKey ? spotOn(e, item) : null) : undefined} onDragEnd={canArrange ? endDrag : undefined}
+                title={canArrange ? 'Drag to move it. Right-click for more.' : undefined}
+                className={cn('relative', canArrange && 'cursor-grab active:cursor-grabbing', dragKey === item.key && 'opacity-40', hiddenSet.has(item.key) && 'opacity-50')}>
+              {dropAt?.before === item.key && <div aria-hidden className="pointer-events-none absolute -top-px left-1 right-1 z-10 h-[3px] rounded-full bg-amber-brand" />}
               {item.toggle ? (
-                <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
+                <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} onContextMenu={openScMenu(item.href, item.label, item.key)}
                   // Links in the menu are bold and a step larger (the navigation-link rule in globals.css); a heading is a button, so it is given the same here.
                   className={cn(rowClass(false, within), 'text-base font-bold')}>
                   <item.icon className={iconClass(item, false, within)} strokeWidth={1.9} />
@@ -209,7 +273,7 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
                 // Pressing an entry that has a list opens the list, even after its arrow closed it.
                 onClick={item.href === '/rpmail' ? e => { if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && openMailWindow()) e.preventDefault() } : kids.length ? () => setOpen(true) : undefined}
                 title={item.href === '/rpmail' ? 'Opens in its own window' : undefined}
-                onContextMenu={openScMenu(item.href, item.label)}
+                onContextMenu={openScMenu(item.href, item.label, item.key)}
                 aria-current={isActive ? 'page' : undefined}
                 className={cn(rowClass(isActive, within), kids.length > 0 && 'pr-9')}
               >
@@ -218,6 +282,7 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
                     to open (Trae, 11/24/26). Forms is gold only while it is the open page; the others turn blue. */}
                 <item.icon className={iconClass(item, isActive, within)} strokeWidth={isActive ? 2.2 : 1.9} />
                 <span className="truncate">{item.label}</span>
+                {hiddenSet.has(item.key) && <EyeOff aria-label="hidden" className="ml-auto size-3.5 shrink-0 text-gray-400" />}
               </Link>
               {/* The arrow is its own button beside the link: it only opens or closes the list, it never changes the page. */}
               {kids.length > 0 && (
@@ -235,7 +300,7 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
                     const kidActive = lit(kid)
                     // Two pages on one line (Crew Board / Dispatch): each half is its own link, the open one in bold.
                     if (kid.parts?.length) return (
-                      <div key={kid.key} className={cn('group relative flex items-center gap-2 rounded-md px-2 py-[5px] text-[13px] transition-colors',
+                      <div key={kid.key} onContextMenu={openScMenu(kid.parts[0].href, kid.label, kid.key)} className={cn(hiddenSet.has(kid.key) && 'opacity-50', 'group relative flex items-center gap-2 rounded-md px-2 py-[5px] text-[13px] transition-colors',
                         kidActive ? 'bg-sidebar-accent text-foreground' : 'text-gray-600 hover:bg-sidebar-accent hover:text-foreground')}>
                         {kidActive && <span aria-hidden className="absolute -left-[9px] top-1 bottom-1 w-[2px] rounded-full bg-amber-brand" />}
                         <kid.icon className={cn('size-4 shrink-0 transition-colors', kidActive ? 'text-gold' : 'text-gray-400 group-hover:text-gold')} strokeWidth={1.9} />
@@ -256,8 +321,8 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
                       </div>
                     )
                     return (
-                      <Link key={kid.key} href={kid.href} aria-current={kidActive ? 'page' : undefined} onClick={() => touch(item.key)} onContextMenu={openScMenu(kid.href, kid.label)}
-                        className={cn('group relative flex items-center gap-2 rounded-md px-2 py-[5px] text-[13px] transition-colors',
+                      <Link key={kid.key} href={kid.href} aria-current={kidActive ? 'page' : undefined} onClick={() => touch(item.key)} onContextMenu={openScMenu(kid.href, kid.label, kid.key)}
+                        className={cn('group relative flex items-center gap-2 rounded-md px-2 py-[5px] text-[13px] transition-colors', hiddenSet.has(kid.key) && 'opacity-50',
                           kidActive ? 'bg-sidebar-accent text-foreground' : 'text-gray-600 hover:bg-sidebar-accent hover:text-foreground focus-visible:bg-sidebar-accent focus-visible:text-foreground')}>
                         {kidActive && <span aria-hidden className="absolute -left-[9px] top-1 bottom-1 w-[2px] rounded-full bg-amber-brand" />}
                         <kid.icon className={cn('size-4 shrink-0 transition-colors', kidActive ? 'text-gold' : 'text-gray-400 group-hover:text-gold group-focus-visible:text-gold')} strokeWidth={1.9} />
@@ -269,7 +334,23 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
               )}
               </div>
             )
-          })}
+              })}
+              {canArrange && (
+                // The end of the section: drop here to put an entry last, or into a section that is empty. Always the same
+                // size, so nothing in the menu moves under the pointer when a drag starts.
+                <div aria-hidden className={cn('mx-1 rounded-md border border-dashed transition-colors', bySection(sec).length ? 'h-2.5' : 'h-7',
+                  !dragKey ? 'border-transparent' : dropAt?.section === sec && !dropAt.before ? 'border-amber-brand bg-amber-brand/20' : 'border-white/15')} />
+              )}
+            </div>
+          ))}
+          {(hiddenCount > 0 || showHidden) && (
+            <button type="button" onClick={() => setShowHidden(v => !v)}
+              className="mt-2 flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-gray-500 transition-colors hover:bg-sidebar-accent hover:text-foreground">
+              {showHidden ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+              {showHidden ? 'Done: put hidden entries away' : `Show hidden (${hiddenCount})`}
+            </button>
+          )}
+          {navNote && <p role="status" className="px-2.5 pt-1 text-[11px] text-danger">{navNote}</p>}
         </nav>
 
         {/* Appearance, user, sign out */}
@@ -292,18 +373,33 @@ export default function AppNav({ email, role, userId, blockedModules, compliance
         <div ref={scMenuRef} role="menu" aria-label={`Create a shortcut to ${scMenu.label}`} style={{ left: scMenu.x, top: scMenu.y }}
           className="fixed z-[60] w-60 rounded-xl border border-border bg-card p-1.5 text-sm text-foreground shadow-xl print:hidden">
           <p className="truncate px-2.5 pt-1 text-xs font-semibold text-foreground">{scMenu.label}</p>
+          {scMenu.href.startsWith('/') && <>
           <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Create shortcut on</p>
           {SHORTCUT_PLACES.map(p => {
-            const on = scOn(p.key, scMenu.href)
+            // Menu bar = an entry of the left menu. A page that already is one has nothing to add.
+            const already = p.key === 'bar' && scMenu.top
+            const on = already || scOn(p.key, scMenu.href)
             return (
-              <button key={p.key} type="button" role="menuitemcheckbox" aria-checked={on} disabled={scPending} onClick={() => toggleShortcut(p.key)}
+              <button key={p.key} type="button" role="menuitemcheckbox" aria-checked={on} disabled={scPending || already} onClick={() => toggleShortcut(p.key)}
                 className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-sidebar-accent disabled:opacity-60">
                 <Check aria-hidden className={cn('size-4 shrink-0 text-success', !on && 'invisible')} strokeWidth={2.5} />
                 <span className="flex-1">{p.label}</span>
-                {on && <span className="text-[11px] text-muted-foreground">take off</span>}
+                {already ? <span className="text-[11px] text-muted-foreground">in the menu</span> : on && <span className="text-[11px] text-muted-foreground">take off</span>}
               </button>
             )
           })}
+          </>}
+          {scMenu.key !== '/settings' && (
+            <>
+              <div aria-hidden className="mx-2 my-1 h-px bg-border" />
+              <button type="button" role="menuitem" onClick={() => { if (isPin(scMenu.key)) { toggleShortcut('bar'); return } setHidden(scMenu.key, !hiddenSet.has(scMenu.key)); setScMenu(null) }}
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-sidebar-accent">
+                {hiddenSet.has(scMenu.key) ? <Eye aria-hidden className="size-4 shrink-0 text-muted-foreground" /> : <EyeOff aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
+                <span className="flex-1">{isPin(scMenu.key) ? 'Take off the menu' : hiddenSet.has(scMenu.key) ? 'Show in the menu' : 'Hide from the menu'}</span>
+              </button>
+            </>
+          )}
+          <p className="px-2.5 pt-1 text-[11px] text-muted-foreground">Drag an entry to move it, into any of the three sections.</p>
           {scNote && <p role="status" className={cn('px-2.5 pb-1 pt-1.5 text-[11px]', scNote.bad ? 'text-danger' : 'text-success')}>{scNote.text}</p>}
         </div>
       )}
