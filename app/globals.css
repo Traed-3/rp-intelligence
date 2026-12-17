@@ -652,3 +652,17 @@ html:not(.dark)[data-scheme-light="harbor"] { --paper: #e8eff8; --paper-line: ok
 html:not(.dark)[data-scheme-light="harbor"] .rp-sidebar { --sidebar-navy: #0e2448; }
 html:not(.dark)[data-scheme-light="graphite-white"] { --paper: #ecedef; --paper-line: oklch(0 0 0 / 0.06); --surface: #f1f2f4; --raised: #f1f2f4; --card: #ffffff; --popover: #ffffff; --secondary: #f1f2f4; --muted: #f1f2f4; --accent: #f1f2f4; --border: #d6d8dc; --hairline: #e5e7ea; --foreground: #1c1e22; --muted-foreground: #5f646d; --heading: #1c1e22; --primary: #26282d; --sidebar-navy: #26282d; --navy: #1d1f23; --hero: linear-gradient(135deg, #17181a 0%, #26282d 55%, #34373d 100%); --round-navy: #2e3136; --band-a: #17181a; --band-b: #26282d; --band-c: #3a3d44; --cap-a: #26282d; --cap-b: #3a3d44; --digits: #000000; --color-blue-600: #33363c; --color-blue-700: #26282d; }
 html:not(.dark)[data-scheme-light="graphite-white"] .rp-sidebar { --sidebar-navy: #1d1f23; }
+
+/* ── CHART COLORS (expenses dashboard, 12/16/26) ─────────────────────────────────────────────────────────────
+   Checked with the dataviz validator against the Warm Sand card (#fffdf8) and the Navy card (#172131).
+   --viz-1..6 = the six spending slices, always in this order (a slice keeps its color whatever month is shown).
+   --viz-yr-old / -mid / -new = the years in the month-by-month bars, oldest to newest (one blue, light to dark;
+   reversed in dark mode so the newest year is the brightest). Text never uses these colors. */
+.rp-viz {
+  --viz-1: #257de0; --viz-2: #f47230; --viz-3: #00b894; --viz-4: #f2a600; --viz-5: #ee7fac; --viz-6: #008a17;
+  --viz-yr-old: #84b9f3; --viz-yr-mid: #338ced; --viz-yr-new: #1757ac;
+}
+.dark .rp-viz {
+  --viz-1: #338ced; --viz-2: #e76624; --viz-3: #00a888; --viz-4: #d28e05; --viz-5: #e24d8b; --viz-6: #0aac23;
+  --viz-yr-old: #1757ac; --viz-yr-mid: #338ced; --viz-yr-new: #84b9f3;
+}

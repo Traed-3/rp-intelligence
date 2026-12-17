@@ -75,6 +75,8 @@ const NOT_A_CODE = /^(for|the|and|of|to|on|re|fwd|shop|hotel|fuel|def|stock|work
 const SU = /\bSU[\s-]?(\d{3,6}[A-Z]?)\b/i
 const BRANDED = /\b(?:global|bp|sheetz|wawa|cpg|7-?eleven|store|site|job)[\s#:-]*(\d{4,6})\b/i
 const FIVE = /(?<![\w./-])(\d{5})(?![\w/])/g
+// A whole 5-digit number at the very start, no cents: "40037 TEC 64.84", "26860 Invoice ...".
+const SITE_FIRST = /^\s*(\d{5})(?![\d.,])[\s,\-–]+(?=\S)/
 
 const STD_UNIT = /^[A-Z]{1,3}\d{1,3}[A-Z]?$/i
 const ODD_UNIT = /^(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{2,15}$/
@@ -98,9 +100,25 @@ export function parseReceiptSubject(subject: string | null | undefined, unitNumb
   const isReply = REPLY.test(raw)
   let rest = raw.replace(REPLY, '')
 
+  // Site number typed first (Trae, 12/16/26: "40037 TEC 64.84" was imported as $40,037, "42870 TEC 11.35 ..." as $42,870):
+  // a whole 5-digit number, then a code, then an amount = site, code, amount. A whole 5-digit number with no cents and
+  // no code after it ("26860 Invoice Installed Wire") is a site too, never dollars; the receipt's own total is used.
+  let siteFirst: string | null = null
+  const lead = rest.match(SITE_FIRST)
+  if (lead) {
+    const after = rest.slice(lead[0].length)
+    const c = after.match(CODE)
+    const codeOk = c && !NOT_A_CODE.test(c[1]) && !unitNumbers.some(u => u.toUpperCase() === c[1].toUpperCase())
+    // Only when the amount after the code has cents: "12000 TEC 32311 hotel" keeps 12000 as the amount.
+    const amt = codeOk ? after.slice(c![0].length).match(AMOUNT) : null
+    if (amt && amt[3] != null) { siteFirst = lead[1]; rest = `${amt[0].trim()} ${c![1]} ${lead[1]} ${after.slice(c![0].length + amt[0].length).trim()}`.trim() }
+    else if (!codeOk && !/^\s*\$?\d/.test(after)) { siteFirst = lead[1]; rest = `${lead[1]} ${after.trim()}`.trim() }
+  }
+
   let amount: number | null = null
-  let m = rest.match(AMOUNT)
-  const glued = !m && GLUED.test(rest)
+  const noAmount = !!siteFirst && rest.startsWith(siteFirst)   // site first and no amount typed
+  let m = noAmount ? null : rest.match(AMOUNT)
+  const glued = !m && !noAmount && GLUED.test(rest)
   if (glued) m = rest.match(GLUED)
   if (m) {
     const n = Number(`${m[2].replace(/,/g, '')}.${m[3] ?? '0'}`)
