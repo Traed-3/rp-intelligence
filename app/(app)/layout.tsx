@@ -11,6 +11,7 @@ import { isSurveyOnly, DEFAULT_NEW_USER_ROLE } from '@/lib/field-surveys'
 import { hasRpmail } from '@/lib/rpmail/has'
 import { loadUiPrefs, textSizeCss, textSizeOf } from '@/lib/ui-prefs'
 import { CreditBanner } from '@/components/credit-banner'
+import { FileViewerHost } from '@/components/file-viewer'
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient()
@@ -70,6 +71,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <CreditBanner role={profile?.role ?? null} />
         {children}
       </main>
+
+      {/* Every receipt, PDF and photo opens over the page with a Back button (components/file-viewer.tsx). */}
+      <FileViewerHost />
 
       {/* In-app AI assistant */}
       {!surveyOnly && <AskRps userId={user.id} mail={!!mailOn?.enabled}

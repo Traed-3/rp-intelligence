@@ -8,8 +8,6 @@ import { buttonVariants } from '@/components/ui/button'
 import { DataTable } from '@/components/ui/data-table'
 import { FilterChip } from '@/components/ui/filter-chip'
 import { PageHeader } from '@/components/ui/page-header'
-import { SiteTag } from '@/components/ui/site-tag'
-import { StatusPill } from '@/components/ui/status-pill'
 import { BillCompare } from '@/components/expenses/bill-compare'
 import { ReceiptCheck, ReceiptCheckAll } from '@/components/expenses/receipt-check'
 import {
@@ -17,6 +15,9 @@ import {
   type ReceiptFilters, type ReceiptRow,
 } from '@/lib/receipt-report'
 import { expenseTypeLabel } from '@/lib/expense-display'
+import { ChargeEditor, type TruckOption } from '@/components/expenses/charge-editor'
+import { loadChargeHints } from '@/lib/charge-suggest'
+import { createAdminClient } from '@/lib/supabase/admin'
 
 const field = 'rp-input mt-1'
 const lbl = 'rp-label block'
@@ -24,7 +25,7 @@ const lbl = 'rp-label block'
 function ReceiptLink({ r }: { r: ReceiptRow }) {
   if (!r.receiptUrl) return <span className="text-xs text-muted-foreground">none</span>
   return (
-    <a href={r.receiptUrl} target="_blank" rel="noopener noreferrer" title="Open the receipt in a new tab"
+    <a href={r.receiptUrl} target="_blank" rel="noopener noreferrer" title="Open the receipt"
       className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline">
       {r.receiptIsImage
         // eslint-disable-next-line @next/next/no-img-element
@@ -57,6 +58,16 @@ export default async function ReceiptsByPaymentPage({
   const canCheck = viewer.canCheck
   // With one payment type picked, the summary shrinks to that type so the receipts sit near the top.
   const shownCodes = f.pay ? codes.filter(c => (c.code || NO_CODE) === f.pay) : codes
+
+  // Truck receipts that were probably for a job: where the tech was clocked in / dispatched that day.
+  const admin = createAdminClient()
+  const hints = await loadChargeHints(admin, viewer.company_id,
+    rows.filter(r => r.chargedKind === 'asset' && !r.fuel).map(r => ({ id: r.id, date: r.date, profileId: r.profileId, email: r.email })))
+  let trucks: TruckOption[] = []
+  if (canCheck) {
+    const { data } = await admin.from('assets').select('id, unit_number').eq('company_id', viewer.company_id).not('unit_number', 'is', null).order('unit_number').limit(500)
+    trucks = (data ?? []).map(a => ({ id: a.id as string, unit: a.unit_number as string }))
+  }
 
   return (
     <div className="rp-page print:p-0 print:max-w-none">
@@ -206,6 +217,11 @@ export default async function ReceiptsByPaymentPage({
             {rows.length} receipt{rows.length === 1 ? '' : 's'} · {money(report.total)}
           </h2>
           <span className="text-xs text-muted-foreground">{report.checkedCount} checked off ({money(report.checkedTotal)}) · {rows.length - report.checkedCount} to go ({money(report.total - report.checkedTotal)})</span>
+          {hints.size > 0 && (
+            <span className="text-xs font-medium text-warning" title="Charged to a truck, but the person was clocked in at a job site (or dispatched to one) that day">
+              {hints.size} truck receipt{hints.size === 1 ? '' : 's'} may belong to a job site (flagged below)
+            </span>
+          )}
           {canCheck && (
             <span className="ml-auto flex gap-4 print:hidden">
               <ReceiptCheckAll ids={openIds} checked label="Check off all shown" />
@@ -255,8 +271,8 @@ export default async function ReceiptsByPaymentPage({
                           <div className="text-foreground">{r.vendor || r.description || <span className="text-muted-foreground">No description</span>}</div>
                           {r.vendor && r.description && <div className="text-xs text-muted-foreground">{r.description}</div>}
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap">
-                          {r.chargedKind === 'site' ? <SiteTag site={r.chargedTo} /> : r.chargedKind === 'asset' ? <StatusPill tone="info">{r.chargedTo}</StatusPill> : <StatusPill>{r.chargedTo}</StatusPill>}
+                        <td className="px-3 py-2">
+                          <ChargeEditor id={r.id} label={r.chargedTo} kind={r.chargedKind} hint={hints.get(r.id)} canEdit={canCheck} trucks={trucks} assetId={r.assetId} />
                           {r.cardLast4 && <div className="text-xs text-muted-foreground mt-0.5">card …{r.cardLast4}</div>}
                         </td>
                         <td className={`px-3 py-2 text-right whitespace-nowrap font-semibold ${r.amount < 0 ? 'text-info' : 'text-foreground'}`}>{money(r.amount)}</td>

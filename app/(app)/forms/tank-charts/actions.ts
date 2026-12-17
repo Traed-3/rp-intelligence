@@ -82,6 +82,7 @@ export async function saveChart(id: string, _prev: SaveResult | null, formData: 
     const { error } = await admin.from(TANK_CHART_TABLE).update({
       title, manufacturer: str(formData.get('manufacturer'), 80), capacity_gallons: chartNum(cap), nominal_gallons: chartNum(nom), diameter_in: chartNum(dia), length_in: chartNum(len),
       notes: str(formData.get('notes'), 1000), points, updated_at: new Date().toISOString(),
+      ...(row.file_path ? { file_is_chart: formData.get('file_not_chart') !== 'on' } : {}),
       ...(changed ? { read_status: points.length ? 'manual' : row.file_path ? 'unread' : 'manual', read_note: null } : {}),
     }).eq('id', id).eq('company_id', p.company_id)
     if (error) return { ok: false, error: error.message }

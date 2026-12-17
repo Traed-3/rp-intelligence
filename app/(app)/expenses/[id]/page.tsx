@@ -3,10 +3,11 @@ import { notFound } from 'next/navigation'
 import { ExternalLink } from 'lucide-react'
 import { PageHeader } from '@/components/ui/page-header'
 import { SectionCard } from '@/components/ui/section-card'
-import { SiteTag } from '@/components/ui/site-tag'
 import { StatusPill } from '@/components/ui/status-pill'
 import { chargedTo, expenseTypeLabel } from '@/lib/expense-display'
-import { money, shortDate } from '@/lib/receipt-report'
+import { canCheckReceipts, money, shortDate } from '@/lib/receipt-report'
+import { ChargeEditor, type TruckOption } from '@/components/expenses/charge-editor'
+import { loadChargeHints, looksLikeFuel } from '@/lib/charge-suggest'
 import { submitterLabel } from '@/lib/receipt-submitter'
 import { safeReceiptUrl } from '@/lib/receipt-url'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -58,6 +59,15 @@ export default async function ExpenseDetailPage({ params }: { params: Promise<{ 
   const amount = Number(expense.amount)
   const truck = expense.expense_type === 'asset' ? [expense.assets?.make, expense.assets?.model].filter(Boolean).join(' ') : ''
   const category = expense.expense_categories?.name ?? expense.category_custom
+  const canEdit = canCheckReceipts(profile!.role)
+  const hint = to.kind === 'asset' && !looksLikeFuel(expense)
+    ? (await loadChargeHints(admin, profile!.company_id, [{ id: expense.id, date: expense.expense_date, profileId: expense.submitted_by, email: expense.submitter_email }])).get(expense.id)
+    : undefined
+  let trucks: TruckOption[] = []
+  if (canEdit) {
+    const { data } = await admin.from('assets').select('id, unit_number').eq('company_id', profile!.company_id).not('unit_number', 'is', null).order('unit_number').limit(500)
+    trucks = (data ?? []).map(a => ({ id: a.id as string, unit: a.unit_number as string }))
+  }
 
   return (
     <div className="rp-page max-w-3xl">
@@ -80,9 +90,9 @@ export default async function ExpenseDetailPage({ params }: { params: Promise<{ 
             <Row label="Sent by">{submitterLabel(expense)}</Row>
             <Row label="Email">{expense.submitter_name ? expense.submitter_email : null}</Row>
             <Row label="Charged to">
-              <span className="inline-flex items-center gap-2">
+              <span className="inline-flex items-start gap-2">
                 {to.kind !== 'overhead' && <span className="text-xs font-normal text-muted-foreground">{expenseTypeLabel(expense.expense_type)}</span>}
-                {to.kind === 'site' ? <SiteTag site={to.label} /> : to.kind === 'asset' ? <StatusPill tone="info">{to.label}</StatusPill> : <StatusPill>{to.label}</StatusPill>}
+                <ChargeEditor id={expense.id} label={to.label} kind={to.kind} hint={hint} canEdit={canEdit} trucks={trucks} assetId={expense.asset_id} />
               </span>
               {truck && <span className="block text-xs font-normal text-muted-foreground mt-0.5">{truck}</span>}
             </Row>

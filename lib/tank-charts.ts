@@ -15,6 +15,8 @@ export type TankChartRow = {
   capacity_gallons: number | null; nominal_gallons?: number | null; diameter_in: number | null; length_in: number | null
   points: ChartPoint[] | null
   file_path: string | null; file_name: string | null; page: number | null
+  /** False when the file is not a picture of the chart (a printed email that turned the chart into typed lines). The page then shows the chart sheet made from the table. */
+  file_is_chart?: boolean | null
   read_status: 'unread' | 'reading' | 'read' | 'failed' | 'manual'; read_note: string | null
   notes: string | null
   created_by: string | null; created_at: string; updated_at: string
@@ -119,6 +121,31 @@ export function chartSize(r: Pick<TankChartRow, 'capacity_gallons' | 'nominal_ga
   const nominal = r.nominal_gallons && Number(r.nominal_gallons) !== Number(r.capacity_gallons) ? ` (${gal(r.nominal_gallons)} nominal)` : ''
   return [r.capacity_gallons ? `${gal(r.capacity_gallons)} gal${nominal}` : r.nominal_gallons ? `${gal(r.nominal_gallons)} gal nominal` : 'gallons not set', dims].filter(Boolean).join(' · ')
 }
+/**
+ * The pages of a file that hold ONE chart (0-based, for pdf-lib): from the page the chart starts on up to the page
+ * before the next chart that starts later in the same file, else to the end of the file. At most `MAX_CHART_PAGES`.
+ * `others` = the start pages of the other charts read off the same file.
+ */
+export const MAX_CHART_PAGES = 6
+export function chartPages(page: number | null | undefined, others: (number | null | undefined)[], total: number): number[] {
+  if (!(total > 0)) return []
+  const start = page && page >= 1 && page <= total ? page : 1
+  const later = others.filter((n): n is number => typeof n === 'number' && n > start && n <= total)
+  const end = Math.min(later.length ? Math.min(...later) - 1 : total, start + MAX_CHART_PAGES - 1)
+  return Array.from({ length: end - start + 1 }, (_, k) => start - 1 + k)
+}
+
+/** Inches the way a tank chart prints them: 10-3/8, 47, 0-1/16. Anything not on a 1/16 mark keeps its decimals. */
+export function inchFraction(n: number): string {
+  const whole = Math.floor(n + 1e-9), sixteenths = Math.round((n - whole) * 16)
+  if (Math.abs((n - whole) * 16 - sixteenths) > 0.01) return trim(n)
+  if (sixteenths === 0) return String(whole)
+  if (sixteenths === 16) return String(whole + 1)
+  let num = sixteenths, den = 16
+  while (num % 2 === 0) { num /= 2; den /= 2 }
+  return `${whole}-${num}/${den}`
+}
+
 export const safeFileName = (name: string) => name.replace(/[^\w.\-]+/g, '_').slice(-80) || 'tank-chart'
 
 /** What the droptube form is handed for each chart that fits the site or matches the tank's gallons. */
