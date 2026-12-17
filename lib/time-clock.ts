@@ -59,15 +59,13 @@ export function nyParts(v: string | Date): { day: string; hour: number; minute: 
   return { day: `${p.year}-${p.month}-${p.day}`, hour, minute, dow: DOW.indexOf(p.weekday), hhmm: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}` }
 }
 
-/** "7:05 AM" in Eastern time. */
+/** "07:05", "13:05": 24-hour Eastern time. RP uses military time on every screen (Trae, 12/10/26 and 12/17/26). */
 export function nyTime(v: string | Date): string {
-  return asDate(v).toLocaleTimeString('en-US', { timeZone: TIME_ZONE, hour: 'numeric', minute: '2-digit' })
-}
-
-/** "07:15", "13:05": 24-hour Eastern time (RP uses military time, Trae 12/10/26). */
-export function nyTime24(v: string | Date): string {
   return asDate(v).toLocaleTimeString('en-US', { timeZone: TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 }
+
+/** Same as nyTime (kept so the Trailer Log pages need no change). */
+export const nyTime24 = nyTime
 
 /** "Mon, Nov 23" in Eastern time. */
 export function nyDateLabel(v: string | Date, opts: { year?: boolean } = {}): string {

@@ -10,8 +10,10 @@ const live = (t: string) => 'Truck log live | ' + t
 
 describe('the newest log line on a live shift', () => {
   it('splits the line from the time it was sent', () => {
-    expect(doingOf(live('L 22095 to 10654 (1:19 PM)'))).toEqual({ text: 'L 22095 to 10654', at: '1:19 PM' })
-    expect(doingOf(live('@ SU-8001 @ 10:15 (10:58 AM)'))).toEqual({ text: '@ SU-8001 @ 10:15', at: '10:58 AM' })
+    expect(doingOf(live('L 22095 to 10654 (1:19 PM)'))).toEqual({ text: 'L 22095 to 10654', at: '13:19' })
+    expect(doingOf(live('@ SU-8001 @ 10:15 (10:58 AM)'))).toEqual({ text: '@ SU-8001 @ 10:15', at: '10:58' })
+    expect(doingOf(live('L shop to 41812 (08:47)'))).toEqual({ text: 'L shop to 41812', at: '08:47' })
+    expect(doingOf(live('Lunch (12:05 AM)'))?.at).toBe('00:05')
   })
   it('is nothing for an imported day or an app clock-in', () => {
     expect(doingOf('Truck log EOD 7:00-17:00 10 | Sites: SU-8001 6.5h')).toBeNull()

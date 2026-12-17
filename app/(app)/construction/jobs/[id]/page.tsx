@@ -269,7 +269,7 @@ export default async function JobDetailPage({
                 <ul className="divide-y divide-gray-50">
                   {stageHistory.map((h) => (
                     <li key={h.id} className="px-4 py-2.5 text-sm">
-                      <span className="text-gray-400 text-xs">{new Date(h.changed_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
+                      <span className="text-gray-400 text-xs">{new Date(h.changed_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}</span>
                       {' — '}
                       {h.from_stage ? (
                         <span className="text-gray-800">{stageMeta(h.from_stage).label} → {stageMeta(h.to_stage).label}</span>

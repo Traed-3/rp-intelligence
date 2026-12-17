@@ -66,7 +66,7 @@ export default async function PretripPage({ params }: { params: Promise<{ id: st
       <PretripForm key={row.status} row={row} sections={pretripSections(row.kind)} units={units} locked={locked} action={submitInspection.bind(null, id)} />
 
       <div className="rp-card p-4">
-        <PretripSignature existing={row.signature} signedLabel={row.signed_at ? `Signed ${new Date(row.signed_at).toLocaleString('en-US', { timeZone: 'America/New_York', dateStyle: 'short', timeStyle: 'short' })}` : null} locked={locked} save={saveSignature.bind(null, id)} />
+        <PretripSignature existing={row.signature} signedLabel={row.signed_at ? `Signed ${new Date(row.signed_at).toLocaleString('en-US', { timeZone: 'America/New_York', dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23' })}` : null} locked={locked} save={saveSignature.bind(null, id)} />
       </div>
 
       {!locked && (

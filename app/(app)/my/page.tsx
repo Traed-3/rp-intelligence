@@ -190,7 +190,7 @@ export default async function MyPlatePage({ searchParams }: { searchParams: Prom
                   <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                     {t.site_number && <SiteTag site={t.site_number} />}
                     <span className="font-semibold text-sm text-foreground min-w-0">{t.title}</span>
-                    <Pill tone="done">Done{t.done_at ? ` ${new Date(t.done_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' })}` : ''}</Pill>
+                    <Pill tone="done">Done{t.done_at ? ` ${new Date(t.done_at).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', timeZone: 'America/New_York', hourCycle: 'h23' })}` : ''}</Pill>
                   </div>
                   <form action={reopenTask.bind(null, t.id)}><button className="px-3 py-1.5 rounded-md border border-border bg-gray-50 text-[13px] font-semibold text-foreground hover:bg-gray-100">Reopen</button></form>
                 </li>

@@ -78,7 +78,7 @@ export function ClockWidget({
     <div className="rp-card p-8 text-center">
       {/* Current time */}
       <p className="text-5xl font-bold text-gray-900 tabular-nums tracking-tight">
-        {now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' })}
+        {now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })}
       </p>
       <p className="text-sm text-gray-400 mt-1">
         {now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}

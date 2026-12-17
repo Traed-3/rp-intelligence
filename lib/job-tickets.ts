@@ -58,6 +58,6 @@ export const fmtDate = (d: string | null) => {
   const [y, m, day] = d.slice(0, 10).split('-')
   return `${Number(m)}/${Number(day)}/${y}`
 }
-export const fmtStamp = (t: string | null) => t ? new Date(t).toLocaleString('en-US', { timeZone: 'America/New_York', dateStyle: 'short', timeStyle: 'short' }) : ''
+export const fmtStamp = (t: string | null) => t ? new Date(t).toLocaleString('en-US', { timeZone: 'America/New_York', dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23' }) : ''
 export const jobTicketFileName = (r: Pick<JobTicketRow, 'job_label' | 'ticket_date'>) =>
   `Job Ticket - ${(r.job_label ?? 'Job').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 60)} - ${r.ticket_date}.pdf`

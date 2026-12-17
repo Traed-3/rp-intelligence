@@ -46,7 +46,7 @@ export const guide: WrittenGuide = {
       <>On <b>Fix &amp; Approve Time</b>, scroll to <b>Waiting for approval</b> and open the person&rsquo;s name.</>,
       <>Press <b>Fix</b> beside the shift. The <b>Fix the time</b> box opens with the times on file.</>,
       <>Change what is wrong, type the <b>Reason</b>, and press <b>Save the fix</b>.</>,
-      <>After a fix, the line shows what the shift used to say (for example &quot;was 7:00 AM to 5:00 PM&quot;).</>,
+      <>After a fix, the line shows what the shift used to say (for example &quot;was 07:00 to 17:00&quot;).</>,
     ], note: <>The <b>Fix</b> links on <b>Time Entries</b> and the <b>Fix</b> and <b>Edit</b> links on the Payroll Report open the same box. They only show on shifts that are clocked out and not approved yet.</> },
     { id: 'add', title: 'Add a day someone never clocked in for', steps: [
       <>On <b>Fix &amp; Approve Time</b>, press <b>Add a day someone never clocked in for</b>.</>,

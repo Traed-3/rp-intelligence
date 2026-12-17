@@ -45,7 +45,7 @@ export function DailyUpdateForm({
       setTechs([{ ...blank }])
       setSent({
         job: pendingJob.current,
-        at: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }),
+        at: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', timeZone: 'America/New_York', hourCycle: 'h23' }),
       })
     }
     wasPending.current = isPending

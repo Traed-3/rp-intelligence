@@ -73,7 +73,7 @@ export default async function CrewDispatchPage({ searchParams }: { searchParams:
   const sites = ['Shop', ...new Set((jobs ?? []).map(j => j.site_number).filter((x): x is string => !!x))]
 
   const addresses = await loadSiteAddresses(admin, company_id, dispatches.map(d => d.site_number))
-  const clock = (t: string) => new Date(t).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+  const clock = (t: string) => new Date(t).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 
   const cards: CardData[] = dispatches.map(d => ({
     id: d.id, dispatch_date: d.dispatch_date, site_number: d.site_number, report_time: d.report_time,

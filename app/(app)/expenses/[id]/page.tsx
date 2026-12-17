@@ -50,7 +50,7 @@ export default async function ExpenseDetailPage({ params }: { params: Promise<{ 
   const replies: Reply[] = Array.isArray(email?.thread_replies) ? email.thread_replies : []
   const attachments: Attachment[] = Array.isArray(email?.attachments) ? email.attachments : []
   const when = (iso: string | null | undefined) => iso
-    ? new Date(iso).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric', year: '2-digit', hour: 'numeric', minute: '2-digit' })
+    ? new Date(iso).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric', year: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
     : null
   const body = (email?.body_preview ?? '').trim()
   // Only a link into our own receipts storage is opened, framed or shown.

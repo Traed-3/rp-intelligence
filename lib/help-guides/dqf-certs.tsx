@@ -73,7 +73,7 @@ export const guide: WrittenGuide = {
     ], note: <>There is no blank for the DOT medical card itself. That comes from the medical examiner.</> },
     { id: 'emails', title: 'Reminder emails', steps: [
       <>Press <b>Notices &amp; settings</b> on the main page. The first section is <b>Expiry notices</b>.</>,
-      <>Tick <b>Send automatic expiry emails</b> to turn the emails on. The screen says the check runs every morning at 7am ET, and that nothing is emailed while this is off.</>,
+      <>Tick <b>Send automatic expiry emails</b> to turn the emails on. The screen says the check runs every morning at 07:00 ET, and that nothing is emailed while this is off.</>,
       <>Set how many days ahead to warn in the two boxes of days before expiry, one for DQF and DOT cards and one for certifications. Type the days with commas, for example 60, 30, 14, 7.</>,
       <>Set how often to repeat the notice after something has expired, and tick <b>Email technicians, drivers &amp; staff their own reminders</b> if each person should get their own.</>,
       <>Type who in management gets the notices, one email per line: the <b>Management</b> box gets every notice, <b>DQF / DOT notices only</b> and <b>Certification notices only</b> get just their side. Tick the weekly roll-up and pick its day if you want one. Press <b>Save settings</b>.</>,

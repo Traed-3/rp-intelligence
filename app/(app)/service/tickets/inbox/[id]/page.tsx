@@ -80,7 +80,7 @@ export default async function WorkOrderDocReviewPage({ params, searchParams }: {
               {wo?.portal_wo_number && <Link href={`/service/${wo.id}`} className="font-mono text-blue-600 hover:text-blue-800">{wo.portal_wo_number}</Link>}
               {!wo && job && <Link href={`/construction/jobs/${job.id}`} className="text-blue-600 hover:text-blue-800">Construction job {job.job_number ?? ''}</Link>}
               {wo?.site_address && ` · ${wo.site_address}`}
-              {' · '}from {doc.sender} · {doc.received_at ? new Date(doc.received_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—'}
+              {' · '}from {doc.sender} · {doc.received_at ? new Date(doc.received_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : '—'}
             </p>
           </div>
           <span className={`text-xs px-2.5 py-1 rounded-full border font-semibold ${

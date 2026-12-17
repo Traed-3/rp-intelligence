@@ -3,7 +3,7 @@
  * Pure rules only; the page (app/(app)/time/board) reads the rows.
  *
  * Until the crews clock in on the app themselves, the open shifts come from their truck logs: ~/rps-timeclock/live.py on
- * the Mac Studio opens a shift from the day's first log line, keeps `notes` as "Truck log live | <newest line> (2:58 PM)",
+ * the Mac Studio opens a shift from the day's first log line, keeps `notes` as "Truck log live | <newest line> (14:58)" (older rows say "(2:58 PM)"; both read),
  * and closes it with the typed times when the end-of-day line arrives (Trae, 12/8/26). A shift clocked in on the app has
  * no such note and simply shows without a "doing" line.
  */
@@ -23,13 +23,22 @@ export type BoardEntry = {
 }
 export type Doing = { text: string; at: string | null }
 
-const LIVE = /^Truck log live \| (.*?)(?: \((\d{1,2}:\d\d [AP]M)\))?$/
+const LIVE = /^Truck log live \| (.*?)(?: \((\d{1,2}:\d\d(?: [AP]M)?)\))?$/
 
-/** The newest log line kept on a live shift, and the time it was sent. Null for any other note. */
+/** "8:47 AM" / "1:19 PM" / "13:19" -> "08:47" / "13:19" / "13:19". RP uses military time (Trae, 12/17/26). */
+export function military(t: string): string {
+  const m = /^(\d{1,2}):(\d\d)(?: ([AP])M)?$/.exec(t.trim())
+  if (!m) return t
+  let h = Number(m[1])
+  if (m[3]) h = (h % 12) + (m[3] === 'P' ? 12 : 0)
+  return `${String(h).padStart(2, '0')}:${m[2]}`
+}
+
+/** The newest log line kept on a live shift, and the time it was sent (24-hour). Null for any other note. */
 export function doingOf(notes: string | null | undefined): Doing | null {
   const m = LIVE.exec((notes ?? '').trim())
   if (!m || !m[1].trim()) return null
-  return { text: m[1].trim(), at: m[2] ?? null }
+  return { text: m[1].trim(), at: m[2] ? military(m[2]) : null }
 }
 
 export const ROAD = 'On the road', NO_SITE = 'No site logged', OFFICE = 'Construction Office', DESK = 'Office'

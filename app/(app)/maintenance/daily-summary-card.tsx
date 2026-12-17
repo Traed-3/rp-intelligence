@@ -21,7 +21,7 @@ export function DailySummaryCard({ generatedAt, periodStart, periodEnd, content 
           <h3 className="text-base font-semibold">Today's Recap</h3>
         </div>
         <p className="mt-2 text-sm text-gray-500">
-          No summary yet. Today's recap will appear here after the 3pm update fires.
+          No summary yet. Today's recap will appear here after the 15:00 update fires.
         </p>
       </div>
     )
@@ -31,8 +31,7 @@ export function DailySummaryCard({ generatedAt, periodStart, periodEnd, content 
   const start = periodStart ? new Date(periodStart) : null
   const end   = periodEnd   ? new Date(periodEnd)   : null
   const fmt = (d: Date) => new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
-  }).format(d)
+    timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d)
 
   return (
     <div className="rounded-2xl border border-gray-200 bg-gradient-to-br from-card to-slate-50 p-5 shadow-sm">

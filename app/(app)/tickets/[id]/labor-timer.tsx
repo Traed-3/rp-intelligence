@@ -153,11 +153,11 @@ export function LaborTimer({
                 <tr key={e.id}>
                   <td className="py-1.5 pr-3 text-gray-700">{e.profiles?.full_name ?? '—'}</td>
                   <td className="py-1.5 pr-3 text-gray-600">
-                    {new Date(e.started_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+                    {new Date(e.started_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}
                   </td>
                   <td className="py-1.5 pr-3 text-gray-600">
                     {e.ended_at
-                      ? new Date(e.ended_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+                      ? new Date(e.ended_at).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
                       : <span className="text-green-600 font-semibold">Active</span>}
                   </td>
                   <td className="py-1.5 text-right font-semibold text-gray-800">

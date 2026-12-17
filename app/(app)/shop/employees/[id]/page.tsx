@@ -113,10 +113,10 @@ export default async function EmployeeDetailPage({
                   return (
                     <div key={e.id} className="flex items-center justify-between text-sm py-1.5 border-b border-gray-50 last:border-0">
                       <div className="text-gray-700">
-                        {new Date(e.clock_in).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
+                        {new Date(e.clock_in).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}
                         {' → '}
                         {e.clock_out
-                          ? new Date(e.clock_out).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+                          ? new Date(e.clock_out).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
                           : <span className="text-green-600 font-medium">Active</span>}
                       </div>
                       <span className="font-semibold text-gray-900">{minutesToDisplay(mins)}</span>
