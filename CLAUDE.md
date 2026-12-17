@@ -2083,8 +2083,10 @@ fields, nothing on it has a price.
   and `logDelivery`; `rowKey` keeps a box with its serial when lines move. `logDelivery` looks each store up in con_sites once,
   puts the picked job ONLY on lines for the job's own store (a store's other lines still show on its jobs through the site
   number), refuses at_site while any line has no store, and writes one history line per store.
-- Not done: nothing reads econstruction mail into it (the 12/16 M&M drop of 20 dispensers, the Gilbarco 3+0s for SU 80013689 and
-  the 45966 delivery were not loaded); no site-file card yet.
+- LOADED 12/17/26 by SQL (Trae: "Yes, load them"): SU-700 4 Gilbarco Encore 700 S 3+0 (EN00369724-27, at RPS 12/8/26, job
+  "Disp 2027"); 45966 3 Encore 700 S (EN00326912 3+0, EN00326913/14 3+1) + 1 line of 3 valances, at the site 11/9/26; M&M
+  Transport 20 dispensers at RPS 12/16/26 with no serials or stores (paperwork on paper with Dave Smith).
+- Not done: nothing reads econstruction mail into it; no site-file card yet.
 
 ---
 
