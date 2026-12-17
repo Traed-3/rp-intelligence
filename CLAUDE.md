@@ -300,6 +300,14 @@ in a screen. Use `var(--acc)` (bright accent), `var(--acc-icon)`, `var(--acc-ink
 `border-amber-brand`, `var(--sidebar-navy)`, `var(--heading)`, `var(--hero)`; big numbers use `.rp-stat-value` (white in the
 dark schemes through `--digits`). Printed PDFs and the status colors do not follow the scheme.
 
+**Military time everywhere (Trae, 2026-12-10 and 2026-12-17: "RP uses military time only"; "switch it" for the whole app).**
+Every time a person reads (screens, PDFs, emails, alerts, CSVs, RP Assist) is 24-hour: 07:05, 13:05, never AM / PM. Server and
+screen times in Eastern go through `nyTime` (lib/time-clock.ts, 24-hour since 12/17/26). Any other `toLocaleString` /
+`toLocaleTimeString` / `Intl.DateTimeFormat` with an hour must pass `hourCycle: 'h23'` (with `hour: '2-digit'`); a bare
+`toLocaleString()` on a date is not allowed. Typed times in screen text and help guides are written 15:00, not "3pm".
+On the Clock's live stamp is written "(08:47)" by ~/rps-timeclock/live.py; `military()` in lib/clock-board.ts also reads
+the older "(8:47 AM)". Hand-typed times on forms go through `parseMilitary` / `printTime` (lib/containment-test.ts).
+
 **Icons (Trae, 2026-11-27).** The menu, page-title chips (`TitleIcon`) and navy icon squares (`rp-icon-navy`, `rp-band-icon`)
 use Solar Bold Duotone from `components/icons/solar.tsx`, which exports them under the Lucide names (import `HardHat` from
 there instead of `lucide-react`). Colors are "two ambers": #f6c453 with the second tone (`.rp-i2`) #a8740f, set in
