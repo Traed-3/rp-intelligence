@@ -12,6 +12,7 @@ import { NavFoldPicker } from './nav-fold'
 import { NavAutoHide } from './nav-autohide'
 import { ShortcutList } from './shortcut-list'
 import { shortcutTargets, shortcutsFor } from '@/lib/shortcuts'
+import { arrangeNav } from '@/lib/nav-layout'
 import { SlidersHorizontal } from '@/components/icons/solar'
 import { TitleIcon } from '@/components/ui/title-icon'
 
@@ -38,7 +39,9 @@ export default async function PersonalizePage() {
   const targets = shortcutTargets(sidebar)
 
   const cards = arrange([...allowedDashboardCards(who)], prefs.dashboard).map(c => ({ key: c.key, label: c.label, desc: c.desc, hidden: c.hidden }))
-  const menu = arrange(sidebar, prefs.nav, ['/settings']).map(i => ({ key: i.key, label: i.label, hidden: i.hidden, locked: i.key === '/settings' }))
+  // Once the person has dragged the left menu, this list starts in that order (lib/nav-layout.ts).
+  const menuOrder = prefs.navLayout ? arrangeNav(sidebar, prefs.navLayout, prefs.nav?.order).map(i => i.key) : prefs.nav?.order
+  const menu = arrange(sidebar, { ...prefs.nav, order: menuOrder }, ['/settings']).map(i => ({ key: i.key, label: i.label, hidden: i.hidden, locked: i.key === '/settings' }))
   const choices = tabChoices.map(t => ({ key: t.href, label: t.label }))
   const picked = (prefs.tabs ?? []).filter(k => choices.some(c => c.key === k))
   const standard = defaultTabs.map(t => t.href)

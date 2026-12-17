@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { foldMinutes } from './auto-fold'
 import { parseClockReminder, type ClockReminder } from '@/lib/time-clock'
 import { parseShortcuts, type Shortcuts } from '@/lib/shortcuts'
+import { parseNavLayout, type NavLayout } from '@/lib/nav-layout'
 
 /**
  * Per-person layout choices, stored in profiles.ui_prefs and edited on
@@ -39,8 +40,9 @@ const isTextSize = (v: unknown): v is TextSize => TEXT_SIZES.some(t => t.key ===
  *  itself; absent / 0 = never, as it always was (Trae, 12/9/26). Set on Settings -> Personalize. */
 /** `shortcuts` = the pages the person put on the Menu bar, My Plate and the Dashboard (lib/shortcuts.ts). `navAutoHide` = the
  *  main menu stays out of sight until the pointer touches the left edge of the screen (Trae, 12/11/26). Both are set
- *  outside the Personalize layout editor, so its save and reset keep them. */
-export type UiPrefs = { dashboard?: ListPref; nav?: ListPref; tabs?: string[]; cardStyle?: CardStyle; textSize?: TextSize; clock_reminder?: ClockReminder; navFold?: number; shortcuts?: Shortcuts; navAutoHide?: boolean }
+ *  outside the Personalize layout editor, so its save and reset keep them. `navLayout` = the person's own drag-and-drop
+ *  arrangement of the left menu (lib/nav-layout.ts, Trae 12/16/26); a save keeps it, Back to standard clears it. */
+export type UiPrefs = { dashboard?: ListPref; nav?: ListPref; tabs?: string[]; cardStyle?: CardStyle; textSize?: TextSize; clock_reminder?: ClockReminder; navFold?: number; shortcuts?: Shortcuts; navAutoHide?: boolean; navLayout?: NavLayout }
 
 /** The person's square style, or the standard one. */
 export const cardStyleOf = (prefs: UiPrefs): CardStyle => prefs.cardStyle ?? DEFAULT_CARD_STYLE
@@ -91,6 +93,7 @@ export function parsePrefs(raw: unknown): UiPrefs {
   const f = foldMinutes(o.navFold); if (f) out.navFold = f
   const sc = parseShortcuts(o.shortcuts); if (sc) out.shortcuts = sc
   if (o.navAutoHide === true) out.navAutoHide = true
+  const nl = parseNavLayout(o.navLayout); if (nl) out.navLayout = nl
   return out
 }
 
