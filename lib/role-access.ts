@@ -69,6 +69,7 @@ const SHOP_API = ['/api/assistant', '/api/push', '/api/upload', '/api/tickets', 
 const FIELD_PAGES = [
   ...SHOP_PAGES, '/dashboard', '/mobile', '/service', '/calendar', '/forms', '/construction/surveys',
   '/inventory/parts', '/inventory/stock', '/inventory/transfers', '/inventory/locations',
+  '/inventory/customer-supplied',   // log the customer's dispensers when they arrive or go to the site (no prices on it)
   '/expenses/new',   // turn in their own receipt (photo-first form); the expense list, reports and card audit stay closed
 ]
 const FIELD_API = [...SHOP_API, '/api/inventory', '/api/construction/surveys', '/api/construction/survey-photos', '/api/construction/sites/search', '/api/expenses/scan']
